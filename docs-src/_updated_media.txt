@@ -1,0 +1,6 @@
+# Images replaced with current iOS screenshots. scripts/port_docs_media.py must not overwrite these with the old Android originals.
+img/welcomescreen
+img/diagramview
+img/report1
+img/report2
+img/report3

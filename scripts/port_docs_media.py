@@ -45,14 +45,23 @@ def refs():
     return found
 
 
+def updated():
+    """Stems (relative to docs-src, no extension) that were replaced with new screenshots and must be left alone."""
+    f = SRC / "_updated_media.txt"
+    return {l.strip() for l in f.read_text().splitlines() if l.strip() and not l.startswith("#")} if f.exists() else set()
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
+    skip = updated()
     old = pathlib.Path(sys.argv[1]).resolve()
     done = missing = 0
     before = after = 0
     for target, width in sorted(refs().items()):
         rel = target.relative_to(SRC.resolve())
+        if rel.with_suffix("").as_posix() in skip:
+            continue
         orig = old / rel
         if not orig.exists():
             print(f"MISSING original: {rel}"); missing += 1; continue

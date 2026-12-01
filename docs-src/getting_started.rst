@@ -27,12 +27,12 @@ Welcome Screen
 .. image:: img/welcomescreen.png
    :width: 200
    :align: center
-   :alt: The Welcome Screen
+   :alt: The Welcome screen: the current model ThreeLinkz, buttons to create or import a model, a list of example models and a list of saved models
 
-The first screen you see, with the three basic options, "Create," "Import," or "Help." Tap on
-the first button to bring up the settings dialog, where you will configure a new model. Tap on the second button to
-bring up the import dialog, with a list of pre-created examples that are packaged with MOMDYN, as well as any models
-you have saved as a user. Lastly, tap on the third button to open a popup with a link to this site, and two tutorials.
+The first screen you see. **Current Model** shows the model that is open. Tap **Create a New Model** to bring up the
+settings dialog, where you configure a new model, or **Import a Model** to bring up the import dialog. **Examples**
+lists the models that are packaged with MOMDYN, and **My Models** lists the models you have saved. The help button (?)
+in the upper right opens a pop-up with a link to this site and the tutorials.
 
 Details on the dialogs: `Create / Settings Dialogs <create_dialog.html>`_ and `Import Dialog <import_dialog.html>`_.
 
@@ -43,13 +43,14 @@ Diagram View
 .. image:: img/diagramview.png
    :width: 200
    :align: center
-   :alt: The Diagram View
+   :alt: The Diagram tab showing three linked masses with red, green and blue coordinate-frame arrows, a play button, a time slider and the Diagram and Report tabs
 
-The primary screen for interacting with the model. Drag in the center of the screen to rotate the model, drag with two
-fingers to pan (translate) the model, and use the button in the lower right to zoom in, or zoom out. The menu button in
-the upper left opens the navigation drawer, with options to modify settings or export the model, and
-panels for each of the dynamics modeling components. The play button in the lower left is used to derive equations of
-motion (EOM), simulate, and start animations. Tap on the slider bar on the bottom to reposition the animation in time.
+.. TODO (owner): confirm what the upper-right sidebar button and the lower-right list button do in the current app, and add them here.
+
+The primary screen for interacting with the model. Drag in the center of the screen to rotate the model, and drag with
+two fingers to pan (translate) it. The play button in the lower left is used to derive equations of motion (EOM),
+simulate, and start animations. Drag the slider next to it to reposition the animation in time; the number below it is
+the current time in seconds. The tabs at the bottom switch between the Diagram and the Report.
 
 Details: `On-Screen Controls <on_screen_controls.html>`_, `Menu Dialog <menu_dialog.html>`_ and `Import/Export <save.html>`_.
 
@@ -57,21 +58,20 @@ Details: `On-Screen Controls <on_screen_controls.html>`_, `Menu Dialog <menu_dia
 Report View
 -----------
 
-Provides text and mathematical equations important to the dynamicist. At the top of the screen are several tabs which
-each direct to a different set of report data. Start with the symbolic variables, including the time-varying
-generalized coordinates and speeds, and the constant parameters. Next are the kinematics, including rotating reference
-frames, vectors, and points. This is followed by the bodies and loads. Finally, once the model has been defined, you
-may derive EOM which are viewed with the second to last button, and with these EOM run a simulation with plotted data
-shown with the last button.
+Provides text and mathematical equations important to the dynamicist. The report is one scrolling page with a section
+for each part of the model. Start with the symbolic variables, including the constants and the time-varying generalized
+coordinates and speeds. Next are the kinematics, including rotating reference frames, vectors, and points. This is
+followed by the bodies and loads. Finally, once the model has been defined, you may derive EOM, which appear in the
+Equations of Motion section, and with these EOM run a simulation, with plotted data shown in the Plots section.
 
 .. image:: img/report1.png
    :width: 200
-   :alt: The Report View Tab Showing Symbols
+   :alt: The Symbols section of the report for the ThreeLinkz model, listing constants, generalized coordinates and generalized speeds
 
 .. image:: img/report2.png
    :width: 200
-   :alt: The Report View Tab Showing Equations
+   :alt: The Equations of Motion section of the report, showing the kinematic equations and the mass matrix
 
 .. image:: img/report3.png
    :width: 200
-   :alt: The Report View Tab Showing Plots
+   :alt: The Plots section of the report, showing generalized coordinates and generalized speeds against time
