@@ -66,7 +66,8 @@ Provides text and mathematical equations important to the dynamicist. The report
 for each part of the model. Start with the symbolic variables, including the constants and the time-varying generalized
 coordinates and speeds. Next are the kinematics, including rotating reference frames, vectors, and points. This is
 followed by the bodies and loads. Finally, once the model has been defined, you may derive EOM, which appear in the
-Equations of Motion section, and with these EOM run a simulation, with plotted data shown in the Plots section.
+Equations of Motion section, and with these EOM run a simulation, with plotted data shown in the Plots section. The
+list button in the lower right expands a column of buttons that scroll straight to each section.
 
 .. image:: img/report1.png
    :width: 200
