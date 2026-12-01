@@ -33,8 +33,8 @@ The first screen you see. The Welcome screen is the sidebar of the app's split v
 and the back button (<) in the upper left of the Diagram returns to it. **Current Model** shows the model that is open.
 Tap **Create a New Model** to bring up the settings dialog, where you configure a new model, or **Import a Model** to
 bring up the import dialog. **Examples** lists the models that are packaged with MOMDYN, and **My Models** lists the
-models you have saved. The help button (?) in the upper right opens the help system, with a link to this site and the
-tutorials.
+models you have saved. The help button (?) in the upper right opens the help system: the online documentation and
+tutorials on this site, and help for each modeling component.
 
 Details on the dialogs: `Create / Settings Dialogs <create_dialog.html>`_ and `Import Dialog <import_dialog.html>`_.
 
@@ -47,14 +47,14 @@ Diagram View
    :align: center
    :alt: The Diagram tab showing three linked masses with red, green and blue coordinate-frame arrows, a play button, a time slider and the Diagram and Report tabs
 
-.. TODO (owner): the list-lines button in the lower right of the Diagram looks like the debug entity inspector; retake from a release build, or say what it does.
+.. TODO (owner): the Diagram screenshot (diagramview) was taken in a debug build and shows the debug-only entity inspector button in the lower right. Retake it from a release build.
 
-The primary screen for interacting with the model. Drag in the center of the screen to rotate the model, and drag with
-two fingers to pan (translate) it. The help button (?) in the upper right opens the help system, and the button next to
-it opens the editor menu as an inspector, with options to modify settings or export the model, and panels for each of
-the dynamics modeling components. The play button in the lower left is used to derive equations of motion (EOM),
-simulate, and start animations. Drag the slider next to it to reposition the animation in time; the number below it is
-the current time in seconds. The tabs at the bottom switch between the Diagram and the Report.
+The primary screen for interacting with the model. Drag in the center of the screen to orbit the model, pinch to zoom,
+and double tap to frame the model again. The help button (?) in the upper right opens the help system, and the button
+next to it opens the editor menu as an inspector, with options to modify settings or export the model, and panels for
+each of the dynamics modeling components. The play button in the lower left is used to derive equations of motion
+(EOM), simulate, and start animations. Drag the slider next to it to reposition the animation in time; the number below
+it is the current time in seconds. The tabs at the bottom switch between the Diagram and the Report.
 
 Details: `On-Screen Controls <on_screen_controls.html>`_, `Menu Dialog <menu_dialog.html>`_ and `Import/Export <save.html>`_.
 
