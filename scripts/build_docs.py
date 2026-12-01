@@ -379,7 +379,13 @@ def render_body(tree):
     body = body.replace("<aside ", "<div ").replace("</aside>", "</div>")       # admonitions are not page landmarks
     body = body.replace('<pre class="literal-block">', '<pre class="literal-block" tabindex="0">')  # scrollable code is keyboard reachable
     unit = r'(?:<img [^>]*>|<video class="anim".*?</video>)'
-    return re.sub(rf'{unit}(?:\s*{unit})*', lambda mm: f'<div class="shots">{mm.group(0).strip()}</div>', body, flags=re.S)
+    def group(mm):
+        items = re.findall(unit, mm.group(0), flags=re.S)
+        widths = [int(w.group(1)) for w in (re.search(r'width="(\d+)"', i) for i in items) if w]
+        # Exactly three larger screenshots share one row at every screen width.
+        cls = "shots three" if len(items) == 3 and widths and min(widths) >= 140 else "shots"
+        return f'<div class="{cls}">{mm.group(0).strip()}</div>'
+    return re.sub(rf'{unit}(?:\s*{unit})*', group, body, flags=re.S)
 
 
 def render_tex(items):

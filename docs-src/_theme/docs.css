@@ -254,3 +254,7 @@ table.params tbody th { font-weight: 600; }
 /* The landing page's FAQ summary markers (+ / -) must not leak into the docs chevrons */
 .docs-tree summary::after, .docs-tree details[open] > summary::after, .toc-mobile > summary::after, .toc-mobile[open] > summary::after { content: ""; position: static; font-size: inherit; }
 .doc .hub { padding: 0; }
+
+/* Three screenshots in a row: they shrink to fit instead of wrapping */
+.shots.three { flex-wrap: nowrap; }
+.shots.three img { flex: 1 1 0; min-width: 0; max-width: 200px; }
