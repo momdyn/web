@@ -17,6 +17,10 @@ a button to import a model file from the Files app.
    :width: 200
    :alt: The Welcome sidebar scrolled to the Examples, My Models and iCloud sections, with the start of Tips below
 
+.. image:: img/my_models_swipe.png
+   :width: 200
+   :alt: A row in My Models swiped to the left, showing the orange Rename and red Delete buttons
+
 Import a Model
 --------------
 
@@ -38,7 +42,7 @@ files appear here too.
 
 For each model in the list:
 
-  - Swipe left to **Rename** or **Delete** it. Deleting asks for confirmation and cannot be undone. If the model is open
+  - Swipe left to reveal the orange **Rename** and red **Delete** buttons. Deleting asks for confirmation and cannot be undone. If the model is open
     it is closed, and if iCloud sync is on it is also removed from your other devices.
   - Swipe right to **Share** it as a ``.mbdz`` file.
   - Touch and hold the row to see the same actions in a menu.
