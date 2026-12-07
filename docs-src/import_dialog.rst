@@ -26,7 +26,7 @@ Import a Model
 
 Tap **Import a Model** in the Welcome sidebar. The Files app opens. Choose a MOMDYN model file (``.mbdz``) or a model
 definition (``.json``). The model opens, and it is added to **My Models**. A ``.mbdz`` file is what the Share and Export
-actions produce, so it is also how you move a model to another device or send one to a colleague.
+actions produce, so it is also how you move a model to another device or send one to a colleague. If the model is already in your library, MOMDYN asks whether to **Make a Copy** or **Skip** it.
 
 Examples
 --------
