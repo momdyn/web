@@ -32,11 +32,11 @@ Welcome Screen
 The first screen you see. The Welcome screen is the sidebar of the app's split view: on iPhone it is the first screen,
 and the back button (<) in the upper left of the Diagram returns to it. **Current Model** shows the model that is open.
 Tap **Create a New Model** to bring up the settings dialog, where you configure a new model, or **Import a Model** to
-bring up the import dialog. **Examples** lists the models that are packaged with MOMDYN, and **My Models** lists the
+choose a model file in the Files app. **Examples** lists the models that are packaged with MOMDYN, and **My Models** lists the
 models you have saved. The help button (?) in the upper right opens the help system: the online documentation and
 tutorials on this site, and help for each modeling component.
 
-Details on the dialogs: `Create / Settings Dialogs <create_dialog.html>`_ and `Import Dialog <import_dialog.html>`_.
+Details: `Create / Settings Dialogs <create_dialog.html>`_ and `Import and My Models <import_dialog.html>`_.
 
 
 Diagram View

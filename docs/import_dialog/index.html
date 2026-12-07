@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Import Dialog – Load Example and Saved Models | MOMDYN</title>
-  <meta name="description" content="How to load a packaged example or one of your own saved models into MOMDYN on iPhone or iPad, using the Import dialog on the Welcome screen.">
+  <title>Import and My Models – Open, Rename, Share MOMDYN Models</title>
+  <meta name="description" content="Open example models, import model files from the Files app, and rename, delete, share and sync your own MOMDYN models with iCloud on iPhone and iPad.">
   <link rel="canonical" href="https://momdyn.dc-engineer.com/docs/import_dialog/">
   <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="MOMDYN">
-  <meta property="og:title" content="Import Dialog – Load Example and Saved Models | MOMDYN">
-  <meta property="og:description" content="How to load a packaged example or one of your own saved models into MOMDYN on iPhone or iPad, using the Import dialog on the Welcome screen.">
+  <meta property="og:title" content="Import and My Models – Open, Rename, Share MOMDYN Models">
+  <meta property="og:description" content="Open example models, import model files from the Files app, and rename, delete, share and sync your own MOMDYN models with iCloud on iPhone and iPad.">
   <meta property="og:url" content="https://momdyn.dc-engineer.com/docs/import_dialog/">
   <meta property="og:image" content="https://momdyn.dc-engineer.com/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/docs/_static/docs.css">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Interface", "item": "https://momdyn.dc-engineer.com/docs/interface/"}, {"@type": "ListItem", "position": 3, "name": "Import Dialog", "item": "https://momdyn.dc-engineer.com/docs/import_dialog/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Interface", "item": "https://momdyn.dc-engineer.com/docs/interface/"}, {"@type": "ListItem", "position": 3, "name": "Import and My Models", "item": "https://momdyn.dc-engineer.com/docs/import_dialog/"}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -47,11 +47,11 @@
   <div class="wrap docs-layout" id="layout">
     <div class="doc-tools">
       <button type="button" class="tool" id="toggle-side" aria-controls="side" aria-expanded="true" aria-label="Hide menu" title="Hide menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
-      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
     </div>
     <div class="scrim" id="scrim" hidden></div>
     <aside class="docs-side" id="side" aria-label="Documentation">
-      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/" aria-current="page">Import Dialog</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/">Menu Dialog</a></li><li><a href="/docs/save/">Import/Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
+      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/" aria-current="page">Import and My Models</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/">Menu Dialog</a></li><li><a href="/docs/save/">Import/Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
       <div class="side-cta">
         <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="132" height="44" alt="Download on the App Store" loading="lazy"></a>
         <p>Free on iPhone &amp; iPad</p>
@@ -59,23 +59,56 @@
     </aside>
 
     <main id="main" class="doc" data-pagefind-body>
-      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">Import Dialog</li></ol></nav>
-      <h1>Import Dialog</h1>
+      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">Import and My Models</li></ol></nav>
+      <h1>Import and My Models</h1>
+<details class="toc-mobile" data-pagefind-ignore><summary>On this page</summary><nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#import-a-model">Import a Model</a></li><li><a href="#examples">Examples</a></li><li><a href="#my-models">My Models</a></li><li><a href="#icloud">iCloud</a></li><li><a href="#tips">Tips</a></li></ul></nav></details>
 
 
 
-
-<p>The import dialog displays a list of models that may be loaded as the working file. Items marked ‘examples’ are
-pre-packaged with MOMDYN, whereas items marked ‘user’ are those that you have generated yourself. To import a file, tap
-that item in the list, then tap the check mark in the lower right. If you choose not to import a model, tap the check
-mark in the upper right to close.</p>
-<div class="shots"><img src="/docs/_media/img/import_dialog.webp" width="300" height="616" alt="Dialog for importing existing models" loading="eager" decoding="async"></div>
+<p>The Welcome sidebar is where you open models. It lists the examples that come with MOMDYN, the models you have saved, and
+a button to import a model file from the Files app.</p>
+<div class="shots"><img src="/docs/_media/img/import_dialog.webp" width="200" height="435" alt="The Files app picker, opened from Import a Model, showing a ThreeLinkz.mbdz model file in the Recents list" loading="eager" decoding="async"><img src="/docs/_media/img/my_models.webp" width="200" height="435" alt="The Welcome sidebar scrolled to the Examples, My Models and iCloud sections, with the start of Tips below" loading="lazy" decoding="async"></div><section id="import-a-model">
+<h2>Import a Model<a class="anchor" href="#import-a-model" aria-label="Link to section: Import a Model"></a></h2>
+<p>Tap <strong>Import a Model</strong> in the Welcome sidebar. The Files app opens. Choose a MOMDYN model file (<span class="docutils literal">.mbdz</span>) or a model
+definition (<span class="docutils literal">.json</span>). The model opens, and it is added to <strong>My Models</strong>. A <span class="docutils literal">.mbdz</span> file is what the Share and Export
+actions produce, so it is also how you move a model to another device or send one to a colleague.</p>
+</section>
+<section id="examples">
+<h2>Examples<a class="anchor" href="#examples" aria-label="Link to section: Examples"></a></h2>
+<p><strong>Examples</strong> lists the models that are packaged with MOMDYN. Tap one to open it. It is added to My Models.</p>
+</section>
+<section id="my-models">
+<h2>My Models<a class="anchor" href="#my-models" aria-label="Link to section: My Models"></a></h2>
+<p><strong>My Models</strong> lists the models you have saved, most recently changed first, with the date and time of the last change.
+Tap a row to open that model. The model that is open is marked with a filled cube icon. Opened examples and imported
+files appear here too.</p>
+<p>For each model in the list:</p>
+<blockquote>
+<ul class="simple">
+<li><p>Swipe left to <strong>Rename</strong> or <strong>Delete</strong> it. Deleting asks for confirmation and cannot be undone. If the model is open
+it is closed, and if iCloud sync is on it is also removed from your other devices.</p></li>
+<li><p>Swipe right to <strong>Share</strong> it as a <span class="docutils literal">.mbdz</span> file.</p></li>
+<li><p>Touch and hold the row to see the same actions in a menu.</p></li>
+</ul>
+</blockquote>
+</section>
+<section id="icloud">
+<h2>iCloud<a class="anchor" href="#icloud" aria-label="Link to section: iCloud"></a></h2>
+<p>Turn on <strong>Sync My Models with iCloud</strong> to keep My Models the same on your iPhone and iPad. The line under the switch
+shows whether you are signed in to iCloud. A change to the switch takes effect the next time MOMDYN opens. If two devices
+change the same model at the same time, the later change is kept.</p>
+</section>
+<section id="tips">
+<h2>Tips<a class="anchor" href="#tips" aria-label="Link to section: Tips"></a></h2>
+<p>The <strong>Tips</strong> section at the bottom of the sidebar shows one short tip at a time. Tap the arrows, or swipe the tip left
+or right, to see the next one.</p>
+</section>
 
       <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/create_dialog/"><span>Previous</span><b>Create / Settings Dialogs</b></a><a class="next" href="/docs/on_screen_controls/"><span>Next</span><b>On-Screen Controls</b></a></nav>
     </main>
 
-    <aside class="docs-toc" id="toc" hidden>
-
+    <aside class="docs-toc" id="toc">
+<nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#import-a-model">Import a Model</a></li><li><a href="#examples">Examples</a></li><li><a href="#my-models">My Models</a></li><li><a href="#icloud">iCloud</a></li><li><a href="#tips">Tips</a></li></ul></nav>
     </aside>
   </div>
 

@@ -7,3 +7,4 @@ img/report3
 img/create_dialog
 img/create_dialog_2
 img/settings_dialog
+img/my_models
