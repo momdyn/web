@@ -6,81 +6,78 @@
 Create / Settings Dialogs
 =========================
 
-When you tap the create button on the welcome screen, or if the settings button in the edit menu, a dialog will appear
-showing several options. These will correspond to the configuration for either the newly created or currently open
-model, respectively.
+The Create dialog sets up a new model, and the Settings dialog changes the settings of the model that is open. Both are
+the same form, grouped into Metadata, Gravity, Timing, Solver and Visualization.
 
 .. image:: img/create_dialog.png
    :width: 200
-   :alt: Dialog for creating a new model
+   :alt: The Create dialog with Cancel and Confirm buttons, and the Metadata and Gravity sections at their defaults
+
+.. image:: img/create_dialog_2.png
+   :width: 200
+   :alt: The Create dialog scrolled down to the Timing and Solver sections at their defaults and the start of Visualization
 
 .. image:: img/settings_dialog.png
    :width: 200
-   :alt: Dialog for updating settings
-
+   :alt: The Settings dialog for the ThreeLinkz model, with a back button, a Confirm button and the model's own values
 
 Create
 ------
 
-From the welcome screen, tap the "Create" button. This will open a settings dialog with blank or default settings.
-After entering values for your intended model, tap the check mark in the lower right, this will send you to the diagram
-view with an empty model, only the inertial frame and the origin point.
+From the Welcome screen, tap **Create a New Model**. The Create dialog opens with default settings. Enter the values for
+your intended model, then tap **Confirm**, which opens the Diagram with an empty model, only the inertial frame and the
+origin point. Tap **Cancel** to close the dialog without creating a model.
 
 Settings
 --------
 
-From the diagram view, tap the edit button in the upper left. The menu drawer will scroll from the left of the
-screen, tap the settings button at the top to open the settings dialog, with values from your current working
-model. After editing settings, press the check mark in the lower right to return to the diagram view.
+From the Diagram, open the editor menu with the button in the upper right, and tap **Settings**. The Settings dialog
+opens with the values of your current model. After editing, tap **Confirm** to apply the changes. The back button (<)
+returns to the editor menu.
 
-Below are the settings available in the dialog, their form, and default values.
+Available settings
+------------------
 
-**Keyword Arguments**
+Each setting is a text field, a number field or a picker. The defaults are what the Create dialog starts with.
 
-**model_name: string, 'New Model'**
+Metadata
+++++++++
 
-Name of the model, used for saving
+.. params::
 
-**model_description: string, ''**
+   model_name | str | New Model | — | Name of the model, used for saving
+   model_description | str | (empty) | — | Description of the model, for display purposes
 
-Description of the model, for display purposes
+Gravity
++++++++
 
-**gravity_method: None or string, None**
+.. params::
 
-Current string option is 'Uniform', where gravitational force on each body is m * g * Vector
+   gravity_method | picker | None | — | Choose None, or Uniform, where the gravitational force on each body is m * g * Vector
+   gravity_constant | numeric | 0.0 | m/s² | Value for the gravitational acceleration g
+   gravity_direction | picker | None Selected | — | Direction of the gravity vector in the inertial frame: +X, -X, +Y, -Y, +Z or -Z
 
-**gravity_constant: numeric,**
+Timing
+++++++
 
-Value for the gravitational acceleration 'g'
+.. params::
 
-**gravity_direction: None or string, None**
+   time_duration | numeric | 1.0 | s | Duration of the simulation
+   simulation_rate | numeric | 100.0 | Hz | Output interval for the simulation. The simulation itself is a continuous time approximation, not a fixed time interval
 
-Direction for the gravity vector, options are ('+X', '-X', '+Y', '-Y', '+Z', '-Z') in the inertial frame
+Solver
+++++++
 
-**time_duration: numeric, 1**
+.. params::
 
-Duration of the simulation, in seconds
+   simplify_equations | picker | false | — | Whether to simplify the displayed equations of motion: true or false. Gives a prettier output and may speed up the simulation step, but often needs significant computation time up front
+   integration_method | picker | RKF45 | — | Algorithm used to integrate the equations of motion in the simulation step: RK4 or RKF45
+   tol | picker | 0.001 | — | Tolerance for adaptive step size solvers, from 0.001 down to 1e-12
 
-**simulation_rate: numeric, 100**
+Visualization
++++++++++++++
 
-Output interval for the simulation, in Hz. The simulation itself is a continuous time approximation, not fixed time interval.
+.. params::
 
-**simplify_equations: boolean, False**
-
-Option for whether or not to simplify the displayed equations of motion. Makes for a prettier output, and may speed up the simulation step, but often requires a significant computational time up front.
-
-**integration_method: string, 'RKF45'**
-
-Algorithm used for integrating the equations of motion during the simulation step.
-
-**tol: numeric, 1e-3**
-
-Tolerance for adaptive step size solvers.
-
-**approximate_size: numeric, 1**
-
-Used to set size of fonts, line widths, etc.
-
-**playback_speed: numeric, 1**
-
-Speed of the animation, 1 is real time, <1 is slower, >1 is faster.
+   approximate_size | numeric | 1.0 | model length | Used to set the size of fonts, line widths and similar
+   playback_speed | numeric | 1.0 | × real time | Speed of the animation: 1 is real time, below 1 is slower and above 1 is faster

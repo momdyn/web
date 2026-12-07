@@ -214,14 +214,14 @@ body.drawer-open .scrim { opacity: 1; }
 .dash { color: var(--label-secondary); }
 
 /* ---- Parameter tables ---- */
-.table-wrap { margin: 0 0 1.5rem; overflow-x: auto; border: 1px solid var(--separator); border-radius: 14px; }
+.table-wrap { container-type: inline-size; margin: 0 0 1.5rem; overflow-x: auto; border: 1px solid var(--separator); border-radius: 14px; }
 table.params { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
 table.params th, table.params td { padding: 0.65rem 0.8rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--separator); }
 table.params thead th { position: sticky; top: 0; background: var(--bg-secondary); font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--label-secondary); white-space: nowrap; }
 table.params tbody tr:last-child > * { border-bottom: 0; }
 table.params code { font: 0.88em var(--mono); background: var(--bg-secondary); padding: 0.1em 0.35em; border-radius: 6px; white-space: nowrap; }
 table.params tbody th { font-weight: 600; }
-@media (max-width: 47.99rem) {
+@container (max-width: 44rem) {
   table.params thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   table.params, table.params tbody, table.params tr, table.params th, table.params td { display: block; }
   table.params tr { padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--separator); }
@@ -229,6 +229,8 @@ table.params tbody th { font-weight: 600; }
   table.params th, table.params td { padding: 0.15rem 0; border: 0; }
   table.params td::before { content: attr(data-label) ": "; font-size: 0.8rem; font-weight: 700; color: var(--label-secondary); }
   table.params td:last-child::before { content: none; }
+  table.params td:not(:last-child) { display: inline-block; margin-right: 1rem; }
+  table.params td:last-child { margin-top: 0.25rem; }
 }
 
 /* ---- End-of-tutorial card ---- */

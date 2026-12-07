@@ -4,3 +4,6 @@ img/diagramview
 img/report1
 img/report2
 img/report3
+img/create_dialog
+img/create_dialog_2
+img/settings_dialog

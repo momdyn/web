@@ -257,7 +257,7 @@ class ParamsDirective(Directive):
             rows.append(f'<tr><th scope="row" data-label="Name"><code>{html.escape(name)}</code></th>{cell("Type", typ, True)}'
                         f'{cell("Default", default, True)}{cell("Units", units)}{cell("Description", desc)}</tr>')
         head = "".join(f"<th scope=\"col\">{h}</th>" for h in ("Name", "Type", "Default", "Units", "Description"))
-        return [raw(f'<div class="table-wrap" tabindex="0" role="region" aria-label="Parameters"><table class="params"><thead><tr>{head}</tr></thead>'
+        return [raw(f'<div class="table-wrap" tabindex="0"><table class="params"><thead><tr>{head}</tr></thead>'
                     f'<tbody>{"".join(rows)}</tbody></table></div>')]
 
 
