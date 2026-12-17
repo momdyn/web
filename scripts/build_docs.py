@@ -163,6 +163,30 @@ class ImageDirective(Directive):
         return [raw(tag)]
 
 
+class AnnotatedDirective(Directive):
+    """A screenshot with numbered markers and a matching legend. Content rows: x% | y% | label | description (positions are
+    percentages of the image's width and height). The markers are decoration (aria-hidden); the legend is the accessible text."""
+    required_arguments = 1
+    has_content = True
+    option_spec = {"width": directives.unchanged, "alt": directives.unchanged}
+
+    def run(self):
+        stem = (SRC / posixpath.dirname(CURRENT) / self.arguments[0]).resolve().relative_to(SRC.resolve()).as_posix().rsplit(".", 1)[0]
+        nw, nh = media_size(stem)
+        dw = int(self.options.get("width", 320))
+        dh = round(nh * dw / nw)
+        MEDIA.add(f"{stem}.webp")
+        alt = html.escape(self.options.get("alt", ""), quote=True)
+        pins, items = [], []
+        for n, line in enumerate([l for l in self.content if l.strip()], 1):
+            x, y, label, desc = [p.strip() for p in line.split("|", 3)]
+            pins.append(f'<span class="pin" style="left:{x}%;top:{y}%" aria-hidden="true">{n}</span>')
+            text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', html.escape(desc))
+            items.append(f"<li><b>{html.escape(label)}</b> &mdash; {text}</li>")
+        return [raw(f'<div class="annot"><div class="annot-img" style="width:{dw}px"><img src="/docs/_media/{stem}.webp" width="{dw}" height="{dh}" '
+                    f'alt="{alt}" loading="lazy" decoding="async">{"".join(pins)}</div><ol class="annot-legend">{"".join(items)}</ol></div>')]
+
+
 class VideoDirective(Directive):
     """Inline demo video with controls. The poster defaults to the .webp with the same stem."""
     required_arguments = 1
@@ -291,7 +315,7 @@ def ref_role(name, rawtext, text, lineno, inliner, options=None, content=None):
 
 
 for _name, _cls in (("toctree", Toctree), ("seo", SeoDirective), ("image", ImageDirective), ("video", VideoDirective),
-                    ("diagram", DiagramDirective), ("pycode", PyCodeDirective), ("appcta", AppCtaDirective),
+                    ("diagram", DiagramDirective), ("annotated", AnnotatedDirective), ("pycode", PyCodeDirective), ("appcta", AppCtaDirective),
                     ("params", ParamsDirective), ("math", MathDirective)):
     directives.register_directive(_name, _cls)
 roles.register_local_role("ref", ref_role)
@@ -379,13 +403,16 @@ def render_body(tree):
     body = body.replace("<aside ", "<div ").replace("</aside>", "</div>")       # admonitions are not page landmarks
     body = body.replace('<pre class="literal-block">', '<pre class="literal-block" tabindex="0">')  # scrollable code is keyboard reachable
     unit = r'(?:<img [^>]*>|<video class="anim".*?</video>)'
+    held = []
+    body = re.sub(r'<div class="annot">.*?</ol></div>', lambda m: held.append(m.group(0)) or f"@@ANNOT{len(held) - 1}@@", body, flags=re.S)
     def group(mm):
         items = re.findall(unit, mm.group(0), flags=re.S)
         widths = [int(w.group(1)) for w in (re.search(r'width="(\d+)"', i) for i in items) if w]
         # Exactly three larger screenshots share one row at every screen width.
         cls = "shots three" if len(items) == 3 and widths and min(widths) >= 140 else "shots"
         return f'<div class="{cls}">{mm.group(0).strip()}</div>'
-    return re.sub(rf'{unit}(?:\s*{unit})*', group, body, flags=re.S)
+    body = re.sub(rf'{unit}(?:\s*{unit})*', group, body, flags=re.S)
+    return re.sub(r'@@ANNOT(\d+)@@', lambda m: held[int(m.group(1))], body)
 
 
 def render_tex(items):

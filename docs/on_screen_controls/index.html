@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>On-Screen Controls – MOMDYN Diagram View Guide</title>
-  <meta name="description" content="The MOMDYN diagram view controls on iPhone and iPad: bottom tabs, the action button for equations and simulation, zoom, the seek bar and the menu.">
+  <meta name="description" content="A guide to the MOMDYN diagram controls on iPhone and iPad: play and pause, the time slider, tapping a part for its card, warnings and the editor button.">
   <link rel="canonical" href="https://momdyn.dc-engineer.com/docs/on_screen_controls/">
   <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="MOMDYN">
   <meta property="og:title" content="On-Screen Controls – MOMDYN Diagram View Guide">
-  <meta property="og:description" content="The MOMDYN diagram view controls on iPhone and iPad: bottom tabs, the action button for equations and simulation, zoom, the seek bar and the menu.">
+  <meta property="og:description" content="A guide to the MOMDYN diagram controls on iPhone and iPad: play and pause, the time slider, tapping a part for its card, warnings and the editor button.">
   <meta property="og:url" content="https://momdyn.dc-engineer.com/docs/on_screen_controls/">
   <meta property="og:image" content="https://momdyn.dc-engineer.com/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -47,7 +47,7 @@
   <div class="wrap docs-layout" id="layout">
     <div class="doc-tools">
       <button type="button" class="tool" id="toggle-side" aria-controls="side" aria-expanded="true" aria-label="Hide menu" title="Hide menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
-      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
     </div>
     <div class="scrim" id="scrim" hidden></div>
     <aside class="docs-side" id="side" aria-label="Documentation">
@@ -61,29 +61,52 @@
     <main id="main" class="doc" data-pagefind-body>
       <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">On-Screen Controls</li></ol></nav>
       <h1>On-Screen Controls</h1>
+<details class="toc-mobile" data-pagefind-ignore><summary>On this page</summary><nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#the-play-button">The play button</a></li><li><a href="#tap-a-part-to-see-it">Tap a part to see it</a></li><li><a href="#model-warnings">Model warnings</a></li></ul></nav></details>
 
 
 
-
-<div class="shots"><img src="/docs/_media/img/on_screen_controls.webp" width="600" height="420" alt="Annotated Graphic Showing The On-Screen Controls" loading="eager" decoding="async"></div><p><strong>Bottom Tabs</strong></p>
-<p>Switch between the welcome screen, diagram view, and report view.</p>
-<p><strong>Action button</strong></p>
-<p>Initially will be a chevron-right icon. Once a model is defined, tap once to derive equations of motion, once complete
-the icon will change to an outlined play icon. Tap again to simulate, once complete the icon will change to a filled
-play icon. Tap again to animate.</p>
-<p><strong>View Modifier</strong></p>
-<p>Zoom in or zoom out.</p>
-<p><strong>Seek Bar</strong></p>
-<p>Select a time in the model animation.</p>
-<p><strong>Menu button</strong></p>
-<p>Opens the menu drawer. Alternately, can drag from the left edge of the screen.</p>
-<div class="shots"><img src="/docs/_media/img/menu_drawer.webp" width="200" height="411" alt="Menu drawer, visible after tapping the menu button" loading="lazy" decoding="async"></div>
+<p>The Diagram is the main screen for working with a model. This is what each control does.</p>
+<div class="annot"><div class="annot-img" style="width:320px"><img src="/docs/_media/img/diagramview.webp" width="320" height="696" alt="The Diagram tab for the ThreeLinkz model, with numbered markers on the back button, the model name, the help and editor buttons, the 3D diagram, the play button, the time slider, the time readout and the tabs" loading="lazy" decoding="async"><span class="pin" style="left:9.5%;top:15%" aria-hidden="true">1</span><span class="pin" style="left:50%;top:15%" aria-hidden="true">2</span><span class="pin" style="left:73.6%;top:15%" aria-hidden="true">3</span><span class="pin" style="left:88.9%;top:15%" aria-hidden="true">4</span><span class="pin" style="left:65%;top:53%" aria-hidden="true">5</span><span class="pin" style="left:8.4%;top:83%" aria-hidden="true">6</span><span class="pin" style="left:27%;top:83%" aria-hidden="true">7</span><span class="pin" style="left:61%;top:89.5%" aria-hidden="true">8</span><span class="pin" style="left:74%;top:94%" aria-hidden="true">9</span></div><ol class="annot-legend"><li><b>Back</b> &mdash; Returns to the Welcome sidebar, where your models are listed.</li><li><b>Model name</b> &mdash; The name of the model that is open.</li><li><b>Help</b> &mdash; Opens the help system: the online documentation and tutorials, and help for each modeling component.</li><li><b>Editor</b> &mdash; Opens the editor menu as an inspector, to change settings, export the model and add, edit or delete components. See the <a href="/docs/menu_dialog/">Menu</a>.</li><li><b>Diagram</b> &mdash; Drag to orbit the model, pinch to zoom, and double tap to frame the model again. Tap a part to see its card.</li><li><b>Play</b> &mdash; Plays and pauses the animation. See below for the other states of this button.</li><li><b>Slider</b> &mdash; Drag to move to a time in the simulation.</li><li><b>Time</b> &mdash; The time in seconds, or what MOMDYN is busy with.</li><li><b>Tabs</b> &mdash; Switch between the Diagram and the Report.</li></ol></div><section id="the-play-button">
+<h2>The play button<a class="anchor" href="#the-play-button" aria-label="Link to section: The play button"></a></h2>
+<p>MOMDYN builds the diagram, derives the equations of motion and runs the simulation for you as you make changes, so once
+the model is ready the play button plays the animation, and pauses it while it is playing. Its other states are:</p>
+<blockquote>
+<ul class="simple">
+<li><p><strong>Hourglass or spinner:</strong> MOMDYN is working. If the work takes longer than a moment, a <strong>Stop</strong> button appears. After
+you stop, the play button becomes a <strong>retry</strong> arrow that starts the work again.</p></li>
+<li><p><strong>Circled play:</strong> shown when <strong>Simulate automatically</strong> is turned off in the editor. Tap it to derive the equations
+and simulate.</p></li>
+<li><p><strong>Exclamation mark:</strong> deriving the equations (in a circle) or the simulation (in a triangle) failed. Tap the button
+to read why.</p></li>
+</ul>
+</blockquote>
+</section>
+<section id="tap-a-part-to-see-it">
+<h2>Tap a part to see it<a class="anchor" href="#tap-a-part-to-see-it" aria-label="Link to section: Tap a part to see it"></a></h2>
+<div class="shots"><img src="/docs/_media/img/component_card.webp" width="200" height="435" alt="The Diagram with the frame E1 selected: its axes are outlined in yellow, the rest of the model is faded, and a card at the bottom shows its type and fields" loading="eager" decoding="async"></div><p>On an iPhone, tap a part of the model, such as a mass, a rod or a frame, to select it. The rest of the model fades, and a
+card slides up from the bottom with:</p>
+<blockquote>
+<ul class="simple">
+<li><p>the name and type of the part (here, the frame <strong>E1</strong>), and its fields that are not at their defaults;</p></li>
+<li><p>a close button (<strong>x</strong>) at the left, which also deselects the part. Tapping an empty area of the diagram does the same;</p></li>
+<li><p>a <strong>pencil</strong> button at the right, which opens that component for editing;</p></li>
+<li><p>when more than one part is drawn where you tapped, a <strong>stack</strong> button that steps through them. It reads, for example,
+“1 of 3” to VoiceOver.</p></li>
+</ul>
+</blockquote>
+<p>On a wide screen, such as an iPad, tapping a part opens it in the editor beside the diagram instead of in a card.</p>
+</section>
+<section id="model-warnings">
+<h2>Model warnings<a class="anchor" href="#model-warnings" aria-label="Link to section: Model warnings"></a></h2>
+<p>If a model is valid but has something suspect in it, such as a parameter that nothing uses, a yellow <strong>warning</strong>
+triangle appears beside the slider. Tap it to read the list. The model still works.</p>
+</section>
 
       <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/import_dialog/"><span>Previous</span><b>Import and My Models</b></a><a class="next" href="/docs/menu_dialog/"><span>Next</span><b>Menu Dialog</b></a></nav>
     </main>
 
-    <aside class="docs-toc" id="toc" hidden>
-
+    <aside class="docs-toc" id="toc">
+<nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#the-play-button">The play button</a></li><li><a href="#tap-a-part-to-see-it">Tap a part to see it</a></li><li><a href="#model-warnings">Model warnings</a></li></ul></nav>
     </aside>
   </div>
 

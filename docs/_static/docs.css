@@ -260,3 +260,12 @@ table.params tbody th { font-weight: 600; }
 /* Three screenshots in a row: they shrink to fit instead of wrapping */
 .shots.three { flex-wrap: nowrap; }
 .shots.three img { flex: 1 1 0; min-width: 0; max-width: 200px; }
+
+/* ---- Annotated screenshot: numbered markers over the image, legend beside it ---- */
+.annot { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: flex-start; margin: 0 0 1.5rem; }
+.annot-img { position: relative; flex: none; max-width: 100%; }
+.annot-img img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px var(--separator); }
+.pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--pink); color: #fff; font: 700 0.8rem var(--sans); box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / 0.4); }
+.annot-legend { flex: 1 1 16rem; margin: 0; padding-left: 0; list-style: none; counter-reset: pin; }
+.annot-legend li { position: relative; margin: 0 0 0.75rem; padding-left: 2.2rem; counter-increment: pin; line-height: 1.5; }
+.annot-legend li::before { content: counter(pin); position: absolute; left: 0; top: 0.1rem; display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--pink); color: #fff; font: 700 0.8rem var(--sans); }
