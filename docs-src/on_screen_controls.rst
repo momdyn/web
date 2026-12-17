@@ -6,10 +6,10 @@
 On-Screen Controls
 ==================
 
-The Diagram is the main screen for working with a model. This is what each control does.
+The Diagram is the main screen for working with a model. Scroll through the controls below: the screenshot stays in view and
+highlights each one. You can also tap a number, or the control itself, to jump to it.
 
 .. annotated:: img/diagramview_cropped.png
-   :width: 320
    :alt: The Diagram tab for the ThreeLinkz model, with numbered markers on the back button, the model name, the help and editor buttons, the 3D diagram, the play button, the time slider, the time readout and the tabs
 
    top | 9.5 | 9.5 | 3.3 | 12.5 | 6.0 | Back | Returns to the Welcome sidebar, where your models are listed.

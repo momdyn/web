@@ -164,54 +164,47 @@ class ImageDirective(Directive):
 
 
 class AnnotatedDirective(Directive):
-    """A screenshot with numbered callouts. The numbers sit in the margin outside the screen, joined to the control by a thin leader
-    line, so nothing covers the interface. Hovering, focusing or tapping a number or its legend row outlines the control.
+    """A scroll-driven tour of a screenshot. The screenshot stays in view while the steps scroll past; the step in the middle of the
+    screen is active: its number lights up and a spotlight outlines its control. Tapping a number, or a control, jumps to its step.
+    At rest the screenshot is clean: small numbers in the margin joined to the controls by thin leader lines.
     Content rows: side | leader | x | y | w | h | label | description
-      side:   top, bottom, left or right (which margin holds the number)
-      leader: where the leader line meets the control, in % of the image width (top, bottom) or height (left, right)
+      side:   top, bottom or right (which margin holds the number)
+      leader: where the leader line meets the control, in % of the image width (top, bottom) or height (right)
       x y w h: the control's outline, as % of the image: centre and size
     """
     required_arguments = 1
     has_content = True
-    option_spec = {"width": directives.unchanged, "alt": directives.unchanged}
+    option_spec = {"alt": directives.unchanged}
 
     def run(self):
         stem = (SRC / posixpath.dirname(CURRENT) / self.arguments[0]).resolve().relative_to(SRC.resolve()).as_posix().rsplit(".", 1)[0]
         nw, nh = media_size(stem)
-        dw = int(self.options.get("width", 320))
-        dh = round(nh * dw / nw)
         MEDIA.add(f"{stem}.webp")
         alt = html.escape(self.options.get("alt", ""), quote=True)
-        marks, items = [], []
+        marks, steps = [], []
         for n, line in enumerate([l for l in self.content if l.strip()], 1):
             side, lead, x, y, w, h, label, desc = [p.strip() for p in line.split("|", 7)]
             lead, x, y, w, h = float(lead), float(x), float(y), float(w), float(h)
-            left, top, right, bottom = x - w / 2, y - h / 2, x + w / 2, y + h / 2
-            ring = f'<span class="ring" data-n="{n}" style="left:{left:.2f}%;top:{top:.2f}%;width:{w}%;height:{h}%"></span>'
-            if side in ("top", "bottom"):
-                edge = top if side == "top" else bottom
-                if side == "top":
-                    lead_css = f"left:{lead}%;top:-1.1rem;height:calc({edge:.2f}% + 1.1rem)"
-                    tag_css = f"left:{lead}%;top:-2.55rem"
-                else:
-                    lead_css = f"left:{lead}%;top:{edge:.2f}%;height:calc({100 - edge:.2f}% + 1.1rem)"
-                    tag_css = f"left:{lead}%;bottom:-2.55rem"
-                line_html = f'<span class="lead v" data-n="{n}" style="{lead_css}"></span>'
+            top, bottom, right, pad = y - h / 2, y + h / 2, x + w / 2, 1.2
+            if side == "top":
+                lead_html = f'<span class="lead v" data-n="{n}" style="left:{lead}%;top:-1.1rem;height:calc({top:.2f}% + 1.1rem)"></span>'
+                tag_pos = f"left:{lead}%;top:-2.2rem"
+            elif side == "bottom":
+                lead_html = f'<span class="lead v" data-n="{n}" style="left:{lead}%;top:{bottom:.2f}%;height:calc({100 - bottom:.2f}% + 1.1rem)"></span>'
+                tag_pos = f"left:{lead}%;top:calc(100% + 2.2rem)"
             else:
-                edge = right if side == "right" else left
-                if side == "right":
-                    lead_css = f"top:{lead}%;left:{edge:.2f}%;width:calc({100 - edge:.2f}% + 1.1rem)"
-                    tag_css = f"top:{lead}%;right:-2.55rem"
-                else:
-                    lead_css = f"top:{lead}%;left:-1.1rem;width:calc({edge:.2f}% + 1.1rem)"
-                    tag_css = f"top:{lead}%;left:-2.55rem"
-                line_html = f'<span class="lead h" data-n="{n}" style="{lead_css}"></span>'
-            marks.append(ring + line_html + f'<span class="tag" data-n="{n}" style="{tag_css}" aria-hidden="true">{n}</span>')
+                lead_html = f'<span class="lead h" data-n="{n}" style="top:{lead}%;left:{right:.2f}%;width:calc({100 - right:.2f}% + 1.1rem)"></span>'
+                tag_pos = f"top:{lead}%;left:calc(100% + 2.2rem)"
+            hot = (f'<button type="button" class="hot" data-n="{n}" tabindex="-1" aria-hidden="true" style="left:{x - w / 2 - pad:.2f}%;'
+                   f'top:{top - pad / 2:.2f}%;width:{w + 2 * pad:.2f}%;height:{h + pad:.2f}%"></button>')
+            tag = f'<button type="button" class="tag" data-n="{n}" style="{tag_pos}" aria-label="Go to step {n}: {html.escape(label, quote=True)}">{n}</button>'
+            marks.append(hot + lead_html + tag)
+            rect = f"{x - w / 2:.2f},{top:.2f},{w},{h}"
             text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', html.escape(desc))
-            items.append(f'<li data-n="{n}" tabindex="0"><b>{html.escape(label)}</b> &mdash; {text}</li>')
-        return [raw(f'<div class="annot"><div class="annot-stage"><div class="annot-img"><img src="/docs/_media/{stem}.webp" width="{dw}" '
-                    f'height="{dh}" alt="{alt}" loading="lazy" decoding="async">{"".join(marks)}</div></div>'
-                    f'<ol class="annot-legend">{"".join(items)}</ol></div>')]
+            steps.append(f'<li class="step" data-n="{n}" data-rect="{rect}" tabindex="0"><span class="n">{n}</span><b class="step-title">{html.escape(label)}</b><p>{text}</p></li>')
+        return [raw(f'<div class="tour-box"><div class="tour"><div class="tour-stage"><div class="tour-frame" style="aspect-ratio:{nw} / {nh}">'
+                    f'<div class="tour-screen"><img src="/docs/_media/{stem}.webp" width="{nw}" height="{nh}" alt="{alt}" decoding="async">'
+                    f'<span class="spot"></span></div>{"".join(marks)}</div></div><ol class="tour-steps">{"".join(steps)}</ol></div></div>')]
 
 
 class VideoDirective(Directive):
@@ -431,7 +424,7 @@ def render_body(tree):
     body = body.replace('<pre class="literal-block">', '<pre class="literal-block" tabindex="0">')  # scrollable code is keyboard reachable
     unit = r'(?:<img [^>]*>|<video class="anim".*?</video>)'
     held = []
-    body = re.sub(r'<div class="annot">.*?</ol></div>', lambda m: held.append(m.group(0)) or f"@@ANNOT{len(held) - 1}@@", body, flags=re.S)
+    body = re.sub(r'<div class="tour-box">.*?</ol></div></div>', lambda m: held.append(m.group(0)) or f"@@ANNOT{len(held) - 1}@@", body, flags=re.S)
     def group(mm):
         items = re.findall(unit, mm.group(0), flags=re.S)
         widths = [int(w.group(1)) for w in (re.search(r'width="(\d+)"', i) for i in items) if w]

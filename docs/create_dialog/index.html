@@ -207,19 +207,49 @@ returns to the editor menu.</p>
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
     document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setDrawer(false); });
     if (window.matchMedia) matchMedia('(min-width: 56rem)').addEventListener('change', function (e) { if (e.matches) setDrawer(false); });
-    // Annotated screenshots: hover, focus or tap a number or its legend row to outline the control.
-    Array.prototype.forEach.call(document.querySelectorAll('.annot'), function (box) {
-      function set(n, on) { Array.prototype.forEach.call(box.querySelectorAll('[data-n="' + n + '"]'), function (e) { e.classList.toggle('on', on); }); }
-      var current = null;
-      function show(n) { if (current !== null) set(current, false); current = n; if (n !== null) set(n, true); }
-      Array.prototype.forEach.call(box.querySelectorAll('li[data-n], .tag'), function (el) {
-        var n = el.getAttribute('data-n');
-        el.addEventListener('mouseenter', function () { show(n); });
-        el.addEventListener('mouseleave', function () { show(null); });
-        el.addEventListener('focus', function () { show(n); });
-        el.addEventListener('blur', function () { show(null); });
-        el.addEventListener('click', function () { show(current === n ? null : n); });
+    // Screenshot tours: the step nearest the middle of the screen is active; a tap on a number or a control jumps to its step.
+    Array.prototype.forEach.call(document.querySelectorAll('.tour'), function (tour) {
+      tour.classList.add('js');
+      var stage = tour.querySelector('.tour-stage'), spot = tour.querySelector('.spot');
+      var steps = Array.prototype.slice.call(tour.querySelectorAll('.step')), current = -1, ticking = false;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function stacked() { return getComputedStyle(tour).display !== 'grid'; }
+      function focusLine() {
+        var s = stage.getBoundingClientRect(), vh = window.innerHeight;
+        return stacked() ? s.bottom + (vh - s.bottom) * 0.42 : vh * 0.5;
+      }
+      function activate(i) {
+        if (i === current) return;
+        current = i;
+        Array.prototype.forEach.call(tour.querySelectorAll('[data-n]'), function (e) {
+          if (e.classList.contains('hot')) return;
+          e.classList.toggle('on', i >= 0 && Number(e.getAttribute('data-n')) === i + 1);
+        });
+        if (i < 0) { spot.style.opacity = 0; return; }
+        var r = steps[i].getAttribute('data-rect').split(',');
+        spot.style.left = r[0] + '%'; spot.style.top = r[1] + '%'; spot.style.width = r[2] + '%'; spot.style.height = r[3] + '%'; spot.style.opacity = 1;
+      }
+      function goTo(i) {
+        var r = steps[i].getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + (r.top + r.bottom) / 2 - focusLine(), behavior: reduce ? 'auto' : 'smooth' });
+        activate(i);
+      }
+      function update() {
+        ticking = false;
+        var f = focusLine(), best = -1, bestD = 1e9;
+        steps.forEach(function (e, k) { var r = e.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - f); if (d < bestD) { bestD = d; best = k; } });
+        var first = steps[0].getBoundingClientRect(), last = steps[steps.length - 1].getBoundingClientRect();
+        if (best === 0 && first.top > f + 20) best = -1;
+        if (best === steps.length - 1 && last.bottom < stage.getBoundingClientRect().top) best = -1;
+        activate(best);
+      }
+      Array.prototype.forEach.call(tour.querySelectorAll('.tag, .hot'), function (e) {
+        e.addEventListener('click', function () { goTo(Number(e.getAttribute('data-n')) - 1); });
       });
+      steps.forEach(function (e, k) { e.addEventListener('focus', function () { activate(k); }); });
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      addEventListener('resize', update);
+      update();
     });
     // Reduced motion: animated demos show only their poster frame.
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {

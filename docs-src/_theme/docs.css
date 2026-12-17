@@ -261,24 +261,43 @@ table.params tbody th { font-weight: 600; }
 .shots.three { flex-wrap: nowrap; }
 .shots.three img { flex: 1 1 0; min-width: 0; max-width: 200px; }
 
-/* ---- Annotated screenshot: numbers in the margin, thin leader lines, outline on hover/focus/tap ---- */
-.annot { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; margin: 0 0 1.75rem; }
-.annot-stage { flex: 0 1 27.5rem; max-width: 100%; padding: 3.4rem 3.4rem; border-radius: 20px; background: var(--bg-secondary); }
-.annot-img { position: relative; }
-.annot-img img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--separator), 0 8px 24px rgb(0 0 0 / 0.12); }
-.annot .ring { position: absolute; border: 2px solid var(--pink); border-radius: 12px; background: color-mix(in srgb, var(--pink) 10%, transparent); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
-.annot .lead { position: absolute; background: var(--pink); opacity: 0.75; pointer-events: none; }
-.annot .lead.v { width: 1.5px; transform: translateX(-50%); }
-.annot .lead.h { height: 1.5px; transform: translateY(-50%); }
-.annot .lead::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); }
-.annot .lead.v::after { left: 50%; transform: translate(-50%, 0); }
-.annot .lead.h::after { top: 50%; transform: translate(0, -50%); }
-.annot .tag { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--bg); color: var(--pink); border: 1.5px solid var(--pink); font: 700 0.78rem var(--sans); cursor: default; transition: background 0.15s, color 0.15s; }
-.annot .on.ring { opacity: 1; }
-.annot .on.lead { opacity: 1; }
-.annot .on.tag { background: var(--pink); color: #fff; }
-.annot-legend { flex: 1 1 16rem; margin: 0; padding: 0; list-style: none; counter-reset: pin; }
-.annot-legend li { position: relative; margin: 0 0 0.35rem; padding: 0.4rem 0.6rem 0.4rem 2.5rem; border-radius: 10px; counter-increment: pin; line-height: 1.5; }
-.annot-legend li::before { content: counter(pin); position: absolute; left: 0.5rem; top: 0.55rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1.5px solid var(--pink); color: var(--pink); font: 700 0.78rem var(--sans); }
-.annot-legend li.on { background: var(--bg-secondary); }
-.annot-legend li.on::before { background: var(--pink); color: #fff; }
+/* ---- Scroll-driven screenshot tour: the screenshot stays in view, the steps scroll past ---- */
+.tour-box { container-type: inline-size; container-name: tour; margin: 0 0 2rem; }
+.tour { --dim: rgb(0 0 0 / 0.22); }
+@media (prefers-color-scheme: dark) { .tour { --dim: rgb(0 0 0 / 0.42); } }
+.tour-stage { position: sticky; top: 3.5rem; z-index: 4; display: grid; place-items: center; height: 56svh; padding-block: 0.6rem; background: var(--bg); border-bottom: 1px solid var(--separator); }
+.tour-frame { position: relative; height: calc(56svh - 1.2rem - 5.4rem); max-width: 100%; }
+.tour-screen { position: absolute; inset: 0; overflow: hidden; border-radius: 1.4rem; background: #fff; box-shadow: 0 0 0 1px var(--separator), 0 12px 34px rgb(0 0 0 / 0.16); }
+.tour-screen img { display: block; width: 100%; height: 100%; max-width: none; }
+.tour .spot { position: absolute; border: 2px solid var(--pink); border-radius: 0.9rem; box-shadow: 0 0 0 100vmax var(--dim); opacity: 0; pointer-events: none;
+  transition: left 0.45s cubic-bezier(.3,.8,.3,1), top 0.45s cubic-bezier(.3,.8,.3,1), width 0.45s cubic-bezier(.3,.8,.3,1), height 0.45s cubic-bezier(.3,.8,.3,1), opacity 0.3s; }
+.tour .hot { position: absolute; padding: 0; border: 0; border-radius: 0.9rem; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tour .hot:hover { background: color-mix(in srgb, var(--pink) 12%, transparent); }
+.tour .lead { position: absolute; background: var(--pink); opacity: 0.6; pointer-events: none; transition: opacity 0.25s; }
+.tour .lead::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); }
+.tour .lead.v { width: 1.5px; transform: translateX(-50%); } .tour .lead.v::after { left: 50%; transform: translateX(-50%); }
+.tour .lead.h { height: 1.5px; transform: translateY(-50%); } .tour .lead.h::after { top: 50%; transform: translateY(-50%); }
+.tour .tag { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%;
+  border: 1.5px solid var(--pink); background: var(--bg); color: var(--pink); font: 700 0.8rem var(--sans); cursor: pointer; transition: background 0.25s, color 0.25s, transform 0.25s; }
+.tour .tag::before { content: ""; position: absolute; inset: -0.6rem; }
+.tour .tag:focus-visible, .tour .step:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+.tour .on.lead { opacity: 1; }
+.tour .on.tag { background: var(--pink); color: #fff; transform: translate(-50%, -50%) scale(1.18); }
+.tour-steps { margin: 0; padding: 4svh 0 24svh; list-style: none; }
+.tour .step { display: flex; flex-direction: column; justify-content: center; min-height: 30svh; margin: 0; padding: 0.8rem 0 0.8rem 1rem; border-left: 3px solid var(--separator); transition: opacity 0.3s, border-color 0.3s; }
+.tour.js .step:not(.on) .step-title { color: var(--label-secondary); }
+.tour.js .step.on { opacity: 1; border-color: var(--pink); }
+.tour .step .n { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; margin-bottom: 0.5rem; border-radius: 50%; border: 1.5px solid var(--pink); color: var(--pink); font: 700 0.9rem var(--sans); transition: background 0.25s, color 0.25s; }
+.tour .step.on .n { background: var(--pink); color: #fff; }
+.tour .step-title { font-size: 1.3rem; letter-spacing: -0.015em; }
+.tour .step p { margin: 0.25rem 0 0; color: var(--label-secondary); }
+.tour .step.on p { color: var(--label); }
+/* Wide enough for two columns: the screenshot at the left, the steps at the right */
+@container tour (min-width: 40rem) {
+  .tour { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 0 2.5rem; align-items: start; }
+  .tour-stage { top: 4.5rem; height: calc(100svh - 5.5rem); border-bottom: 0; background: transparent; }
+  .tour-frame { height: calc(100svh - 5.5rem - 1.2rem - 5.4rem); }
+  .tour-steps { padding: 18svh 0 40svh; }
+  .tour .step { min-height: 52svh; }
+}
+@media (prefers-reduced-motion: reduce) { .tour .spot, .tour .lead, .tour .tag, .tour .step, .tour .step .n { transition: none; } }
