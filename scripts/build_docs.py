@@ -163,6 +163,50 @@ class ImageDirective(Directive):
         return [raw(tag)]
 
 
+class AnnotatedDirective(Directive):
+    """A scroll-driven tour of a screenshot. The screenshot stays in view while the steps scroll past; the step in the middle of the
+    screen is active: its number lights up and a spotlight outlines its control. Tapping a number, or a control, jumps to its step.
+    At rest the screenshot is clean: small numbers in the margin joined to the controls by thin leader lines.
+    Content rows: side | leader | x | y | w | h | label | description
+      side:   top, bottom or right (which margin holds the number)
+      leader: where the leader line meets the control, in % of the image width (top, bottom) or height (right)
+      x y w h: the control's outline, as % of the image: centre and size
+    """
+    required_arguments = 1
+    has_content = True
+    option_spec = {"alt": directives.unchanged}
+
+    def run(self):
+        stem = (SRC / posixpath.dirname(CURRENT) / self.arguments[0]).resolve().relative_to(SRC.resolve()).as_posix().rsplit(".", 1)[0]
+        nw, nh = media_size(stem)
+        MEDIA.add(f"{stem}.webp")
+        alt = html.escape(self.options.get("alt", ""), quote=True)
+        marks, steps = [], []
+        for n, line in enumerate([l for l in self.content if l.strip()], 1):
+            side, lead, x, y, w, h, label, desc = [p.strip() for p in line.split("|", 7)]
+            lead, x, y, w, h = float(lead), float(x), float(y), float(w), float(h)
+            top, bottom, right, pad = y - h / 2, y + h / 2, x + w / 2, 1.2
+            if side == "top":
+                lead_html = f'<span class="lead v" data-n="{n}" style="left:{lead}%;top:-1.1rem;height:calc({top:.2f}% + 1.1rem)"></span>'
+                tag_pos = f"left:{lead}%;top:-2.2rem"
+            elif side == "bottom":
+                lead_html = f'<span class="lead v" data-n="{n}" style="left:{lead}%;top:{bottom:.2f}%;height:calc({100 - bottom:.2f}% + 1.1rem)"></span>'
+                tag_pos = f"left:{lead}%;top:calc(100% + 2.2rem)"
+            else:
+                lead_html = f'<span class="lead h" data-n="{n}" style="top:{lead}%;left:{right:.2f}%;width:calc({100 - right:.2f}% + 1.1rem)"></span>'
+                tag_pos = f"top:{lead}%;left:calc(100% + 2.2rem)"
+            hot = (f'<button type="button" class="hot" data-n="{n}" tabindex="-1" aria-hidden="true" style="left:{x - w / 2 - pad:.2f}%;'
+                   f'top:{top - pad / 2:.2f}%;width:{w + 2 * pad:.2f}%;height:{h + pad:.2f}%"></button>')
+            tag = f'<button type="button" class="tag" data-n="{n}" style="{tag_pos}" aria-label="Go to step {n}: {html.escape(label, quote=True)}">{n}</button>'
+            marks.append(hot + lead_html + tag)
+            rect = f"{x - w / 2:.2f},{top:.2f},{w},{h}"
+            text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', html.escape(desc))
+            steps.append(f'<li class="step" data-n="{n}" data-rect="{rect}" tabindex="0"><span class="n">{n}</span><b class="step-title">{html.escape(label)}</b><p>{text}</p></li>')
+        return [raw(f'<div class="tour-box"><div class="tour"><div class="tour-stage"><div class="tour-frame" style="aspect-ratio:{nw} / {nh}">'
+                    f'<div class="tour-screen"><img src="/docs/_media/{stem}.webp" width="{nw}" height="{nh}" alt="{alt}" decoding="async">'
+                    f'<span class="spot"></span></div>{"".join(marks)}</div></div><ol class="tour-steps">{"".join(steps)}</ol></div></div>')]
+
+
 class VideoDirective(Directive):
     """Inline demo video with controls. The poster defaults to the .webp with the same stem."""
     required_arguments = 1
@@ -257,7 +301,7 @@ class ParamsDirective(Directive):
             rows.append(f'<tr><th scope="row" data-label="Name"><code>{html.escape(name)}</code></th>{cell("Type", typ, True)}'
                         f'{cell("Default", default, True)}{cell("Units", units)}{cell("Description", desc)}</tr>')
         head = "".join(f"<th scope=\"col\">{h}</th>" for h in ("Name", "Type", "Default", "Units", "Description"))
-        return [raw(f'<div class="table-wrap" tabindex="0" role="region" aria-label="Parameters"><table class="params"><thead><tr>{head}</tr></thead>'
+        return [raw(f'<div class="table-wrap" tabindex="0"><table class="params"><thead><tr>{head}</tr></thead>'
                     f'<tbody>{"".join(rows)}</tbody></table></div>')]
 
 
@@ -291,7 +335,7 @@ def ref_role(name, rawtext, text, lineno, inliner, options=None, content=None):
 
 
 for _name, _cls in (("toctree", Toctree), ("seo", SeoDirective), ("image", ImageDirective), ("video", VideoDirective),
-                    ("diagram", DiagramDirective), ("pycode", PyCodeDirective), ("appcta", AppCtaDirective),
+                    ("diagram", DiagramDirective), ("annotated", AnnotatedDirective), ("pycode", PyCodeDirective), ("appcta", AppCtaDirective),
                     ("params", ParamsDirective), ("math", MathDirective)):
     directives.register_directive(_name, _cls)
 roles.register_local_role("ref", ref_role)
@@ -379,7 +423,16 @@ def render_body(tree):
     body = body.replace("<aside ", "<div ").replace("</aside>", "</div>")       # admonitions are not page landmarks
     body = body.replace('<pre class="literal-block">', '<pre class="literal-block" tabindex="0">')  # scrollable code is keyboard reachable
     unit = r'(?:<img [^>]*>|<video class="anim".*?</video>)'
-    return re.sub(rf'{unit}(?:\s*{unit})*', lambda mm: f'<div class="shots">{mm.group(0).strip()}</div>', body, flags=re.S)
+    held = []
+    body = re.sub(r'<div class="tour-box">.*?</ol></div></div>', lambda m: held.append(m.group(0)) or f"@@ANNOT{len(held) - 1}@@", body, flags=re.S)
+    def group(mm):
+        items = re.findall(unit, mm.group(0), flags=re.S)
+        widths = [int(w.group(1)) for w in (re.search(r'width="(\d+)"', i) for i in items) if w]
+        # Exactly three larger screenshots share one row at every screen width.
+        cls = "shots three" if len(items) == 3 and widths and min(widths) >= 140 else "shots"
+        return f'<div class="{cls}">{mm.group(0).strip()}</div>'
+    body = re.sub(rf'{unit}(?:\s*{unit})*', group, body, flags=re.S)
+    return re.sub(r'@@ANNOT(\d+)@@', lambda m: held[int(m.group(1))], body)
 
 
 def render_tex(items):

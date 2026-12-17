@@ -1,6 +1,6 @@
 .. seo::
    :title: MOMDYN Interface Guide – Create, Import, Controls, Menu, Export
-   :description: A guide to the MOMDYN interface on iPhone and iPad: the Create and Settings dialogs, Import, on-screen controls, the menu drawer and Save / Export.
+   :description: A guide to the MOMDYN interface on iPhone and iPad: Create and Settings, Import and My Models, on-screen controls, the editor menu and Export.
    :type: article
 
 Interface
@@ -15,4 +15,4 @@ The pages in this section describe the screens and dialogs of the MOMDYN app on 
    import_dialog
    on_screen_controls
    menu_dialog
-   Import/Export <save>
+   Export <save>

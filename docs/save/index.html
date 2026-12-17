@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Import/Export – Save Models and Export Python from MOMDYN</title>
-  <meta name="description" content="Export MOMDYN models as app files, Python source, CSV simulation data and plot images, and read the structure of a saved model file line by line.">
+  <title>Export Models, Python, CSV and Plots – MOMDYN Export Guide</title>
+  <meta name="description" content="Share a MOMDYN model as one .mbdz file, and export the Python script, simulation data as CSV and plots as PDF from the editor on iPhone and iPad.">
   <link rel="canonical" href="https://momdyn.dc-engineer.com/docs/save/">
   <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="MOMDYN">
-  <meta property="og:title" content="Import/Export – Save Models and Export Python from MOMDYN">
-  <meta property="og:description" content="Export MOMDYN models as app files, Python source, CSV simulation data and plot images, and read the structure of a saved model file line by line.">
+  <meta property="og:title" content="Export Models, Python, CSV and Plots – MOMDYN Export Guide">
+  <meta property="og:description" content="Share a MOMDYN model as one .mbdz file, and export the Python script, simulation data as CSV and plots as PDF from the editor on iPhone and iPad.">
   <meta property="og:url" content="https://momdyn.dc-engineer.com/docs/save/">
   <meta property="og:image" content="https://momdyn.dc-engineer.com/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -20,8 +20,8 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/docs/_static/docs.css">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Interface", "item": "https://momdyn.dc-engineer.com/docs/interface/"}, {"@type": "ListItem", "position": 3, "name": "Import/Export", "item": "https://momdyn.dc-engineer.com/docs/save/"}]}</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Import/Export", "description": "Export MOMDYN models as app files, Python source, CSV simulation data and plot images, and read the structure of a saved model file line by line.", "inLanguage": "en", "author": {"@type": "Person", "name": "Eliott Radcliffe", "url": "https://dc-engineer.com"}, "publisher": {"@type": "Organization", "name": "DCDC LLC", "url": "https://momdyn.dc-engineer.com/"}, "dateModified": "2026-11-22", "mainEntityOfPage": "https://momdyn.dc-engineer.com/docs/save/"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Interface", "item": "https://momdyn.dc-engineer.com/docs/interface/"}, {"@type": "ListItem", "position": 3, "name": "Export", "item": "https://momdyn.dc-engineer.com/docs/save/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Export", "description": "Share a MOMDYN model as one .mbdz file, and export the Python script, simulation data as CSV and plots as PDF from the editor on iPhone and iPad.", "inLanguage": "en", "author": {"@type": "Person", "name": "Eliott Radcliffe", "url": "https://dc-engineer.com"}, "publisher": {"@type": "Organization", "name": "DCDC LLC", "url": "https://momdyn.dc-engineer.com/"}, "dateModified": "2026-11-22", "mainEntityOfPage": "https://momdyn.dc-engineer.com/docs/save/"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -52,7 +52,7 @@
     </div>
     <div class="scrim" id="scrim" hidden></div>
     <aside class="docs-side" id="side" aria-label="Documentation">
-      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/">Import Dialog</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/">Menu Dialog</a></li><li><a href="/docs/save/" aria-current="page">Import/Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
+      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/">Import and My Models</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/">Editor Menu</a></li><li><a href="/docs/save/" aria-current="page">Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
       <div class="side-cta">
         <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="132" height="44" alt="Download on the App Store" loading="lazy"></a>
         <p>Free on iPhone &amp; iPad</p>
@@ -60,371 +60,55 @@
     </aside>
 
     <main id="main" class="doc" data-pagefind-body>
-      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">Import/Export</li></ol></nav>
-      <h1>Import/Export</h1>
-<details class="toc-mobile" data-pagefind-ignore><summary>On this page</summary><nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#classic-interface">Classic Interface</a></li><li><a href="#joints">Joints</a></li><li><a href="#bodies">Bodies</a></li><li><a href="#loads">Loads</a></li></ul></nav></details>
+      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">Export</li></ol></nav>
+      <h1>Export</h1>
+<details class="toc-mobile" data-pagefind-ignore><summary>On this page</summary><nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#model">Model</a></li><li><a href="#results">Results</a></li></ul></nav></details>
 
 
 
-<p>From the navigation drawer, if you tap the the export button, then you will have options to export this file to a location
-accessible in the file browser on your device, and can be shared with other users. Additionally, the export menu lets
-you create a second Python file that can execute in a standard Python environment, a <cite>.csv</cite> formatted data file
-containing time-series data for the simulation results, and <cite>.png</cite> formatted plots.</p>
-<p>Each save file begins with the following header:</p>
-<pre class="literal-block" tabindex="0"># Initiate the mechanism
-from mechanism import Mechanism
-m = Mechanism()</pre>
-<p>This imports the mechanism class, and initiates an empty Mechanism object. This is followed by generating the settings:</p>
-<pre class="literal-block" tabindex="0"># Update the settings
-m.update_settings(
-    model_name='ThreeLinkPendulum',
-    model_description='Triple pendulum defined using three angular degrees of freedom and three point masses',
-    time_duration=30,
-    simplify_equations=True,
-    simulation_rate=30,
-    gravity_method='Uniform',
-    gravity_constant=9.81,
-    gravity_direction='-Y',
-)</pre>
-<p>Then, individual components are created, for example:</p>
-<pre class="literal-block" tabindex="0"># Create generalized coordinates
-m.create_coord(
-    name='\theta_0',
-    initial=-1,
-    description='first link angle'
-)</pre>
-<p><strong>Create Methods</strong></p>
-<p>Below are the modeling components referenced to the applicable create method. See the
-<a class="reference external" href="/docs/mechanism/">mechanism module</a> documentation for information on the keyword arguments. The arguments shown are
-defaults for the respective component.</p>
-<section id="classic-interface">
-<h2>Classic Interface<a class="anchor" href="#classic-interface" aria-label="Link to section: Classic Interface"></a></h2>
-<p><a class="reference external" href="/docs/classic/parameter/">Parameters</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_param(
-    name=None,
-    value=0,
-    description=None
-)</pre>
-<p><a class="reference external" href="/docs/classic/generalized_coordinate/">Generalized Coordinates</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_coord(
-    name=None,
-    initial=0,
-    description=None
-)</pre>
-<p><a class="reference external" href="/docs/classic/generalized_speed/">Generalized Speeds</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_speed(
-    name=None,
-    equates_to=None,
-    initial=0,
-    description=None
-)</pre>
-<p><a class="reference external" href="/docs/classic/frame/">Reference Frames</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_frame(
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    rotation_sequence='ZYX',
-    first_angle=0,
-    second_angle=0,
-    third_angle=0
-)</pre>
-<p><a class="reference external" href="/docs/classic/vector/">Vectors</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_vector(
-    name=None,
-    start_point='origin',
-    ref_frame_key='inertial',
-    x=0,
-    y=0,
-    z=0
-)</pre>
-<p><a class="reference external" href="/docs/classic/point/">Points</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_point(
-    name=None,
-    ref_point_key='origin',
-    vector_key=None
-)</pre>
+<p>Export is in the <a class="reference external" href="/docs/menu_dialog/">editor menu</a>: open the editor from the Diagram, then tap <strong>Export</strong>. It uses the iOS share
+sheet, so you choose where each file goes: Files, AirDrop, Mail, Messages and so on. A file is made at the moment you send
+it, so it always matches the model as it is then.</p>
+<div class="shots"><img src="/docs/_media/img/export_page.webp" width="200" height="435" alt="The Export page of the editor, with Share Model under Model, and Python Script, Simulation Data (CSV) and Plots (PDF) under Results" loading="eager" decoding="async"><img src="/docs/_media/img/export_share.webp" width="200" height="435" alt="The iOS share sheet after tapping Share Model, listing suggested people, apps such as AirDrop, Messages and Mail, and actions such as Save to Files" loading="lazy" decoding="async"></div><section id="model">
+<h2>Model<a class="anchor" href="#model" aria-label="Link to section: Model"></a></h2>
+<p><strong>Share Model</strong> sends the model as one file with the extension <span class="docutils literal">.mbdz</span>. It holds everything the model needs, so you can
+keep it as a backup, move it to another device, or send it to a colleague. When someone opens it in MOMDYN, or when you
+choose it with <strong>Import a Model</strong>, the model is added to <strong>My Models</strong>. See <a class="reference external" href="/docs/import_dialog/">Import and My Models</a>.
+You can also share a model from My Models: swipe it to the right.</p>
+<p>An <span class="docutils literal">.mbdz</span> file is a zip archive with two files in it:</p>
+<blockquote>
+<ul class="simple">
+<li><p><span class="docutils literal">manifest.json</span> says what the file is: the format and its version, the app version, the model’s name, and a checksum
+for each file.</p></li>
+<li><p><span class="docutils literal">model.json</span> is the model’s definition, the components and settings that you built.</p></li>
+</ul>
+</blockquote>
+<p>A file from a newer version of the format is refused with a message to update the app, instead of being half read.</p>
 </section>
-<section id="joints">
-<h2>Joints<a class="anchor" href="#joints" aria-label="Link to section: Joints"></a></h2>
-<p><a class="reference external" href="/docs/joints/rigid_translation/">Rigid Translation</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_rigid_translation(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    x=0,
-    y=0,
-    z=0
-)</pre>
-<p><a class="reference external" href="/docs/joints/rigid_rotation/">Rigid Rotation</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_rigid_rotation(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    first_angle=0,
-    second_angle=0,
-    third_angle=0,
-    rotation_sequence='ZYX'
-):</pre>
-<p><a class="reference external" href="/docs/joints/prismatic/">Prismatic Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_prismatic_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    motion_axis='+X',
-    value=0,
-    rate=0,
-    k=0,
-    c=0,
-    equilibrium=0
-)</pre>
-<p><a class="reference external" href="/docs/joints/revolute/">Revolute Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_revolute_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    motion_axis='+Z',
-    value=0,
-    rate=0,
-    k=0,
-    c=0,
-    equilibrium=0
-)</pre>
-<p><a class="reference external" href="/docs/joints/cylindrical/">Cylindrical Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_cylindrical_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    motion_axis='+X',
-    initial_t=0,
-    initial_r=0,
-    rate_t=0,
-    rate_r=0,
-    kt=0,
-    kr=0,
-    ct=0,
-    cr=0,
-    equilibrium_t=0,
-    equilibrium_r=0
-):</pre>
-<p><a class="reference external" href="/docs/joints/universal/">Universal Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_universal_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    rotation_pair='YX',
-    initial_r0=0,
-    initial_r1=0,
-    rate_r0=0,
-    rate_r1=0,
-    kr0=0,
-    kr1=0,
-    cr0=0,
-    cr1=0,
-    equilibrium_r0=0,
-    equilibrium_r1=0
-):</pre>
-<p><a class="reference external" href="/docs/joints/spherical/">Spherical Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_spherical_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    rotation_sequence='ZYX',
-    initial_r0=0,
-    initial_r1=0,
-    initial_r2=0,
-    rate_r0=0,
-    rate_r1=0,
-    rate_r2=0,
-    kr0=0,
-    kr1=0,
-    kr2=0,
-    cr0=0,
-    cr1=0,
-    cr2=0,
-    equilibrium_r0=0,
-    equilibrium_r1=0,
-    equilibrium_r2=0
-):</pre>
-<p><a class="reference external" href="/docs/joints/planar/">Planar Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_planar_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    normal_axis='Z',
-    velocity_in='Reference Frame',
-    initial_t0=0,
-    initial_t1=0,
-    initial_r=0,
-    rate_t0=0,
-    rate_t1=0,
-    rate_r=0,
-    kt0=0,
-    kt1=0,
-    kr=0,
-    ct0=0,
-    ct1=0,
-    cr=0,
-    equilibrium_t0=0,
-    equilibrium_t1=0,
-    equilibrium_r=0
-):</pre>
-<p><a class="reference external" href="/docs/joints/free_motion/">Free Motion Joint</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_free_motion_joint(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    rotation_sequence='ZYX',
-    initial_t0=0,
-    initial_t1=0,
-    initial_t2=0,
-    initial_r0=0,
-    initial_r1=0,
-    initial_r2=0,
-    rate_t0=0,
-    rate_t1=0,
-    rate_t2=0,
-    rate_r0=0,
-    rate_r1=0,
-    rate_r2=0,
-    kt0=0,
-    kt1=0,
-    kt2=0,
-    kr0=0,
-    kr1=0,
-    kr2=0,
-    ct0=0,
-    ct1=0,
-    ct2=0,
-    cr0=0,
-    cr1=0,
-    cr2=0,
-    equilibrium_t0=0,
-    equilibrium_t1=0,
-    equilibrium_t2=0,
-    equilibrium_r0=0,
-    equilibrium_r1=0,
-    equilibrium_r2=0
-):</pre>
-</section>
-<section id="bodies">
-<h2>Bodies<a class="anchor" href="#bodies" aria-label="Link to section: Bodies"></a></h2>
-<p><a class="reference external" href="/docs/bodies/particle/">Particle</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_particle(
-    name=None,
-    ref_point_key='origin',
-    mass=0
-)</pre>
-<p><a class="reference external" href="/docs/bodies/general_rigid_body/">General Rigid Body</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_general_rigid_body(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    mass=0,
-    ixx=0,
-    iyy=0,
-    izz=0,
-    ixy=0,
-    iyz=0,
-    izx=0
-):</pre>
-<p><a class="reference external" href="/docs/bodies/rigid_body_box/">Rigid Body Box</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_body_box(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    density=0,
-    length=0,
-    width=0,
-    height=0,
-    attach_to='CG'
-)</pre>
-<p><a class="reference external" href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_body_cylinder(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    density=0,
-    length=0,
-    radius=0,
-    attach_to='CG'
-):</pre>
-<p><a class="reference external" href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_body_cone(
-    name=None,
-    ref_point_key='origin',
-    ref_frame_key='inertial',
-    density=0,
-    length=0,
-    radius=0,
-    attach_to='CG'
-):</pre>
-</section>
-<section id="loads">
-<h2>Loads<a class="anchor" href="#loads" aria-label="Link to section: Loads"></a></h2>
-<p><a class="reference external" href="/docs/loads/external_force/">External Force</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_external_force(
-    name=None,
-    ref_frame_key='inertial',
-    ref_point_key='origin',
-    force=0,
-    x=0,
-    y=0,
-    z=0
-):</pre>
-<p><a class="reference external" href="/docs/loads/actuated_force/">Actuated Force</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_actuated_force(
-    name=None,
-    ref_frame_key='inertial',
-    start_point='origin',
-    end_point='origin',
-    force=0,
-    x=0,
-    y=0,
-    z=0
-):</pre>
-<p><a class="reference external" href="/docs/loads/external_moment/">External Moment</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_external_moment(
-    name=None,
-    ref_frame_key='inertial',
-    loaded_frame_key='inertial',
-    moment=0,
-    x=0,
-    y=0,
-    z=0
-):</pre>
-<p><a class="reference external" href="/docs/loads/actuated_moment/">Actuated Moment</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_actuated_moment(
-    name=None,
-    ref_frame_key='inertial',
-    first_frame_key='inertial',
-    second_frame_key='inertial',
-    moment=0,
-    x=0,
-    y=0,
-    z=0
-):</pre>
-<p><a class="reference external" href="/docs/loads/translational_spring/">Translational Spring-Damper</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_translational_spring_damper(
-    start_point='origin',
-    end_point='origin',
-    k=0,
-    c=0,
-    equilibrium=0
-)</pre>
-<p><a class="reference external" href="/docs/loads/rotational_spring/">Rotational Spring-Damper</a>:</p>
-<pre class="literal-block" tabindex="0">m.create_rotational_spring_damper(
-    ref_point_key='origin',
-    first_frame_key='inertial',
-    second_frame_key='inertial',
-    k=0,
-    c=0
-)</pre>
+<section id="results">
+<h2>Results<a class="anchor" href="#results" aria-label="Link to section: Results"></a></h2>
+<p>The three items under <strong>Results</strong> are what the model produced.</p>
+<blockquote>
+<ul class="simple">
+<li><p><strong>Python Script</strong> (<span class="docutils literal">&lt;model <span class="pre">name&gt;.py</span></span>) is code that runs the model on its own, outside the app. It contains the
+equations of motion and the simulation, and uses SymPy, SciPy and Matplotlib, so you can extend it on a desktop,
+for example to run many cases or to plot other quantities. It is available whenever the model can be built.</p></li>
+<li><p><strong>Simulation Data (CSV)</strong> (<span class="docutils literal">&lt;model name&gt; simulation.csv</span>) is the time series that drives the animation. The first
+line is a header: <span class="docutils literal">Time</span>, then the generalized coordinates, then the generalized speeds. Each following line is one
+output time.</p></li>
+<li><p><strong>Plots (PDF)</strong> (<span class="docutils literal">&lt;model name&gt; plots.pdf</span>) has one page for the generalized coordinates and one for the generalized
+speeds, the same plots as in the <a class="reference external" href="/docs/getting_started/#report-view">Report</a>.</p></li>
+</ul>
+</blockquote>
+<p>The simulation data and the plots are available after the model has been simulated. Until then those two items are greyed
+out.</p>
 </section>
 
-      <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/menu_dialog/"><span>Previous</span><b>Menu Dialog</b></a><a class="next" href="/docs/mechanism/"><span>Next</span><b>Reference</b></a></nav>
+      <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/menu_dialog/"><span>Previous</span><b>Editor Menu</b></a><a class="next" href="/docs/mechanism/"><span>Next</span><b>Reference</b></a></nav>
     </main>
 
     <aside class="docs-toc" id="toc">
-<nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#classic-interface">Classic Interface</a></li><li><a href="#joints">Joints</a></li><li><a href="#bodies">Bodies</a></li><li><a href="#loads">Loads</a></li></ul></nav>
+<nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#model">Model</a></li><li><a href="#results">Results</a></li></ul></nav>
     </aside>
   </div>
 
@@ -528,6 +212,50 @@ defaults for the respective component.</p>
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
     document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setDrawer(false); });
     if (window.matchMedia) matchMedia('(min-width: 56rem)').addEventListener('change', function (e) { if (e.matches) setDrawer(false); });
+    // Screenshot tours: the step nearest the middle of the screen is active; a tap on a number or a control jumps to its step.
+    Array.prototype.forEach.call(document.querySelectorAll('.tour'), function (tour) {
+      tour.classList.add('js');
+      var stage = tour.querySelector('.tour-stage'), spot = tour.querySelector('.spot');
+      var steps = Array.prototype.slice.call(tour.querySelectorAll('.step')), current = -1, ticking = false;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function stacked() { return getComputedStyle(tour).display !== 'grid'; }
+      function focusLine() {
+        var s = stage.getBoundingClientRect(), vh = window.innerHeight;
+        return stacked() ? s.bottom + (vh - s.bottom) * 0.42 : vh * 0.5;
+      }
+      function activate(i) {
+        if (i === current) return;
+        current = i;
+        Array.prototype.forEach.call(tour.querySelectorAll('[data-n]'), function (e) {
+          if (e.classList.contains('hot')) return;
+          e.classList.toggle('on', i >= 0 && Number(e.getAttribute('data-n')) === i + 1);
+        });
+        if (i < 0) { spot.style.opacity = 0; return; }
+        var r = steps[i].getAttribute('data-rect').split(',');
+        spot.style.left = r[0] + '%'; spot.style.top = r[1] + '%'; spot.style.width = r[2] + '%'; spot.style.height = r[3] + '%'; spot.style.opacity = 1;
+      }
+      function goTo(i) {
+        var r = steps[i].getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + (r.top + r.bottom) / 2 - focusLine(), behavior: reduce ? 'auto' : 'smooth' });
+        activate(i);
+      }
+      function update() {
+        ticking = false;
+        var f = focusLine(), best = -1, bestD = 1e9;
+        steps.forEach(function (e, k) { var r = e.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - f); if (d < bestD) { bestD = d; best = k; } });
+        var first = steps[0].getBoundingClientRect(), last = steps[steps.length - 1].getBoundingClientRect();
+        if (best === 0 && first.top > f + 20) best = -1;
+        if (best === steps.length - 1 && last.bottom < stage.getBoundingClientRect().top) best = -1;
+        activate(best);
+      }
+      Array.prototype.forEach.call(tour.querySelectorAll('.tag, .hot'), function (e) {
+        e.addEventListener('click', function () { goTo(Number(e.getAttribute('data-n')) - 1); });
+      });
+      steps.forEach(function (e, k) { e.addEventListener('focus', function () { activate(k); }); });
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      addEventListener('resize', update);
+      update();
+    });
     // Reduced motion: animated demos show only their poster frame.
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
       Array.prototype.forEach.call(document.querySelectorAll('video.anim'), function (v) {

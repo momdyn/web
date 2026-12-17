@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Menu Drawer – Settings, Save and Model Components | MOMDYN</title>
-  <meta name="description" content="The MOMDYN menu drawer opens settings, save and export, and the Classic, Joints, Bodies and Loads panels for adding, editing and deleting components.">
+  <title>Editor Menu – Add, Edit and Delete MOMDYN Components</title>
+  <meta name="description" content="How to use the MOMDYN editor on iPhone and iPad: settings, export, simulate automatically, and adding, editing and deleting model components with undo.">
   <link rel="canonical" href="https://momdyn.dc-engineer.com/docs/menu_dialog/">
   <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="MOMDYN">
-  <meta property="og:title" content="Menu Drawer – Settings, Save and Model Components | MOMDYN">
-  <meta property="og:description" content="The MOMDYN menu drawer opens settings, save and export, and the Classic, Joints, Bodies and Loads panels for adding, editing and deleting components.">
+  <meta property="og:title" content="Editor Menu – Add, Edit and Delete MOMDYN Components">
+  <meta property="og:description" content="How to use the MOMDYN editor on iPhone and iPad: settings, export, simulate automatically, and adding, editing and deleting model components with undo.">
   <meta property="og:url" content="https://momdyn.dc-engineer.com/docs/menu_dialog/">
   <meta property="og:image" content="https://momdyn.dc-engineer.com/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/docs/_static/docs.css">
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Interface", "item": "https://momdyn.dc-engineer.com/docs/interface/"}, {"@type": "ListItem", "position": 3, "name": "Menu Dialog", "item": "https://momdyn.dc-engineer.com/docs/menu_dialog/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Interface", "item": "https://momdyn.dc-engineer.com/docs/interface/"}, {"@type": "ListItem", "position": 3, "name": "Editor Menu", "item": "https://momdyn.dc-engineer.com/docs/menu_dialog/"}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -47,11 +47,11 @@
   <div class="wrap docs-layout" id="layout">
     <div class="doc-tools">
       <button type="button" class="tool" id="toggle-side" aria-controls="side" aria-expanded="true" aria-label="Hide menu" title="Hide menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
-      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
     </div>
     <div class="scrim" id="scrim" hidden></div>
     <aside class="docs-side" id="side" aria-label="Documentation">
-      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/">Import Dialog</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/" aria-current="page">Menu Dialog</a></li><li><a href="/docs/save/">Import/Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
+      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/">Import and My Models</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/" aria-current="page">Editor Menu</a></li><li><a href="/docs/save/">Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
       <div class="side-cta">
         <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="132" height="44" alt="Download on the App Store" loading="lazy"></a>
         <p>Free on iPhone &amp; iPad</p>
@@ -59,27 +59,67 @@
     </aside>
 
     <main id="main" class="doc" data-pagefind-body>
-      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">Menu Dialog</li></ol></nav>
-      <h1>Menu Dialog</h1>
+      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/interface/">Interface</a></li><li aria-current="page">Editor Menu</li></ol></nav>
+      <h1>Editor Menu</h1>
+<details class="toc-mobile" data-pagefind-ignore><summary>On this page</summary><nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#the-first-page">The first page</a></li><li><a href="#adding-and-editing-components">Adding and editing components</a></li><li><a href="#deleting-a-component">Deleting a component</a></li></ul></nav></details>
 
 
 
+<p>The editor is where you build and change a model. Tap the editor button in the upper right of the Diagram to open it. On
+an iPad it opens as an inspector beside the diagram, and on an iPhone it opens as a sheet. Tap <strong>Done</strong> when you are
+finished.</p>
+<div class="shots three"><img src="/docs/_media/img/menu_drawer.webp" width="200" height="435" alt="The Editor with Undo and Redo buttons, a Done button, and the Controls, Simulation and Components sections" loading="eager" decoding="async"><img src="/docs/_media/img/editor_components.webp" width="200" height="435" alt="The Joints page of the editor, listing each joint type with a plus button for a new one and an information button, and the one Free Motion joint A" loading="lazy" decoding="async"><img src="/docs/_media/img/editor_edit.webp" width="200" height="435" alt="The Edit A form for a Free Motion joint, with its name, reference point, reference frame, rotation sequence and initial translation fields and a Confirm button" loading="lazy" decoding="async"></div><section id="the-first-page">
+<h2>The first page<a class="anchor" href="#the-first-page" aria-label="Link to section: The first page"></a></h2>
+<p>At the top, the <strong>Undo</strong> and <strong>Redo</strong> buttons step back and forward through your changes. The page then has three sections.</p>
+<p><strong>Controls</strong></p>
+<blockquote>
+<ul class="simple">
+<li><p><strong>Settings</strong> opens the settings for the model, described in <a class="reference external" href="/docs/create_dialog/">Create / Settings Dialogs</a>.</p></li>
+<li><p><strong>Export</strong> shares the model and what it produced: see <a class="reference external" href="/docs/save/">Export</a>.</p></li>
+</ul>
+</blockquote>
+<p><strong>Simulation</strong></p>
+<blockquote>
+<ul class="simple">
+<li><p><strong>Simulate automatically</strong> keeps the equations and the simulation up to date as you change the model. Turn it off
+while building or editing a large model to make changes faster, then tap the play button below the diagram to
+simulate.</p></li>
+</ul>
+</blockquote>
+<p><strong>Components</strong></p>
+<blockquote>
+<ul class="simple">
+<li><p><a class="reference external" href="/docs/classic/">Classic</a>, <a class="reference external" href="/docs/joints/">Joints</a>, <a class="reference external" href="/docs/bodies/">Bodies</a>, <a class="reference external" href="/docs/loads/">Loads</a> and <a class="reference external" href="/docs/sensors/">Sensors</a>
+open the lists of components you can add to the model.</p></li>
+</ul>
+</blockquote>
+</section>
+<section id="adding-and-editing-components">
+<h2>Adding and editing components<a class="anchor" href="#adding-and-editing-components" aria-label="Link to section: Adding and editing components"></a></h2>
+<p>Each of those pages lists the types of component. A type that the model already uses shows how many, for example
+<strong>Free Motion (1)</strong>. Beside each type are two buttons:</p>
+<blockquote>
+<ul class="simple">
+<li><p>the <strong>plus</strong> button adds a new component of that type;</p></li>
+<li><p>the <strong>information</strong> button opens help for that type, the same text as the <a class="reference external" href="/docs/mechanism/">reference</a> pages.</p></li>
+</ul>
+</blockquote>
+<p>Under a type are the components of the model. Tap one to edit it. The form is titled <strong>Edit</strong> with the component’s name,
+with the type under the title. Change the fields, then tap <strong>Confirm</strong> to apply the change, or the back button to return
+to the list. Use the chevron at the right of a type to collapse or expand its list.</p>
+</section>
+<section id="deleting-a-component">
+<h2>Deleting a component<a class="anchor" href="#deleting-a-component" aria-label="Link to section: Deleting a component"></a></h2>
+<p>Swipe a component to delete it, or touch and hold it to use the menu. MOMDYN asks you to confirm. Anything that refers
+to the deleted component falls back to a default. You can undo a deletion with the <strong>Undo</strong> button at the top of the
+editor.</p>
+</section>
 
-<p>The menu drawer is accessed by tapping the menu button in the upper left of the diagram view (or by dragging in from the left edge of the screen), and is a gateway to updating
-settings, saving and import/export, and adding/editing/deleting model components. Links to the various sections are
-below.</p>
-<div class="shots"><img src="/docs/_media/img/menu_drawer.webp" width="300" height="616" alt="The menu drawer, listing Settings, Save and Import/Export, and the Classic, Joints, Bodies and Loads panels" loading="eager" decoding="async"></div><p><a class="reference external" href="/docs/create_dialog/">Settings</a></p>
-<p><a class="reference external" href="/docs/save/">Save and Import/Export</a></p>
-<p><a class="reference external" href="/docs/classic/">Classic</a></p>
-<p><a class="reference external" href="/docs/joints/">Joints</a></p>
-<p><a class="reference external" href="/docs/bodies/">Bodies</a></p>
-<p><a class="reference external" href="/docs/loads/">Loads</a></p>
-
-      <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/on_screen_controls/"><span>Previous</span><b>On-Screen Controls</b></a><a class="next" href="/docs/save/"><span>Next</span><b>Import/Export</b></a></nav>
+      <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/on_screen_controls/"><span>Previous</span><b>On-Screen Controls</b></a><a class="next" href="/docs/save/"><span>Next</span><b>Export</b></a></nav>
     </main>
 
-    <aside class="docs-toc" id="toc" hidden>
-
+    <aside class="docs-toc" id="toc">
+<nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#the-first-page">The first page</a></li><li><a href="#adding-and-editing-components">Adding and editing components</a></li><li><a href="#deleting-a-component">Deleting a component</a></li></ul></nav>
     </aside>
   </div>
 
@@ -183,6 +223,50 @@ below.</p>
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
     document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setDrawer(false); });
     if (window.matchMedia) matchMedia('(min-width: 56rem)').addEventListener('change', function (e) { if (e.matches) setDrawer(false); });
+    // Screenshot tours: the step nearest the middle of the screen is active; a tap on a number or a control jumps to its step.
+    Array.prototype.forEach.call(document.querySelectorAll('.tour'), function (tour) {
+      tour.classList.add('js');
+      var stage = tour.querySelector('.tour-stage'), spot = tour.querySelector('.spot');
+      var steps = Array.prototype.slice.call(tour.querySelectorAll('.step')), current = -1, ticking = false;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function stacked() { return getComputedStyle(tour).display !== 'grid'; }
+      function focusLine() {
+        var s = stage.getBoundingClientRect(), vh = window.innerHeight;
+        return stacked() ? s.bottom + (vh - s.bottom) * 0.42 : vh * 0.5;
+      }
+      function activate(i) {
+        if (i === current) return;
+        current = i;
+        Array.prototype.forEach.call(tour.querySelectorAll('[data-n]'), function (e) {
+          if (e.classList.contains('hot')) return;
+          e.classList.toggle('on', i >= 0 && Number(e.getAttribute('data-n')) === i + 1);
+        });
+        if (i < 0) { spot.style.opacity = 0; return; }
+        var r = steps[i].getAttribute('data-rect').split(',');
+        spot.style.left = r[0] + '%'; spot.style.top = r[1] + '%'; spot.style.width = r[2] + '%'; spot.style.height = r[3] + '%'; spot.style.opacity = 1;
+      }
+      function goTo(i) {
+        var r = steps[i].getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + (r.top + r.bottom) / 2 - focusLine(), behavior: reduce ? 'auto' : 'smooth' });
+        activate(i);
+      }
+      function update() {
+        ticking = false;
+        var f = focusLine(), best = -1, bestD = 1e9;
+        steps.forEach(function (e, k) { var r = e.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - f); if (d < bestD) { bestD = d; best = k; } });
+        var first = steps[0].getBoundingClientRect(), last = steps[steps.length - 1].getBoundingClientRect();
+        if (best === 0 && first.top > f + 20) best = -1;
+        if (best === steps.length - 1 && last.bottom < stage.getBoundingClientRect().top) best = -1;
+        activate(best);
+      }
+      Array.prototype.forEach.call(tour.querySelectorAll('.tag, .hot'), function (e) {
+        e.addEventListener('click', function () { goTo(Number(e.getAttribute('data-n')) - 1); });
+      });
+      steps.forEach(function (e, k) { e.addEventListener('focus', function () { activate(k); }); });
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      addEventListener('resize', update);
+      update();
+    });
     // Reduced motion: animated demos show only their poster frame.
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
       Array.prototype.forEach.call(document.querySelectorAll('video.anim'), function (v) {
