@@ -14,7 +14,7 @@ highlights each one. You can also tap a number, or the control itself, to jump t
 
    top | 9.5 | 9.5 | 3.3 | 12.5 | 6.0 | Back | Returns to the Welcome sidebar, where your models are listed.
    top | 73.6 | 73.6 | 3.3 | 11 | 6.0 | Help | Opens the help system: the online documentation and tutorials, and help for each modeling component.
-   top | 88.9 | 88.9 | 3.3 | 11 | 6.0 | Editor | Opens the editor menu as an inspector, to change settings, export the model and add, edit or delete components. See the [Menu](/docs/menu_dialog/).
+   top | 88.9 | 88.9 | 3.3 | 11 | 6.0 | Editor | Opens the editor menu as an inspector, to change settings, export the model and add, edit or delete components. See the [Editor Menu](/docs/menu_dialog/).
    right | 42.2 | 50 | 42.2 | 94 | 55.6 | Diagram | Drag to orbit the model, pinch to zoom, and double tap to frame the model again. Tap a part to see its card.
    bottom | 8.4 | 8.4 | 86.1 | 11.5 | 6.0 | Play | Plays and pauses the animation. See below for the other states of this button.
    bottom | 18 | 45 | 86.6 | 62 | 9.1 | Slider and time | Drag the slider to move to a time in the simulation. The number under it is the time in seconds, or what MOMDYN is busy with.

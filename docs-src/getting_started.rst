@@ -56,7 +56,7 @@ each of the dynamics modeling components. The play button in the lower left is u
 (EOM), simulate, and start animations. Drag the slider next to it to reposition the animation in time; the number below
 it is the current time in seconds. The tabs at the bottom switch between the Diagram and the Report.
 
-Details: `On-Screen Controls <on_screen_controls.html>`_, `Menu Dialog <menu_dialog.html>`_ and `Import/Export <save.html>`_.
+Details: `On-Screen Controls <on_screen_controls.html>`_, `Editor Menu <menu_dialog.html>`_ and `Import/Export <save.html>`_.
 
 
 Report View

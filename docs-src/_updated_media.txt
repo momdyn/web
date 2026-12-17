@@ -11,3 +11,6 @@ img/my_models
 img/my_models_swipe
 img/component_card
 img/diagramview_cropped
+img/menu_drawer
+img/editor_components
+img/editor_edit
