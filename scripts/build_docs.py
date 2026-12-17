@@ -164,8 +164,13 @@ class ImageDirective(Directive):
 
 
 class AnnotatedDirective(Directive):
-    """A screenshot with numbered markers and a matching legend. Content rows: x% | y% | label | description (positions are
-    percentages of the image's width and height). The markers are decoration (aria-hidden); the legend is the accessible text."""
+    """A screenshot with numbered callouts. The numbers sit in the margin outside the screen, joined to the control by a thin leader
+    line, so nothing covers the interface. Hovering, focusing or tapping a number or its legend row outlines the control.
+    Content rows: side | leader | x | y | w | h | label | description
+      side:   top, bottom, left or right (which margin holds the number)
+      leader: where the leader line meets the control, in % of the image width (top, bottom) or height (left, right)
+      x y w h: the control's outline, as % of the image: centre and size
+    """
     required_arguments = 1
     has_content = True
     option_spec = {"width": directives.unchanged, "alt": directives.unchanged}
@@ -177,14 +182,36 @@ class AnnotatedDirective(Directive):
         dh = round(nh * dw / nw)
         MEDIA.add(f"{stem}.webp")
         alt = html.escape(self.options.get("alt", ""), quote=True)
-        pins, items = [], []
+        marks, items = [], []
         for n, line in enumerate([l for l in self.content if l.strip()], 1):
-            x, y, label, desc = [p.strip() for p in line.split("|", 3)]
-            pins.append(f'<span class="pin" style="left:{x}%;top:{y}%" aria-hidden="true">{n}</span>')
+            side, lead, x, y, w, h, label, desc = [p.strip() for p in line.split("|", 7)]
+            lead, x, y, w, h = float(lead), float(x), float(y), float(w), float(h)
+            left, top, right, bottom = x - w / 2, y - h / 2, x + w / 2, y + h / 2
+            ring = f'<span class="ring" data-n="{n}" style="left:{left:.2f}%;top:{top:.2f}%;width:{w}%;height:{h}%"></span>'
+            if side in ("top", "bottom"):
+                edge = top if side == "top" else bottom
+                if side == "top":
+                    lead_css = f"left:{lead}%;top:-1.1rem;height:calc({edge:.2f}% + 1.1rem)"
+                    tag_css = f"left:{lead}%;top:-2.55rem"
+                else:
+                    lead_css = f"left:{lead}%;top:{edge:.2f}%;height:calc({100 - edge:.2f}% + 1.1rem)"
+                    tag_css = f"left:{lead}%;bottom:-2.55rem"
+                line_html = f'<span class="lead v" data-n="{n}" style="{lead_css}"></span>'
+            else:
+                edge = right if side == "right" else left
+                if side == "right":
+                    lead_css = f"top:{lead}%;left:{edge:.2f}%;width:calc({100 - edge:.2f}% + 1.1rem)"
+                    tag_css = f"top:{lead}%;right:-2.55rem"
+                else:
+                    lead_css = f"top:{lead}%;left:-1.1rem;width:calc({edge:.2f}% + 1.1rem)"
+                    tag_css = f"top:{lead}%;left:-2.55rem"
+                line_html = f'<span class="lead h" data-n="{n}" style="{lead_css}"></span>'
+            marks.append(ring + line_html + f'<span class="tag" data-n="{n}" style="{tag_css}" aria-hidden="true">{n}</span>')
             text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', html.escape(desc))
-            items.append(f"<li><b>{html.escape(label)}</b> &mdash; {text}</li>")
-        return [raw(f'<div class="annot"><div class="annot-img" style="width:{dw}px"><img src="/docs/_media/{stem}.webp" width="{dw}" height="{dh}" '
-                    f'alt="{alt}" loading="lazy" decoding="async">{"".join(pins)}</div><ol class="annot-legend">{"".join(items)}</ol></div>')]
+            items.append(f'<li data-n="{n}" tabindex="0"><b>{html.escape(label)}</b> &mdash; {text}</li>')
+        return [raw(f'<div class="annot"><div class="annot-stage"><div class="annot-img"><img src="/docs/_media/{stem}.webp" width="{dw}" '
+                    f'height="{dh}" alt="{alt}" loading="lazy" decoding="async">{"".join(marks)}</div></div>'
+                    f'<ol class="annot-legend">{"".join(items)}</ol></div>')]
 
 
 class VideoDirective(Directive):

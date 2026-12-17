@@ -261,11 +261,24 @@ table.params tbody th { font-weight: 600; }
 .shots.three { flex-wrap: nowrap; }
 .shots.three img { flex: 1 1 0; min-width: 0; max-width: 200px; }
 
-/* ---- Annotated screenshot: numbered markers over the image, legend beside it ---- */
-.annot { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; align-items: flex-start; margin: 0 0 1.5rem; }
-.annot-img { position: relative; flex: none; max-width: 100%; }
-.annot-img img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px var(--separator); }
-.pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--pink); color: #fff; font: 700 0.8rem var(--sans); box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / 0.4); }
-.annot-legend { flex: 1 1 16rem; margin: 0; padding-left: 0; list-style: none; counter-reset: pin; }
-.annot-legend li { position: relative; margin: 0 0 0.75rem; padding-left: 2.2rem; counter-increment: pin; line-height: 1.5; }
-.annot-legend li::before { content: counter(pin); position: absolute; left: 0; top: 0.1rem; display: grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--pink); color: #fff; font: 700 0.8rem var(--sans); }
+/* ---- Annotated screenshot: numbers in the margin, thin leader lines, outline on hover/focus/tap ---- */
+.annot { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-start; margin: 0 0 1.75rem; }
+.annot-stage { flex: 0 1 27.5rem; max-width: 100%; padding: 3.4rem 3.4rem; border-radius: 20px; background: var(--bg-secondary); }
+.annot-img { position: relative; }
+.annot-img img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--separator), 0 8px 24px rgb(0 0 0 / 0.12); }
+.annot .ring { position: absolute; border: 2px solid var(--pink); border-radius: 12px; background: color-mix(in srgb, var(--pink) 10%, transparent); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.annot .lead { position: absolute; background: var(--pink); opacity: 0.75; pointer-events: none; }
+.annot .lead.v { width: 1.5px; transform: translateX(-50%); }
+.annot .lead.h { height: 1.5px; transform: translateY(-50%); }
+.annot .lead::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); }
+.annot .lead.v::after { left: 50%; transform: translate(-50%, 0); }
+.annot .lead.h::after { top: 50%; transform: translate(0, -50%); }
+.annot .tag { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--bg); color: var(--pink); border: 1.5px solid var(--pink); font: 700 0.78rem var(--sans); cursor: default; transition: background 0.15s, color 0.15s; }
+.annot .on.ring { opacity: 1; }
+.annot .on.lead { opacity: 1; }
+.annot .on.tag { background: var(--pink); color: #fff; }
+.annot-legend { flex: 1 1 16rem; margin: 0; padding: 0; list-style: none; counter-reset: pin; }
+.annot-legend li { position: relative; margin: 0 0 0.35rem; padding: 0.4rem 0.6rem 0.4rem 2.5rem; border-radius: 10px; counter-increment: pin; line-height: 1.5; }
+.annot-legend li::before { content: counter(pin); position: absolute; left: 0.5rem; top: 0.55rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1.5px solid var(--pink); color: var(--pink); font: 700 0.78rem var(--sans); }
+.annot-legend li.on { background: var(--bg-secondary); }
+.annot-legend li.on::before { background: var(--pink); color: #fff; }

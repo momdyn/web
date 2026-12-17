@@ -176,6 +176,20 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
     document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setDrawer(false); });
     if (window.matchMedia) matchMedia('(min-width: 56rem)').addEventListener('change', function (e) { if (e.matches) setDrawer(false); });
+    // Annotated screenshots: hover, focus or tap a number or its legend row to outline the control.
+    Array.prototype.forEach.call(document.querySelectorAll('.annot'), function (box) {
+      function set(n, on) { Array.prototype.forEach.call(box.querySelectorAll('[data-n="' + n + '"]'), function (e) { e.classList.toggle('on', on); }); }
+      var current = null;
+      function show(n) { if (current !== null) set(current, false); current = n; if (n !== null) set(n, true); }
+      Array.prototype.forEach.call(box.querySelectorAll('li[data-n], .tag'), function (el) {
+        var n = el.getAttribute('data-n');
+        el.addEventListener('mouseenter', function () { show(n); });
+        el.addEventListener('mouseleave', function () { show(null); });
+        el.addEventListener('focus', function () { show(n); });
+        el.addEventListener('blur', function () { show(null); });
+        el.addEventListener('click', function () { show(current === n ? null : n); });
+      });
+    });
     // Reduced motion: animated demos show only their poster frame.
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
       Array.prototype.forEach.call(document.querySelectorAll('video.anim'), function (v) {

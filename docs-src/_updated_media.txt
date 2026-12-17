@@ -10,3 +10,4 @@ img/settings_dialog
 img/my_models
 img/my_models_swipe
 img/component_card
+img/diagramview_cropped
