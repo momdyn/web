@@ -15,4 +15,4 @@ The pages in this section describe the screens and dialogs of the MOMDYN app on 
    import_dialog
    on_screen_controls
    menu_dialog
-   Import/Export <save>
+   Export <save>

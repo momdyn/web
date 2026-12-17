@@ -301,3 +301,6 @@ table.params tbody th { font-weight: 600; }
   .tour .step { min-height: 52svh; }
 }
 @media (prefers-reduced-motion: reduce) { .tour .spot, .tour .lead, .tour .tag, .tour .step, .tour .step .n { transition: none; } }
+
+/* Inline literals from reStructuredText render as <span class="literal">, not <code> */
+.doc .literal { font: 0.9em var(--mono); background: var(--bg-secondary); padding: 0.1em 0.35em; border-radius: 6px; }

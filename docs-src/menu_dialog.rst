@@ -30,7 +30,7 @@ At the top, the **Undo** and **Redo** buttons step back and forward through your
 **Controls**
 
   - **Settings** opens the settings for the model, described in `Create / Settings Dialogs <create_dialog.html>`_.
-  - **Export** shares the model and what it produced: see `Import/Export <save.html>`_.
+  - **Export** shares the model and what it produced: see `Export <save.html>`_.
 
 **Simulation**
 

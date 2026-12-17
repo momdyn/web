@@ -14,3 +14,5 @@ img/diagramview_cropped
 img/menu_drawer
 img/editor_components
 img/editor_edit
+img/export_page
+img/export_share
