@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get Mobile Multibody Dynamics | MOMDYN</title>
+  <meta name="description" content="Get Mobile Multibody Dynamics (MOMDYN) from the App Store for iPhone and iPad, or from Google Play for Android.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://momdyn.dc-engineer.com/">
+  <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .get-page { min-height: 80svh; display: grid; place-items: center; text-align: center; padding-block: 3rem; }
+    .get-page .app-icon { margin: 0 auto 1rem; }
+    .get-page h1 { font-size: clamp(1.7rem, 6vw, 2.4rem); letter-spacing: -0.03em; margin: 0 0 0.4rem; }
+    .get-page p { margin: 0 0 1.5rem; color: var(--label-secondary); }
+    .get-page .badges { margin-bottom: 1.25rem; }
+  </style>
+</head>
+<body>
+  <main class="wrap get-page">
+    <div>
+      <img class="app-icon" src="/assets/icon-512.png" width="512" height="512" alt="Mobile Multibody Dynamics app icon">
+      <h1>Get MOMDYN</h1>
+      <p id="msg">Choose your device.</p>
+      <div class="badges">
+        <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780">
+          <img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="246" height="82" alt="Download on the App Store">
+        </a>
+        <a class="store-badge play-badge" href="https://play.google.com/store/apps/details?id=com.badeyedea.momdyn">
+          <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="646" height="250" alt="Get it on Google Play">
+        </a>
+      </div>
+      <p><a href="/">About MOMDYN</a></p>
+    </div>
+  </main>
+  <script>
+  // The QR code on the home page points here: send an iPhone or iPad to the App Store and an Android phone to Google Play.
+  (function () {
+    var ua = navigator.userAgent || '';
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var android = /Android/.test(ua);
+    var to = ios ? 'https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780' : android ? 'https://play.google.com/store/apps/details?id=com.badeyedea.momdyn' : null;
+    if (to) { document.getElementById('msg').textContent = 'Taking you to the store...'; location.replace(to); }
+  })();
+  </script>
+</body>
+</html>

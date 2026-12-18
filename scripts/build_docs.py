@@ -47,6 +47,9 @@ OUT = ROOT / "docs"
 SITE = "https://momdyn.dc-engineer.com"
 TODAY = datetime.date.today().isoformat()
 APP_STORE = "https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780"
+PLAY_STORE = "https://play.google.com/store/apps/details?id=com.badeyedea.momdyn"
+PLAY_BADGE = ('<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="{w}" height="{h}" '
+              'alt="Get it on Google Play" loading="lazy">')
 BADGE = ('<img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" '
          'width="{w}" height="{h}" alt="Download on the App Store" loading="lazy">')
 
@@ -274,7 +277,8 @@ class AppCtaDirective(Directive):
             nxt = f'<a class="cta-next" href="{html.escape(u)}">Next tutorial: {html.escape(t)} &rarr;</a>'
         return [raw(f'<div class="cta-card" role="group" aria-label="Get the app"><div><p class="cta-title">Build this model in MOMDYN, free on iPhone &amp; iPad</p>'
                     f'<p class="cta-sub">Everything in this tutorial runs in the app. No license required.</p>{nxt}</div>'
-                    f'<a class="store-badge" href="{APP_STORE}">{BADGE.format(w=140, h=47)}</a></div>')]
+                    f'<div class="cta-badges"><a class="store-badge" href="{APP_STORE}">{BADGE.format(w=140, h=47)}</a>'
+                    f'<a class="store-badge play-badge" href="{PLAY_STORE}">{PLAY_BADGE.format(w=162, h=63)}</a></div></div>')]
 
 
 class ParamsDirective(Directive):

@@ -6,7 +6,7 @@
 Getting Started
 ===============
 
-Welcome to the help documentation for Mobile Multibody Dynamics (MOMDYN), the first multibody dynamics app for iOS. This page gives an overview of the user interface in the app. Here we
+Welcome to the help documentation for Mobile Multibody Dynamics (MOMDYN), the first multibody dynamics app for iOS and Android. The screenshots and steps in these docs show the iPhone and iPad app. This page gives an overview of the user interface in the app. Here we
 will introduce tutorials that demonstrate the basics of building a dynamics model. This is followed by a discussion of
 the screens in the app, and some of the details of the interface. For detail on the physical components, check out the
 section on the `Mechanism Module <mechanism.html>`_.

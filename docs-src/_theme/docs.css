@@ -304,3 +304,9 @@ table.params tbody th { font-weight: 600; }
 
 /* Inline literals from reStructuredText render as <span class="literal">, not <code> */
 .doc .literal { font: 0.9em var(--mono); background: var(--bg-secondary); padding: 0.1em 0.35em; border-radius: 6px; }
+
+/* Google Play badge: the artwork has transparent padding, so trim it to line up with the App Store badge */
+.side-cta .play-badge { display: block; margin: -0.35rem 0 0 -0.45rem; }
+.side-cta .play-badge img { width: 150px; height: auto; }
+.cta-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+.cta-card .play-badge img { width: 162px; height: auto; margin: -0.45rem -0.5rem; }

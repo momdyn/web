@@ -123,6 +123,9 @@ section h2 { font-size: clamp(1.7rem, 5vw, 2.4rem); }
 .hero-grid { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 1.5rem; padding-bottom: 3rem; }
 .hero h1 { font-size: clamp(1.75rem, 8.2vw, 2rem); text-wrap: balance; letter-spacing: -0.03em; margin-top: 0.9rem; }
 .hero-cta { display: flex; flex-direction: column; align-items: center; margin-top: 1.1rem; }
+.badges { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 0.9rem; }
+.play-badge img { width: 238px; height: auto; aspect-ratio: 646 / 250; margin: -0.55rem -0.6rem; }  /* Google's badge artwork has transparent padding */
+.cta-main { display: flex; flex-direction: column; align-items: inherit; }
 .qr { display: none; }
 .hero-visual { display: flex; justify-content: center; width: 100%; margin-top: 2rem; }
 .hero-visual .phone { height: clamp(26rem, 68svh, 36rem); }
@@ -143,12 +146,16 @@ section h2 { font-size: clamp(1.7rem, 5vw, 2.4rem); }
   .hero-sub .sub-title { display: none; }
   .hero-sub p { margin-left: 0; }
   .hero-cta { grid-area: cta; align-items: flex-start; margin-top: 1.75rem; }
-  .qr { display: flex; align-items: center; gap: 0.9rem; grid-area: cta; justify-self: start; margin: 1.75rem 0 0 17rem; font-size: 0.9rem; }
-  .qr img { background: #fff; padding: 8px; border-radius: 16px; flex: none; }
-  .qr span { max-width: 9rem; line-height: 1.35; }
+  .hero-cta { flex-direction: row; align-items: center; gap: 1rem 1.5rem; }
+  .cta-main { align-items: flex-start; }
+  .badges { justify-content: flex-start; }
+  .qr { display: block; }
+  .qr img { display: block; background: #fff; padding: 6px; border-radius: 14px; }
   .hero-visual { grid-area: visual; margin: 0; align-self: center; }
   .hero-visual .phone { height: min(78svh, 44rem); }
-  .store-badge img { width: 246px; }
+  .badges { flex-wrap: nowrap; gap: 0.5rem; }
+  .store-badge img { width: 168px; }
+  .play-badge img { width: 192px; }
 }
 
 /* Short desktop viewports (e.g. 1280x640): keep the badge and the "Free" line on the first screen */
@@ -158,7 +165,8 @@ section h2 { font-size: clamp(1.7rem, 5vw, 2.4rem); }
   .hero h1 { font-size: clamp(2.2rem, 3.6vw, 2.9rem); margin-top: 0.6rem; }
   .hero-sub { margin-top: 0; }
   .hero h1 { margin-bottom: 0; }
-  .hero-cta, .qr { margin-top: 1.1rem; }
+  .hero-cta { margin-top: 1.1rem; }
+  .qr { display: none; }
   .hero-visual .phone { height: min(calc(100svh - 7rem), 44rem); }
 }
 
