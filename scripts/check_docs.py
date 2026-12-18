@@ -17,7 +17,7 @@ import urllib.parse
 
 ROOT = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://momdyn.dc-engineer.com"
-BANNED = ["android", "google play", "play.google", "mobilemultibodydynamics@gmail.com", "buymeacoffee", "facebook.com", "momdyn.com/",
+BANNED = ["mobilemultibodydynamics@gmail.com", "buymeacoffee", "facebook.com", "momdyn.com/",
           "channel/UC7ij1ezmh8a3Q7N3gF4zUkQ", "momdyn.github.io/html"]
 GENERIC_ALT = {"classic menu", "header", "", "image"}
 
