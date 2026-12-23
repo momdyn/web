@@ -75,7 +75,9 @@ for url, text in pages.items():
             errors.append(f"{url}: contains banned text {b!r}")
     for im in re.finditer(r"<img [^>]*>", text):
         alt = re.search(r'alt="([^"]*)"', im.group(0))
-        if alt is None or alt.group(1).strip().lower() in GENERIC_ALT:
+        # An empty alt is right for a decorative icon that sits inside a link with its own text (footer app icons)
+        decorative = alt is not None and alt.group(1) == "" and re.search(r'<a [^>]*>\s*' + re.escape(im.group(0)) + r'\s*[A-Za-z]', text)
+        if not decorative and (alt is None or alt.group(1).strip().lower() in GENERIC_ALT):
             errors.append(f"{url}: image without a meaningful alt: {im.group(0)[:90]}")
     if docs:
         d = re.search(r'<meta name="description" content="([^"]*)"', text)
