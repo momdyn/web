@@ -2,6 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>
+    /* Platform variant: data-platform on <html> is "android", "ios" or "other". ?platform=android|ios previews a variant. */
+    (function () {
+      try {
+        var q = /[?&]platform=(android|ios)\b/.exec(location.search), ua = navigator.userAgent || '', p = 'other';
+        if (q) p = q[1];
+        else if (/Android/i.test(ua)) p = 'android';
+        else if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) p = 'ios';
+        document.documentElement.setAttribute('data-platform', p);
+      } catch (e) {}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mobile Multibody Dynamics for iPhone, iPad &amp; Android | MOMDYN</title>
   <meta name="description" content="Free multibody dynamics app for iPhone, iPad and Android. Build a mechanism, see its symbolic equations of motion, and export Python for desktop analysis.">
@@ -95,11 +107,11 @@
         <span class="wordmark"><em>MOM</em>DYN</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#learn">Learn</a>
-        <a href="/docs/">Docs</a>
+        <a href="#features"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg><span class="lbl">Features</span></a>
+        <a href="#learn"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg><span class="lbl">Learn</span></a>
+        <a href="/docs/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.3 5.2 7.9 4.5 4.5 4.5v13c3.4 0 5.8.7 7.5 2 1.7-1.3 4.1-2 7.5-2v-13c-3.4 0-5.800.7-7.500 2z"/><path d="M12 6.5v13"/></svg><span class="lbl">Docs</span></a>
       </nav>
-      <a class="pill" href="#get">Get the app</a>
+      <a class="pill" href="#get" data-android-href="https://play.google.com/store/apps/details?id=com.badeyedea.momdyn"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span class="lbl">Get the app</span></a>
     </div>
   </header>
 
@@ -115,7 +127,7 @@
         -->
         <img class="icon3d" src="media/icon-3d.webp" width="320" height="320" alt="Mobile Multibody Dynamics app icon" fetchpriority="high">
 
-        <h1 id="hero-title">Multibody dynamics, free on iPhone &amp; iPad.</h1>
+        <h1 id="hero-title" data-android="Multibody dynamics, free on Android.">Multibody dynamics, free on iPhone &amp; iPad.</h1>
 
         <div class="hero-cta">
           <div class="cta-main">
@@ -129,7 +141,7 @@
                 <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="646" height="250" alt="Get it on Google Play">
               </a>
             </div>
-            <p class="badge-note"><b>Free</b> on iPhone, iPad &amp; Android</p>
+            <p class="badge-note" data-android-html="<b>Free</b> on Android &middot; also on iPhone &amp; iPad"><b>Free</b> on iPhone, iPad &amp; Android</p>
           </div>
           <div class="qr">
             <img src="assets/qr-get.svg" width="96" height="96" loading="lazy" alt="QR code to get Mobile Multibody Dynamics on the App Store or Google Play">
@@ -143,7 +155,7 @@
               Until they exist the browser shows the poster, a device-framed screenshot of the app's 3D diagram view.
             -->
             <video class="screen" id="hero-video" autoplay muted loop playsinline preload="metadata"
-                   poster="assets/screens/diagram.webp" width="640" height="1392"
+                   poster="assets/screens/diagram.webp" data-android-poster="assets/screens/android/diagram.webp" width="640" height="1392"
                    aria-label="Preview of the MOMDYN app showing the 3D diagram of a mechanism">
               <source src="media/hero.mp4" type="video/mp4">
               <source src="media/hero.webm" type="video/webm">
@@ -163,7 +175,7 @@
       <div class="wrap">
         <div class="media">
           <div class="phone">
-            <img class="screen" src="assets/screens/equations.webp" width="640" height="1392" loading="lazy" alt="The Bodies section of the app's report for a double pendulum, deriving the mass, inertia tensor and moments of inertia of the rigid body Link1 symbolically and numerically.">
+            <img class="screen" src="assets/screens/equations.webp" data-android-src="assets/screens/android/equations.webp" data-android-alt="The Equations of Motion view of the Android app's report for a three-link pendulum, showing the kinematic equations and the mass matrix." width="640" height="1392" loading="lazy" alt="The Bodies section of the app's report for a double pendulum, deriving the mass, inertia tensor and moments of inertia of the rigid body Link1 symbolically and numerically.">
           </div>
         </div>
         <div class="text">
@@ -190,7 +202,7 @@
         <ol class="steps">
           <li>
             <figure>
-              <div class="phone"><img class="screen" src="assets/screens/export.webp" width="640" height="1392" loading="lazy" alt="The Export screen of the app, with Share Model for a .mbdz file, and Python Script, Simulation Data (CSV) and Plots (PDF) under Results."></div>
+              <div class="phone"><img class="screen" src="assets/screens/export.webp" data-android-src="assets/screens/android/export.webp" data-android-alt="The Export screen of the Android app, with switches for Save File, Python File, Tabular Data and Plot Images, and an Export Now button." width="640" height="1392" loading="lazy" alt="The Export screen of the app, with Share Model for a .mbdz file, and Python Script, Simulation Data (CSV) and Plots (PDF) under Results."></div>
               <figcaption><b>1</b> Export from the app</figcaption>
             </figure>
           </li>
@@ -242,22 +254,22 @@ plt.savefig(<span class="tok-s">"</span><span class="tok-s">states.png</span><sp
         <h2 id="features-title">Model, derive, animate, export</h2>
         <ul class="cards">
           <li>
-            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/build.webp" width="640" height="1392" loading="lazy" alt="The Joints editor of the app for a double pendulum, listing rigid rotation and revolute joints with their axes and parent frames, each with add and info buttons."></div></div>
+            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/build.webp" data-android-src="assets/screens/android/build.webp" data-android-alt="The Joints editor of the Android app, listing rigid translation, rigid rotation, prismatic, revolute, universal and other joint types with add and info buttons." width="640" height="1392" loading="lazy" alt="The Joints editor of the app for a double pendulum, listing rigid rotation and revolute joints with their axes and parent frames, each with add and info buttons."></div></div>
             <h3>Build a mechanism</h3>
             <p>Frames, joints, bodies and loads, by touch.</p>
           </li>
           <li>
-            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/plots.webp" width="640" height="1392" loading="lazy" alt="The Plots view of the app for a double pendulum, with line charts of both generalized coordinates and generalized speeds against time."></div></div>
+            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/plots.webp" data-android-src="assets/screens/android/equations.webp" data-android-alt="The Equations of Motion view of the Android app's report for a three-link pendulum, showing the kinematic equations and the mass matrix." width="640" height="1392" loading="lazy" alt="The Plots view of the app for a double pendulum, with line charts of both generalized coordinates and generalized speeds against time."></div></div>
             <h3>Derive the equations of motion</h3>
             <p>One tap derives them and runs the simulation.</p>
           </li>
           <li>
-            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/diagram.webp" width="640" height="1392" loading="lazy" alt="The app's 3D diagram of a double pendulum, two flat links in red and green with coordinate-frame arrows, above a play button and a timeline slider."></div></div>
+            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/diagram.webp" data-android-src="assets/screens/android/diagram.webp" data-android-alt="The Android app's 3D diagram of a three-link pendulum with red, green and blue coordinate-frame arrows, above a play button and a timeline slider." width="640" height="1392" loading="lazy" alt="The app's 3D diagram of a double pendulum, two flat links in red and green with coordinate-frame arrows, above a play button and a timeline slider."></div></div>
             <h3>Watch it move in 3D</h3>
             <p>Orbit, pan, zoom and scrub the timeline.</p>
           </li>
           <li>
-            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/welcome.webp" width="640" height="1392" loading="lazy" alt="The Export screen of the app, with Share Model for a .mbdz file, and Python Script, Simulation Data (CSV) and Plots (PDF) under Results."></div></div>
+            <div class="stage"><div class="phone"><img class="screen" src="assets/screens/welcome.webp" data-android-src="assets/screens/android/export.webp" data-android-alt="The Export screen of the Android app, with switches for Save File, Python File, Tabular Data and Plot Images, and an Export Now button." width="640" height="1392" loading="lazy" alt="The Export screen of the app, with Share Model for a .mbdz file, and Python Script, Simulation Data (CSV) and Plots (PDF) under Results."></div></div>
             <h3>Export Python</h3>
             <p>Take your model to the desktop.</p>
           </li>
@@ -307,7 +319,7 @@ plt.savefig(<span class="tok-s">"</span><span class="tok-s">states.png</span><sp
       <div class="wrap">
         <img class="app-icon" src="assets/icon-512.png" width="512" height="512" loading="lazy" alt="Mobile Multibody Dynamics app icon">
         <div>
-          <h2 id="get-title">Free on iPhone, iPad &amp; Android</h2>
+          <h2 id="get-title" data-android="Free on Android">Free on iPhone, iPad &amp; Android</h2>
           <div class="badges">
             <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780">
               <img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="246" height="82" loading="lazy" alt="Download on the App Store">
@@ -316,7 +328,7 @@ plt.savefig(<span class="tok-s">"</span><span class="tok-s">states.png</span><sp
               <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="646" height="250" loading="lazy" alt="Get it on Google Play">
             </a>
           </div>
-          <p class="badge-note"><b>Free</b> on iPhone, iPad &amp; Android</p>
+          <p class="badge-note" data-android-html="<b>Free</b> on Android &middot; also on iPhone &amp; iPad"><b>Free</b> on iPhone, iPad &amp; Android</p>
         </div>
       </div>
     </section>
@@ -326,11 +338,11 @@ plt.savefig(<span class="tok-s">"</span><span class="tok-s">states.png</span><sp
   <footer class="site-footer">
     <div class="wrap">
       <p class="credit">Built by <a href="https://dc-engineer.com">Eliott Radcliffe</a>, a mechanical engineer specializing in dynamics. On the App Store since 2019, and now on Google Play.</p>
-      <p class="sisters"><span>More from DC-Engineer:</span>
-        <a href="https://armor.dc-engineer.com">ARMOR</a>
-        <a href="https://twolinks.dc-engineer.com">TwoLinks</a>
-        <a href="https://youkon.dc-engineer.com/">YouKon</a>
-      </p>
+      <div class="sisters"><span>More from DC-Engineer:</span>
+        <a href="https://armor.dc-engineer.com"><img src="assets/apps/armor.webp" width="40" height="40" loading="lazy" alt="">ARMOR</a>
+        <a href="https://twolinks.dc-engineer.com"><img src="assets/apps/twolinks.webp" width="40" height="40" loading="lazy" alt="">TwoLinks</a>
+        <a href="https://youkon.dc-engineer.com/"><img src="assets/apps/youkon.webp" width="40" height="40" loading="lazy" alt="">YouKon</a>
+      </div>
       <nav aria-label="Footer">
         <a href="privacy.html">Privacy Policy</a>
         <a href="terms.html">Terms</a>
@@ -345,6 +357,19 @@ plt.savefig(<span class="tok-s">"</span><span class="tok-s">states.png</span><sp
   <script>
   (function () {
     var nav = document.getElementById('nav');
+    // Android variant: swap in the Android screenshots, wording and links.
+    if (document.documentElement.getAttribute('data-platform') === 'android') {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-android]'), function (e) { e.textContent = e.getAttribute('data-android'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-android-html]'), function (e) { e.innerHTML = e.getAttribute('data-android-html'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-android-href]'), function (e) { e.href = e.getAttribute('data-android-href'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-android-src]'), function (e) {
+        e.src = e.getAttribute('data-android-src');
+        if (e.hasAttribute('data-android-alt')) e.alt = e.getAttribute('data-android-alt');
+      });
+      var v = document.getElementById('hero-video');
+      if (v && v.hasAttribute('data-android-poster')) v.poster = v.getAttribute('data-android-poster');
+    }
+
     function onScroll() { nav.classList.toggle('scrolled', window.scrollY > 4); }
     addEventListener('scroll', onScroll, { passive: true }); onScroll();
     function loadKatexCss() {

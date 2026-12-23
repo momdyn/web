@@ -89,15 +89,34 @@ section h2 { font-size: clamp(1.7rem, 5vw, 2.4rem); }
 }
 .wordmark { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.01em; }
 .wordmark em { font-style: normal; color: var(--pink); }
-.nav-links { display: none; margin-left: auto; gap: 0.25rem; }
+.nav-links { margin-left: auto; }
 .nav-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.85rem; border-radius: 12px; color: var(--label); text-decoration: none; font-weight: 500; }
 .nav-links a:hover { background: var(--bg-secondary); }
+.nav-links .ico { display: none; }
 .pill {
   margin-left: auto; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.2rem;
   background: var(--green); color: #000; border-radius: 999px; font-weight: 700; font-size: 0.95rem; text-decoration: none; white-space: nowrap;  /* black text: white on the bright green is only 2.2:1 */
 }
 .pill:hover { filter: brightness(1.08); }
-@media (min-width: 48rem) { .nav-links { display: flex; } .pill { margin-left: 0.5rem; } }
+/* Phones: icon buttons in place of the text links (the text stays as the accessible name) */
+.nav-links { display: flex; margin-left: auto; gap: 0; }
+.nav-links a { justify-content: center; width: 2.5rem; padding: 0; }
+.nav-links .ico { display: block; }
+.nav-links .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nav-inner { gap: 0.25rem; }
+.pill { margin-left: 0.4rem; width: 2.75rem; padding: 0; justify-content: center; }
+.pill .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 22.5rem) { .wordmark { display: none; } }  /* logo only on the narrowest phones, so the icons and the button fit */
+@media (min-width: 48rem) {
+  .nav-inner { gap: 0.75rem; }
+  .nav-links { gap: 0.25rem; }
+  .nav-links a { width: auto; padding: 0 0.85rem; }
+  .nav-links .ico { display: none; }
+  .nav-links .lbl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .pill { margin-left: 0.5rem; width: auto; padding: 0 1.2rem; }
+  .pill .ico { display: none; }
+  .pill .lbl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
 
 /* ---------- Buttons, Apple badges ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: 0.75rem 1.75rem; background: var(--indigo); color: #fff; border-radius: 999px; font-weight: 700; font-size: 1.05rem; text-decoration: none; }
@@ -297,7 +316,11 @@ details p { padding: 0 0 1.2rem; color: var(--label-secondary); }
 .site-footer .wrap { display: grid; gap: 0.5rem; }
 .site-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.1rem; margin-right: 1rem; }
 .credit a { min-height: 0; margin: 0; display: inline; }
-.sisters span { margin-right: 0.75rem; }
+.sisters { gap: 0.5rem 1.1rem; margin: 0.75rem 0; }
+.sisters span { margin-right: 0.25rem; color: var(--label-secondary); }
+.sisters a { display: inline-flex; align-items: center; gap: 0.55rem; min-height: 2.75rem; font-weight: 600; text-decoration: none; color: var(--label); }
+.sisters a:hover { text-decoration: underline; }
+.sisters img { width: 2.5rem; height: 2.5rem; border-radius: 22%; box-shadow: 0 0 0 1px var(--separator); }
 .site-footer nav, .sisters { display: flex; flex-wrap: wrap; align-items: center; }
 .legal { font-size: 0.85rem; margin-top: 0.75rem; }
 
@@ -312,3 +335,8 @@ details p { padding: 0 0 1.2rem; color: var(--label-secondary); }
 .prose ul { padding-left: 1.25rem; }
 .prose p, .prose li { margin-top: 0.6rem; }
 .prose .meta { color: var(--label-secondary); font-size: 0.95rem; }
+
+/* ---------- Android variant (html[data-platform="android"], set by the script in <head>) ---------- */
+html[data-platform="android"] .phone::after { background-image: url(assets/bezel-android.webp); }
+html[data-platform="android"] .phone .screen { -webkit-mask-image: url(assets/android-mask.png); mask-image: url(assets/android-mask.png); }
+html[data-platform="android"] .badges .play-badge { order: -1; }
