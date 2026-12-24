@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 390" width="640" height="390" role="img"><title>Partial velocities of the second mass of a double pendulum, one for each generalized speed</title><style>
+svg{--bg:#fff;--ink:#000;--mut:#5c5c63;--line:#c6c6cc;--soft:#f2f2f7;--r:#c2410c;--g:#15803d;--b:#2962ff;--a:#5856d6}
+@media (prefers-color-scheme:dark){svg{--bg:#000;--ink:#fff;--mut:#a3a3ab;--line:#48484d;--soft:#1c1c1e;--r:#e0651f;--g:#1fa34a;--b:#4a86ff;--a:#8583ff}}
+text{font:italic 20px "STIX Two Text","Times New Roman",Times,serif;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.p{font:500 18px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.t{font:400 17px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.v{font-style:normal;font-weight:700}
+</style>
+<path d="M94.0 60.0L26.0 60.0" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M88.0 60.0L97.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M76.0 60.0L85.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M64.0 60.0L73.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M52.0 60.0L61.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40.0 60.0L49.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28.0 60.0L37.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M60.0 60.0L233.7 237.9" fill="none" stroke="var(--mut)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path d="M233.7 237.9L306.3 167.0" fill="none" stroke="var(--b)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M312.0 161.4L301.7 165.2L308.0 171.7Z" fill="var(--b)" stroke="var(--b)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M56.5 99.8L57.7 99.9L58.8 100.0L60.0 100.0L61.2 100.0L62.3 99.9L63.5 99.8L64.6 99.7L65.8 99.6L66.9 99.4L68.1 99.2L69.2 98.9L70.4 98.6L71.5 98.3L72.6 98.0L73.7 97.6L74.8 97.2L75.8 96.7L76.9 96.3L78.0 95.7L79.0 95.2L80.0 94.6L81.0 94.0L82.0 93.4L82.9 92.8L83.9 92.1L84.8 91.4L85.7 90.6L86.6 89.9L87.4 89.1L88.3 88.3L89.1 87.4L89.9 86.6L90.6 85.7L91.4 84.8L92.1 83.9L92.8 82.9" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94.6 80.0L87.0 84.7L93.1 88.9Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="114.0" y="96.0" fill="var(--a)" text-anchor="start">ω<tspan dy="5" font-size="70%">A</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="308.0" y="151.4" fill="var(--b)" text-anchor="end"><tspan class="v">v</tspan><tspan dy="5" font-size="70%">A</tspan><tspan dy="-5">&#8203;</tspan></text>
+<path d="M60.0 60.0L123.4 179.2" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M123.4 179.2L233.7 237.9" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="60.0" cy="60.0" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<circle cx="123.4" cy="179.2" r="10" fill="var(--soft)" stroke="var(--ink)" stroke-width="2"/>
+<circle cx="233.7" cy="237.9" r="10" fill="var(--soft)" stroke="var(--ink)" stroke-width="2"/>
+<text x="237.7" y="269.9" fill="var(--ink)" text-anchor="middle">P</text>
+<text x="155.0" y="312.0" fill="var(--ink)" text-anchor="middle" class="p">ω<tspan dy="5" font-size="70%">A</tspan><tspan dy="-5">&#8203;</tspan> = 1, ω<tspan dy="5" font-size="70%">B</tspan><tspan dy="-5">&#8203;</tspan> = 0: both links turn</text>
+<path d="M399.0 60.0L331.0 60.0" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M393.0 60.0L402.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M381.0 60.0L390.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M369.0 60.0L378.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M357.0 60.0L366.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M345.0 60.0L354.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M333.0 60.0L342.0 51.0" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M538.7 237.9L560.8 196.4" fill="none" stroke="var(--b)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M564.6 189.3L555.9 196.1L563.8 200.3Z" fill="var(--b)" stroke="var(--b)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M441.4 214.9L442.8 214.4L444.2 213.7L445.6 213.1L446.9 212.4L448.3 211.6L449.5 210.8L450.8 209.9L452.0 209.0L453.2 208.0L454.3 207.0L455.4 205.9L456.5 204.8L457.5 203.6L458.4 202.4L459.4 201.2L460.2 199.9L461.0 198.6L461.8 197.3L462.5 195.9L463.1 194.6L463.7 193.1L464.3 191.7L464.7 190.3L465.1 188.8L465.5 187.3L465.8 185.8L466.0 184.3L466.2 182.8L466.3 181.2L466.4 179.7L466.4 178.2L466.3 176.6L466.2 175.1L466.0 173.6L465.7 172.1L465.4 170.6" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M464.1 166.2L462.5 175.1L469.7 173.3Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="470.4" y="161.2" fill="var(--a)" text-anchor="start">ω<tspan dy="5" font-size="70%">B</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="550.6" y="191.3" fill="var(--b)" text-anchor="end"><tspan class="v">v</tspan><tspan dy="5" font-size="70%">B</tspan><tspan dy="-5">&#8203;</tspan></text>
+<path d="M365.0 60.0L428.4 179.2" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M428.4 179.2L538.7 237.9" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="365.0" cy="60.0" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<circle cx="428.4" cy="179.2" r="10" fill="var(--soft)" stroke="var(--ink)" stroke-width="2"/>
+<circle cx="538.7" cy="237.9" r="10" fill="var(--soft)" stroke="var(--ink)" stroke-width="2"/>
+<text x="542.7" y="269.9" fill="var(--ink)" text-anchor="middle">P</text>
+<text x="460.0" y="312.0" fill="var(--ink)" text-anchor="middle" class="p">ω<tspan dy="5" font-size="70%">A</tspan><tspan dy="-5">&#8203;</tspan> = 0, ω<tspan dy="5" font-size="70%">B</tspan><tspan dy="-5">&#8203;</tspan> = 1: only link B turns</text>
+<text x="320.0" y="352.0" fill="var(--ink)" text-anchor="middle"><tspan class="v">v</tspan><tspan dy="5" font-size="70%">P</tspan><tspan dy="-5">&#8203;</tspan> = <tspan class="v">v</tspan><tspan dy="5" font-size="70%">A</tspan><tspan dy="-5">&#8203;</tspan> ω<tspan dy="5" font-size="70%">A</tspan><tspan dy="-5">&#8203;</tspan> + <tspan class="v">v</tspan><tspan dy="5" font-size="70%">B</tspan><tspan dy="-5">&#8203;</tspan> ω<tspan dy="5" font-size="70%">B</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="320.0" y="382.0" fill="var(--ink)" text-anchor="middle">F<tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan> = Σ <tspan class="v">F</tspan> · <tspan class="v">v</tspan><tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan>,   F<tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan> + F<tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan>∗ = 0</text>
+</svg>

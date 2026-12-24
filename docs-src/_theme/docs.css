@@ -310,3 +310,8 @@ table.params tbody th { font-weight: 600; }
 .side-cta .play-badge img { width: 150px; height: auto; }
 .cta-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
 .cta-card .play-badge img { width: 162px; height: auto; margin: -0.45rem -0.5rem; }
+
+/* ---------- Principles pages: generated figures and practice answers ---------- */
+.shots img.fig { display: block; width: 100%; max-width: 40rem; height: auto; margin: 0 auto; background: none; box-shadow: none; border-radius: 0; }
+.doc details.answer { margin: 0 0 1.25rem; padding: 0 1rem; border: 1px solid var(--separator); border-radius: 14px; }
+.doc details.answer summary { padding: 0.7rem 0; font-weight: 600; cursor: pointer; }

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 350" width="600" height="350" role="img"><title>A vector r resolved in the fixed frame N and in the frame E, which is rotated by theta</title><style>
+svg{--bg:#fff;--ink:#000;--mut:#5c5c63;--line:#c6c6cc;--soft:#f2f2f7;--r:#c2410c;--g:#15803d;--b:#2962ff;--a:#5856d6}
+@media (prefers-color-scheme:dark){svg{--bg:#000;--ink:#fff;--mut:#a3a3ab;--line:#48484d;--soft:#1c1c1e;--r:#e0651f;--g:#1fa34a;--b:#4a86ff;--a:#8583ff}}
+text{font:italic 20px "STIX Two Text","Times New Roman",Times,serif;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.p{font:500 18px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.t{font:400 17px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.v{font-style:normal;font-weight:700}
+</style>
+<path d="M190.0 290.0L417.0 290.0" fill="none" stroke="var(--mut)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M425.0 290.0L415.0 285.5L415.0 294.5Z" fill="var(--mut)" stroke="var(--mut)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M190.0 290.0L190.0 63.0" fill="none" stroke="var(--mut)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M190.0 55.0L185.5 65.0L194.5 65.0Z" fill="var(--mut)" stroke="var(--mut)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M190.0 290.0L390.4 183.4" fill="none" stroke="var(--a)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M397.5 179.7L386.5 180.4L390.7 188.3Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M190.0 290.0L83.4 89.6" fill="none" stroke="var(--a)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M79.7 82.5L80.4 93.5L88.3 89.3Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M306.6 103.4L306.6 290.0" fill="none" stroke="var(--mut)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+<path d="M306.6 103.4L358.2 200.6" fill="none" stroke="var(--a)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+<path d="M190.0 290.0L302.3 110.2" fill="none" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M306.6 103.4L297.5 109.6L305.1 114.3Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M295.0 290.0L295.0 288.7L295.0 287.4L294.9 286.1L294.9 284.7L294.8 283.4L294.7 282.1L294.6 280.8L294.5 279.5L294.3 278.2L294.2 276.9L294.0 275.6L293.8 274.3L293.6 273.0L293.4 271.7L293.2 270.4L292.9 269.1L292.6 267.8L292.3 266.5L292.0 265.2L291.7 264.0L291.4 262.7L291.0 261.4L290.7 260.2L290.3 258.9L289.9 257.6L289.5 256.4L289.0 255.1L288.6 253.9L288.1 252.7L287.7 251.5L287.2 250.2L286.7 249.0L286.2 247.8L285.6 246.6L285.1 245.4L284.5 244.2" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M282.7 240.7L283.0 249.7L289.6 246.5Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M190.0 185.0L188.7 185.0L187.4 185.0L186.1 185.1L184.7 185.1L183.4 185.2L182.1 185.3L180.8 185.4L179.5 185.5L178.2 185.7L176.9 185.8L175.6 186.0L174.3 186.2L173.0 186.4L171.7 186.6L170.4 186.8L169.1 187.1L167.8 187.4L166.5 187.7L165.2 188.0L164.0 188.3L162.7 188.6L161.4 189.0L160.2 189.3L158.9 189.7L157.6 190.1L156.4 190.5L155.1 191.0L153.9 191.4L152.7 191.9L151.5 192.3L150.2 192.8L149.0 193.3L147.8 193.8L146.6 194.4L145.4 194.9L144.2 195.5" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M140.7 197.3L149.7 197.0L146.5 190.4Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316.7" y="267.2" fill="var(--ink)" text-anchor="middle">θ</text>
+<text x="159.3" y="170.8" fill="var(--ink)" text-anchor="middle">θ</text>
+<text x="320.6" y="95.4" fill="var(--ink)" text-anchor="middle"><tspan class="v">r</tspan></text>
+<text x="443.0" y="296.0" fill="var(--mut)" text-anchor="start"><tspan class="v">n</tspan><tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="212.0" y="57.0" fill="var(--mut)" text-anchor="middle"><tspan class="v">n</tspan><tspan dy="5" font-size="70%">y</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="407.5" y="181.7" fill="var(--a)" text-anchor="start"><tspan class="v">e</tspan><tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="61.7" y="84.5" fill="var(--a)" text-anchor="middle"><tspan class="v">e</tspan><tspan dy="5" font-size="70%">y</tspan><tspan dy="-5">&#8203;</tspan></text>
+<circle cx="190.0" cy="290.0" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>
+<text x="598.0" y="44.0" fill="var(--ink)" text-anchor="end"><tspan class="v">e</tspan><tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan> = cos θ <tspan class="v">n</tspan><tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan> + sin θ <tspan class="v">n</tspan><tspan dy="5" font-size="70%">y</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="598.0" y="76.0" fill="var(--ink)" text-anchor="end"><tspan class="v">e</tspan><tspan dy="5" font-size="70%">y</tspan><tspan dy="-5">&#8203;</tspan> = −sin θ <tspan class="v">n</tspan><tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan> + cos θ <tspan class="v">n</tspan><tspan dy="5" font-size="70%">y</tspan><tspan dy="-5">&#8203;</tspan></text>
+</svg>

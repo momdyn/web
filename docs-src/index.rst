@@ -29,5 +29,6 @@ MOMDYN Documentation
 
    getting_started
    tutorials
+   principles
    interface
    Reference <mechanism>

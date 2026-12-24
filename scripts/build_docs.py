@@ -146,6 +146,11 @@ class ImageDirective(Directive):
         stem = rel.rsplit(".", 1)[0]
         alt = html.escape(self.options.get("alt", ""), quote=True)
         wopt = self.options.get("width", "")
+        if rel.endswith(".svg"):  # a figure from scripts/gen_figures.py: it follows the light or dark setting by itself
+            nw, nh = map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', raw_path.read_text()).groups())
+            MEDIA.add(rel)
+            IMAGE_COUNT += 1
+            return [raw(f'<img class="fig" src="/docs/_media/{rel}" width="{nw}" height="{nh}" alt="{alt}" loading="{"eager" if IMAGE_COUNT == 1 else "lazy"}" decoding="async">')]
         if not (SRC / f"{stem}.webp").exists():
             print(f"WARNING: no optimized media for {rel} (page {CURRENT})")
             return []
@@ -318,6 +323,16 @@ def math_role(name, rawtext, text, lineno, inliner, options=None, content=None):
     return [raw(f'<span class="tex">{tex_token(utils.unescape(text, True), False)}</span>')], []
 
 
+class AnswerDirective(Directive):
+    """The answer to a practice problem, closed until the reader opens it."""
+    has_content = True
+
+    def run(self):
+        body = nodes.container()
+        self.state.nested_parse(self.content, self.content_offset, body)
+        return [raw('<details class="answer"><summary>Answer</summary>'), *body.children, raw("</details>")]
+
+
 class MathDirective(Directive):
     has_content = True
     optional_arguments = 1
@@ -340,7 +355,7 @@ def ref_role(name, rawtext, text, lineno, inliner, options=None, content=None):
 
 for _name, _cls in (("toctree", Toctree), ("seo", SeoDirective), ("image", ImageDirective), ("video", VideoDirective),
                     ("diagram", DiagramDirective), ("annotated", AnnotatedDirective), ("pycode", PyCodeDirective), ("appcta", AppCtaDirective),
-                    ("params", ParamsDirective), ("math", MathDirective)):
+                    ("params", ParamsDirective), ("math", MathDirective), ("answer", AnswerDirective)):
     directives.register_directive(_name, _cls)
 roles.register_local_role("ref", ref_role)
 roles.register_local_role("math", math_role)

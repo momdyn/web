@@ -2,8 +2,8 @@
 svg{--bg:#fff;--ink:#000;--mut:#5c5c63;--line:#c6c6cc;--soft:#f2f2f7;--r:#c2410c;--g:#15803d;--b:#2962ff;--a:#5856d6}
 @media (prefers-color-scheme:dark){svg{--bg:#000;--ink:#fff;--mut:#a3a3ab;--line:#48484d;--soft:#1c1c1e;--r:#e0651f;--g:#1fa34a;--b:#4a86ff;--a:#8583ff}}
 text{font:italic 20px "STIX Two Text","Times New Roman",Times,serif;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
-.p{font:500 16px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
-.t{font:400 14px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.p{font:500 18px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.t{font:400 17px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
 .v{font-style:normal;font-weight:700}
 </style>
 <path d="M40.0 175.0L40.0 55.0" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>

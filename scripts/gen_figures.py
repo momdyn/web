@@ -18,8 +18,8 @@ CSS = """
 svg{--bg:#fff;--ink:#000;--mut:#5c5c63;--line:#c6c6cc;--soft:#f2f2f7;--r:#c2410c;--g:#15803d;--b:#2962ff;--a:#5856d6}
 @media (prefers-color-scheme:dark){svg{--bg:#000;--ink:#fff;--mut:#a3a3ab;--line:#48484d;--soft:#1c1c1e;--r:#e0651f;--g:#1fa34a;--b:#4a86ff;--a:#8583ff}}
 text{font:italic 20px "STIX Two Text","Times New Roman",Times,serif;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
-.p{font:500 16px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
-.t{font:400 14px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.p{font:500 18px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.t{font:400 17px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
 .v{font-style:normal;font-weight:700}
 """
 
@@ -157,7 +157,7 @@ class Axes:
         for c, label, dash in items:
             self.f.line((x, y - 5), (x + 22, y - 5), c, 2.5, dash)
             self.f.text((x + 29, y), label, "ink", "start", small=True)
-            x += 29 + 7.6 * len(re.sub(r"[_{}*]", "", label)) + 22
+            x += 29 + 9.2 * len(re.sub(r"[_{}*]", "", label)) + 22
 
 
 # ================= figures =================
@@ -373,7 +373,7 @@ def integrators():
     lim = 2
     ax = Axes(f, (46, 62, 530, 220), (0, T), (-lim, lim), (0, 2, 4, 6, 8, 10), (-2, -1, 0, 1, 2), "Time (s)", "Angle θ (rad)")
     ax.plot(t, y, "r"); ax.plot(tt, ref.sol(tt)[0], "b")
-    ax.key(235, 48, (("r", "Euler, 0.01 s step", None), ("b", "Runge-Kutta 4(5)", None)))
+    ax.key(190, 48, (("r", "Euler, 0.01 s step", None), ("b", "Runge-Kutta 4(5)", None)))
     print("integrators: Euler peak in last 2 s", abs(y[t > 8]).max(), "exact 1.0; reference", abs(ref.sol(tt)[0]).max())
     f.save()
 
@@ -394,7 +394,7 @@ def tennis_racket():
         for j, c in enumerate("rgb"): ax.plot(t, y[j], c)
         f.text((34 + 206 * k + 88, 58), title, plain=True)
     ax.key(196, 340, (("r", "ω_{x}", None), ("g", "ω_{y}", None), ("b", "ω_{z}", None)))
-    f.text((26, 28), "Angular velocity (rad/s), started 0.02 rad/s off the axis", "mut", "start", small=True)
+    f.text((26, 28), "Angular velocity (rad/s), started 0.02 rad/s off axis", "mut", "start", small=True)
     f.save()
 
 
@@ -411,9 +411,9 @@ def chaos():
         s = solve_ivp(fun, (0, T), [math.radians(d)] * 2 + [0, 0], rtol=1e-11, atol=1e-11, dense_output=True).sol(t); r.append(s)
         print("sensitivity: energy drift (J)", np.ptp(E(s)))
     gap = abs(np.degrees(r[0][0] - r[1][0])); print("  upper link: gap passes 10 deg at t =", t[np.argmax(gap > 10)], " range", np.degrees(r[0][0]).min(), np.degrees(r[0][0]).max(), np.degrees(r[1][0]).min(), np.degrees(r[1][0]).max())
-    ax = Axes(f, (52, 62, 526, 220), (0, T), (-180, 180), (0, 2, 4, 6, 8, 10), (-180, -90, 0, 90, 180), "Time (s)", "Upper link angle (degrees)")
+    ax = Axes(f, (52, 62, 526, 220), (0, T), (-180, 180), (0, 2, 4, 6, 8, 10), (-180, -90, 0, 90, 180), "Time (s)", "Upper link angle (°)")
     ax.plot(t, np.degrees(r[0][0]), "b"); ax.plot(t, np.degrees(r[1][0]), "r")
-    ax.key(296, 48, (("b", "starts at 90°", None), ("r", "starts at 90.1°", None)))
+    ax.key(262, 48, (("b", "starts at 90°", None), ("r", "starts at 90.1°", None)))
     f.save()
 
 
