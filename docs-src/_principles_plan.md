@@ -16,3 +16,6 @@ the principle, a worked example, In the app, In Python, Check yourself (2-3 prob
 | 9 | Vibration | natural frequency, damping ratio | Translational Spring, plots | exported script | damping-ratio | done, page written |
 | 10 | Rotation in three dimensions | Euler's equations, intermediate axis | Spinning Box example | exported script | intermediate-axis | F |
 | 11 | Sensitivity and checking a simulation | chaos, energy conservation | Double pendulum example | energy from the exported script | sensitivity | G |
+
+Dark mode: save a screenshot taken in dark mode as `<name>_dark.webp` beside `<name>.webp`, same crop and size. The build
+switches between them by the reader's setting. Done: plots_msd. Wanted: report_eom, settings_solver, form_rigid_rotation, form_spring.

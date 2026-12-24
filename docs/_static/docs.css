@@ -311,6 +311,10 @@ table.params tbody th { font-weight: 600; }
 .cta-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
 .cta-card .play-badge img { width: 162px; height: auto; margin: -0.45rem -0.5rem; }
 
+/* A screenshot with a dark version: the wrapper takes no space, so the layout is that of the image */
+.shots picture { display: contents; }
+.shots picture source { display: none; }
+
 /* ---------- Principles pages: generated figures and practice answers ---------- */
 .shots img.fig { display: block; width: 100%; max-width: 40rem; height: auto; margin: 0 auto; background: none; box-shadow: none; border-radius: 0; }
 .doc details.answer { margin: 0 0 1.25rem; padding: 0 1rem; border: 1px solid var(--separator); border-radius: 14px; }

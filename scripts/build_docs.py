@@ -168,6 +168,11 @@ class ImageDirective(Directive):
                    f'<source src="/docs/_media/{stem}.webm" type="video/webm"></video>')
         else:
             tag = f'<img src="{poster}" width="{dw}" height="{dh}" alt="{alt}" loading="{loading}" decoding="async">'
+            if (SRC / f"{stem}_dark.webp").exists():  # the same screenshot taken in dark mode, for readers in dark mode
+                if media_size(f"{stem}_dark") != (nw, nh):
+                    print(f"WARNING: {stem}_dark.webp is not the same size as {stem}.webp")
+                MEDIA.add(f"{stem}_dark.webp")
+                tag = f'<picture><source srcset="/docs/_media/{stem}_dark.webp" media="(prefers-color-scheme: dark)">{tag}</picture>'
         return [raw(tag)]
 
 
@@ -441,7 +446,7 @@ def render_body(tree):
     body = add_anchors(body)
     body = body.replace("<aside ", "<div ").replace("</aside>", "</div>")       # admonitions are not page landmarks
     body = body.replace('<pre class="literal-block">', '<pre class="literal-block" tabindex="0">')  # scrollable code is keyboard reachable
-    unit = r'(?:<img [^>]*>|<video class="anim".*?</video>)'
+    unit = r'(?:<picture>.*?</picture>|<img [^>]*>|<video class="anim".*?</video>)'
     held = []
     body = re.sub(r'<div class="tour-box">.*?</ol></div></div>', lambda m: held.append(m.group(0)) or f"@@ANNOT{len(held) - 1}@@", body, flags=re.S)
     def group(mm):
