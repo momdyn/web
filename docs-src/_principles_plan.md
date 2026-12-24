@@ -18,4 +18,4 @@ the principle, a worked example, In the app, In Python, Check yourself (2-3 prob
 | 11 | Sensitivity and checking a simulation | chaos, energy conservation | Double pendulum example | energy from the exported script | sensitivity | G |
 
 Dark mode: save a screenshot taken in dark mode as `<name>_dark.webp` beside `<name>.webp`, same crop and size. The build
-switches between them by the reader's setting. Done: plots_msd, form_rigid_rotation, form_spring, settings_solver. Wanted: report_eom.
+switches between them by the reader's setting. Done: plots_msd, form_rigid_rotation, form_spring, settings_solver, report_eom.
