@@ -145,5 +145,6 @@ Related
 -------
 
 * `Create and Settings <../create_dialog.html>`__
+* `Vibration <vibration.html>`__
 * `Export <../save.html>`__
 * `Kane's Method <kanes_method.html>`__

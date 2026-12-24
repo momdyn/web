@@ -13,6 +13,6 @@ the principle, a worked example, In the app, In Python, Check yourself (2-3 prob
 | 6 | Newton-Euler equations | sum of forces, sum of moments, the compound pendulum | compare with the report | hand derivation, checked in SymPy | free-body-kinetic | none |
 | 7 | Kane's method | partial velocities, generalized forces, link to Lagrange | Equations of Motion report | `KanesMethod`, `mass_matrix`, `forcing` | partial-velocities | done, page written |
 | 8 | Simulating the equations | first-order form, Euler, Runge-Kutta, tolerance | Settings, playback | `solve_ivp` | integrator-error | done, page written |
-| 9 | Vibration | natural frequency, damping ratio | Translational Spring, plots | exported script | damping-ratio | E |
+| 9 | Vibration | natural frequency, damping ratio | Translational Spring, plots | exported script | damping-ratio | done, page written |
 | 10 | Rotation in three dimensions | Euler's equations, intermediate axis | Spinning Box example | exported script | intermediate-axis | F |
 | 11 | Sensitivity and checking a simulation | chaos, energy conservation | Double pendulum example | energy from the exported script | sensitivity | G |

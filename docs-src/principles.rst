@@ -20,3 +20,4 @@ You need calculus, vectors and a first course in statics. The Python examples ar
    principles/forces
    principles/kanes_method
    principles/simulation
+   principles/vibration
