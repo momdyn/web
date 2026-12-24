@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 350" width="640" height="350" role="img"><title>A uniform rod pendulum: the free body diagram equals the kinetic diagram</title><style>
+svg{--bg:#fff;--ink:#000;--mut:#5c5c63;--line:#c6c6cc;--soft:#f2f2f7;--r:#c2410c;--g:#15803d;--b:#2962ff;--a:#5856d6}
+@media (prefers-color-scheme:dark){svg{--bg:#000;--ink:#fff;--mut:#a3a3ab;--line:#48484d;--soft:#1c1c1e;--r:#e0651f;--g:#1fa34a;--b:#4a86ff;--a:#8583ff}}
+text{font:italic 20px "STIX Two Text","Times New Roman",Times,serif;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.p{font:500 16px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.t{font:400 14px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.v{font-style:normal;font-weight:700}
+</style>
+<path d="M120.0 80.0L243.1 237.6" fill="none" stroke="var(--ink)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120.0 80.0L243.1 237.6" fill="none" stroke="var(--soft)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120.0 80.0L56.0 80.0" fill="none" stroke="var(--r)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M48.0 80.0L58.0 84.5L58.0 75.5Z" fill="var(--r)" stroke="var(--r)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120.0 80.0L120.0 30.0" fill="none" stroke="var(--r)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M120.0 22.0L115.5 32.0L124.5 32.0Z" fill="var(--r)" stroke="var(--r)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="58.0" y="68.0" fill="var(--r)" text-anchor="middle">O<tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="134.0" y="36.0" fill="var(--r)" text-anchor="start">O<tspan dy="5" font-size="70%">y</tspan><tspan dy="-5">&#8203;</tspan></text>
+<path d="M181.6 158.8L181.6 238.8" fill="none" stroke="var(--g)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M181.6 246.8L186.1 236.8L177.1 236.8Z" fill="var(--g)" stroke="var(--g)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="169.6" y="242.8" fill="var(--g)" text-anchor="end">m g</text>
+<path d="M120.0 80.0L120.0 198.0" fill="none" stroke="var(--mut)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path d="M120.0 146.0L121.1 146.0L122.2 146.0L123.4 145.9L124.5 145.8L125.6 145.8L126.7 145.7L127.8 145.5L129.0 145.4L130.1 145.2L131.2 145.0L132.3 144.8L133.4 144.6L134.5 144.4L135.6 144.1L136.7 143.9L137.7 143.6L138.8 143.3L139.9 142.9L141.0 142.6L142.0 142.2L143.1 141.8L144.1 141.4L145.2 141.0L146.2 140.6L147.2 140.1L148.2 139.7L149.3 139.2L150.3 138.7L151.2 138.1L152.2 137.6L153.2 137.0L154.2 136.5L155.1 135.9L156.1 135.3L157.0 134.7L157.9 134.0" fill="none" stroke="var(--a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M160.6 132.0L151.8 133.8L156.1 139.8Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="140.0" y="172.0" fill="var(--a)" text-anchor="middle">θ</text>
+<circle cx="120.0" cy="80.0" r="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<circle cx="181.6" cy="158.8" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<path d="M181.56614753256582 158.8010753606722V149.8010753606722A9 9 0 0 1 190.56614753256582 158.8010753606722ZM181.56614753256582 158.8010753606722V167.8010753606722A9 9 0 0 1 172.56614753256582 158.8010753606722Z" fill="var(--ink)" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420.0 80.0L543.1 237.6" fill="none" stroke="var(--ink)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420.0 80.0L543.1 237.6" fill="none" stroke="var(--soft)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M481.6 158.8L547.8 107.1" fill="none" stroke="var(--b)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M554.1 102.2L543.4 104.8L548.9 111.9Z" fill="var(--b)" stroke="var(--b)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M481.6 158.8L448.3 116.2" fill="none" stroke="var(--b)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M443.4 109.9L446.0 120.6L453.1 115.1Z" fill="var(--b)" stroke="var(--b)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="562.1" y="98.2" fill="var(--b)" text-anchor="start">m (l/2) α</text>
+<text x="411.4" y="133.9" fill="var(--b)" text-anchor="end">m (l/2) ω²</text>
+<path d="M461.6 193.4L463.8 194.6L466.1 195.7L468.4 196.6L470.8 197.3L473.2 197.9L475.7 198.4L478.2 198.7L480.7 198.8L483.2 198.8L485.7 198.6L488.2 198.3L490.6 197.8L493.0 197.1L495.4 196.3L497.7 195.4L500.0 194.3L502.2 193.1L504.3 191.7L506.3 190.2L508.2 188.6L510.0 186.9L511.7 185.1L513.3 183.1L514.8 181.1L516.1 179.0L517.3 176.8L518.4 174.5L519.3 172.1L520.0 169.8L520.6 167.3L521.1 164.9L521.4 162.4L521.6 159.9L521.5 157.4L521.4 154.9L521.0 152.4" fill="none" stroke="var(--b)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M519.2 145.1L517.1 153.9L524.3 152.5Z" fill="var(--b)" stroke="var(--b)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="527.6" y="190.8" fill="var(--b)" text-anchor="start">I<tspan dy="5" font-size="70%">G</tspan><tspan dy="-5">&#8203;</tspan> α</text>
+<circle cx="420.0" cy="80.0" r="4" fill="var(--mut)" stroke="var(--bg)" stroke-width="2"/>
+<circle cx="481.6" cy="158.8" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<path d="M481.5661475325658 158.8010753606722V149.8010753606722A9 9 0 0 1 490.5661475325658 158.8010753606722ZM481.5661475325658 158.8010753606722V167.8010753606722A9 9 0 0 1 472.5661475325658 158.8010753606722Z" fill="var(--ink)" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="318.0" y="175.0" fill="var(--ink)" text-anchor="middle">=</text>
+<text x="180.0" y="312.0" fill="var(--ink)" text-anchor="middle" class="p">Free body diagram</text>
+<text x="480.0" y="312.0" fill="var(--ink)" text-anchor="middle" class="p">Kinetic diagram</text>
+<text x="320.0" y="342.0" fill="var(--ink)" text-anchor="middle">ΣM<tspan dy="5" font-size="70%">O</tspan><tspan dy="-5">&#8203;</tspan>:   −m g (l/2) sin θ = (I<tspan dy="5" font-size="70%">G</tspan><tspan dy="-5">&#8203;</tspan> + m l²/4) α</text>
+</svg>
