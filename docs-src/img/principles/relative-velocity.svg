@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 370" width="600" height="370" role="img"><title>Velocity of a slider on a rotating arm: the relative velocity along the arm plus omega cross r, and the four acceleration terms</title><style>
+svg{--bg:#fff;--ink:#000;--mut:#5c5c63;--line:#c6c6cc;--soft:#f2f2f7;--r:#c2410c;--g:#15803d;--b:#2962ff;--a:#5856d6}
+@media (prefers-color-scheme:dark){svg{--bg:#000;--ink:#fff;--mut:#a3a3ab;--line:#48484d;--soft:#1c1c1e;--r:#e0651f;--g:#1fa34a;--b:#4a86ff;--a:#8583ff}}
+text{font:italic 20px "STIX Two Text","Times New Roman",Times,serif;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+.p{font:500 18px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.t{font:400 17px -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,Arial,sans-serif}
+.v{font-style:normal;font-weight:700}
+</style>
+<path d="M75.0 285.0L354.9 110.1" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M75.0 285.0L354.9 110.1" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M75.0 285.0L162.0 285.0" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M170.0 285.0L160.0 280.5L160.0 289.5Z" fill="var(--mut)" stroke="var(--mut)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="183.0" y="291.0" fill="var(--mut)" text-anchor="start"><tspan class="v">n</tspan><tspan dy="5" font-size="70%">x</tspan><tspan dy="-5">&#8203;</tspan></text>
+<path d="M133.0 285.0L133.0 284.2L133.0 283.3L132.9 282.5L132.9 281.7L132.9 280.9L132.8 280.0L132.7 279.2L132.6 278.4L132.5 277.5L132.4 276.7L132.3 275.9L132.1 275.1L132.0 274.3L131.8 273.4L131.7 272.6L131.5 271.8L131.3 271.0L131.1 270.2L130.9 269.4L130.6 268.6L130.4 267.8L130.1 267.0L129.9 266.2L129.6 265.5L129.3 264.7L129.0 263.9L128.7 263.1L128.4 262.4L128.1 261.6L127.7 260.8L127.4 260.1L127.0 259.3L126.6 258.6L126.3 257.9L125.9 257.1L125.5 256.4" fill="none" stroke="var(--a)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M124.2 254.3L125.1 263.2L131.5 259.6Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="148.1" y="270.1" fill="var(--a)" text-anchor="middle">θ</text>
+<path d="M80.9 251.5L79.1 251.2L77.3 251.1L75.5 251.0L73.6 251.0L71.8 251.2L70.0 251.4L68.2 251.7L66.4 252.1L64.7 252.6L62.9 253.2L61.3 253.9L59.6 254.7L58.0 255.6L56.4 256.5L54.9 257.5L53.5 258.7L52.1 259.9L50.8 261.1L49.6 262.5L48.4 263.9L47.3 265.3L46.3 266.8L45.3 268.4L44.5 270.0L43.7 271.7L43.1 273.4L42.5 275.1L42.0 276.9L41.6 278.6L41.3 280.4L41.1 282.3L41.0 284.1L41.0 285.9L41.1 287.7L41.3 289.6L41.6 291.4" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M43.1 296.6L44.9 287.8L37.7 289.4Z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="51.0" y="243.0" fill="var(--a)" text-anchor="middle">ω</text>
+<text x="158.2" y="212.0" fill="var(--ink)" text-anchor="middle">r</text>
+<path d="M323.5 129.7L257.2 23.7" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+<path d="M191.1 65.1L257.2 23.7" fill="none" stroke="var(--mut)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+<path d="M257.3 171.1L316.7 134.0" fill="none" stroke="var(--g)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M323.5 129.7L312.6 131.3L317.3 138.9Z" fill="var(--g)" stroke="var(--g)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M257.3 171.1L195.3 71.8" fill="none" stroke="var(--b)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M191.1 65.1L192.6 76.0L200.2 71.2Z" fill="var(--b)" stroke="var(--b)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M257.3 171.1L257.2 31.7" fill="none" stroke="var(--ink)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M257.2 23.7L252.8 33.8L261.7 33.8Z" fill="var(--ink)" stroke="var(--ink)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="257.3" cy="171.1" r="11" fill="var(--soft)" stroke="var(--ink)" stroke-width="2.5"/>
+<circle cx="75.0" cy="285.0" r="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<text x="325.5" y="157.7" fill="var(--g)" text-anchor="start">ṙ <tspan class="v">e</tspan><tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="181.1" y="57.1" fill="var(--b)" text-anchor="end">rω <tspan class="v">e</tspan><tspan dy="5" font-size="70%">θ</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="269.2" y="25.7" fill="var(--ink)" text-anchor="start"><tspan class="v">v</tspan></text>
+<text x="372.0" y="230.0" fill="var(--ink)" text-anchor="start" class="p">Acceleration of the slider</text>
+<text x="372.0" y="262.0" fill="var(--ink)" text-anchor="start">r̈ <tspan class="v">e</tspan><tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="477.0" y="262.0" fill="var(--mut)" text-anchor="start" class="p">relative</text>
+<text x="372.0" y="290.0" fill="var(--ink)" text-anchor="start">−rω² <tspan class="v">e</tspan><tspan dy="5" font-size="70%">r</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="477.0" y="290.0" fill="var(--mut)" text-anchor="start" class="p">centripetal</text>
+<text x="372.0" y="318.0" fill="var(--ink)" text-anchor="start">rα <tspan class="v">e</tspan><tspan dy="5" font-size="70%">θ</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="477.0" y="318.0" fill="var(--mut)" text-anchor="start" class="p">tangential</text>
+<text x="372.0" y="346.0" fill="var(--ink)" text-anchor="start">2ṙω <tspan class="v">e</tspan><tspan dy="5" font-size="70%">θ</tspan><tspan dy="-5">&#8203;</tspan></text>
+<text x="477.0" y="346.0" fill="var(--mut)" text-anchor="start" class="p">Coriolis</text>
+</svg>

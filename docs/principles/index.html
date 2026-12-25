@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Principles of Dynamics – Multibody Dynamics Explained | MOMDYN</title>
+  <meta name="description" content="Multibody dynamics as a college course teaches it: rotation, forces, Kane&#x27;s method and simulation, each tied to the MOMDYN app and to Python code.">
+  <link rel="canonical" href="https://momdyn.dc-engineer.com/docs/principles/">
+  <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MOMDYN">
+  <meta property="og:title" content="Principles of Dynamics – Multibody Dynamics Explained | MOMDYN">
+  <meta property="og:description" content="Multibody dynamics as a college course teaches it: rotation, forces, Kane&#x27;s method and simulation, each tied to the MOMDYN app and to Python code.">
+  <meta property="og:url" content="https://momdyn.dc-engineer.com/docs/principles/">
+  <meta property="og:image" content="https://momdyn.dc-engineer.com/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/docs/_static/docs.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Principles of Dynamics", "item": "https://momdyn.dc-engineer.com/docs/principles/"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <button type="button" class="nav-menu" id="nav-menu" aria-controls="side" aria-expanded="false" aria-label="Show menu" title="Show menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
+      <a class="brand" href="/" aria-label="MOMDYN home">
+        <span class="logo" aria-hidden="true"></span>
+        <span class="wordmark"><em>MOM</em>DYN</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/docs/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.3 5.2 7.9 4.5 4.5 4.5v13c3.4 0 5.8.7 7.5 2 1.7-1.3 4.1-2 7.5-2v-13c-3.4 0-5.8.7-7.5 2z"/><path d="M12 6.5v13"/></svg><span class="lbl">Docs</span></a>
+        <a href="/docs/tutorials/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg><span class="lbl">Tutorials</span></a>
+        <a href="/docs/mechanism/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/></svg><span class="lbl">Reference</span></a>
+      </nav>
+      <button type="button" class="search-btn" id="search-open" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K /">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <span class="search-label">Search</span><kbd class="search-kbd" aria-hidden="true">&#8984;K</kbd>
+      </button>
+    </div>
+  </header>
+
+  <div class="wrap docs-layout" id="layout">
+    <div class="doc-tools">
+      <button type="button" class="tool" id="toggle-side" aria-controls="side" aria-expanded="true" aria-label="Hide menu" title="Hide menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
+      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+    </div>
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="docs-side" id="side" aria-label="Documentation">
+      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Principles of Dynamics</summary><ul><li><a href="/docs/principles/" aria-current="page">Overview</a></li><li><a href="/docs/principles/rotation/">Reference Frames and Rotation</a></li><li><a href="/docs/principles/forces/">Forces, Springs and Dampers</a></li><li><a href="/docs/principles/kanes_method/">Kane’s Method</a></li><li><a href="/docs/principles/simulation/">Simulating the Equations</a></li><li><a href="/docs/principles/vibration/">Vibration</a></li></ul></details></li><li><details><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/">Import and My Models</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/">Editor Menu</a></li><li><a href="/docs/save/">Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
+      <div class="side-cta">
+        <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="132" height="44" alt="Download on the App Store" loading="lazy"></a>
+        <a class="store-badge play-badge" href="https://play.google.com/store/apps/details?id=com.badeyedea.momdyn"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="150" height="58" alt="Get it on Google Play" loading="lazy"></a>
+        <p>Free on iPhone, iPad &amp; Android</p>
+      </div>
+    </aside>
+
+    <main id="main" class="doc" data-pagefind-body>
+      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li aria-current="page">Principles of Dynamics</li></ol></nav>
+      <h1>Principles of Dynamics</h1>
+
+
+
+
+<p>These pages cover the theory behind MOMDYN in the order a college dynamics course would. Each one states a principle, works an example by hand, shows where it appears in the app, and repeats it in Python with SymPy, the library that MOMDYN itself uses.</p>
+<div class="shots"><img class="fig" src="/docs/_media/img/principles/pipeline.svg" width="640" height="250" alt="Flowchart from components to kinematics, Kane&#x27;s method, the matrix form M s-dot = F, numerical integration, and results" loading="eager" decoding="async"></div><p>You need calculus, vectors and a first course in statics. The Python examples are complete: with SymPy and SciPy installed, you can paste each one into a file and run it.</p>
+<div class="toctree"><ul><li><a href="/docs/principles/rotation/">Reference Frames and Rotation</a></li><li><a href="/docs/principles/forces/">Forces, Springs and Dampers</a></li><li><a href="/docs/principles/kanes_method/">Kane’s Method</a></li><li><a href="/docs/principles/simulation/">Simulating the Equations</a></li><li><a href="/docs/principles/vibration/">Vibration</a></li></ul></div>
+
+      <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/tutorials/oscillator/"><span>Previous</span><b>Mass-Spring-Damper</b></a><a class="next" href="/docs/principles/rotation/"><span>Next</span><b>Reference Frames and Rotation</b></a></nav>
+    </main>
+
+    <aside class="docs-toc" id="toc" hidden>
+
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="credit">Built by <a href="https://dc-engineer.com">Eliott Radcliffe</a>, a mechanical engineer specializing in dynamics. On the App Store since 2019, and now on Google Play.</p>
+      <nav aria-label="Footer">
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/">MOMDYN</a>
+        <a href="https://www.youtube.com/@DC-Engineer">YouTube</a>
+        <a href="mailto:Eliott.Radcliffe@DC-Engineer.com">Contact / Support</a>
+      </nav>
+      <p class="legal">&copy; 2019&ndash;2026 DCDC LLC. Apple, iPhone, iPad and App Store are trademarks of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.</p>
+    </div>
+  </footer>
+
+  <dialog id="search" class="search-dialog" aria-label="Search the documentation">
+    <div class="search-head"><span>Search the docs</span><button type="button" class="search-close" id="search-close" aria-label="Close search">&times;</button></div>
+    <div id="search-box"></div>
+  </dialog>
+
+  <script>
+  (function () {
+    // Search: Pagefind is loaded the first time the dialog opens, so it costs nothing until used.
+    var dlg = document.getElementById('search'), loaded = false;
+    function loadSearch() {
+      if (loaded) return; loaded = true;
+      var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/docs/pagefind/pagefind-ui.css'; document.head.appendChild(css);
+      var js = document.createElement('script'); js.src = '/docs/pagefind/pagefind-ui.js';
+      js.onload = function () {
+        new PagefindUI({ element: '#search-box', showImages: false, showSubResults: true, resetStyles: false, autofocus: true,
+          translations: { placeholder: 'Search the docs' } });
+        var i = dlg.querySelector('input'); if (i) i.focus();
+      };
+      document.head.appendChild(js);
+    }
+    function openSearch() {
+      if (!dlg.showModal) { location.href = '/docs/'; return; }
+      if (!dlg.open) dlg.showModal();
+      loadSearch();
+      var i = dlg.querySelector('input'); if (i) i.focus();
+    }
+    document.getElementById('search-open').addEventListener('click', openSearch);
+    document.getElementById('search-close').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) dlg.close(); });
+    document.addEventListener('keydown', function (e) {
+      var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openSearch(); }
+      else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openSearch(); }
+    });
+    // "On this page": highlight the section being read.
+    var links = document.querySelectorAll('.docs-toc a[href^="#"]');
+    if (links.length) {
+      var map = {}; Array.prototype.forEach.call(links, function (a) { map[a.getAttribute('href').slice(1)] = a; });
+      var heads = Array.prototype.filter.call(document.querySelectorAll('.doc section[id]'), function (s) { return map[s.id]; });
+      var current = null, ticking = false;
+      function spy() {
+        ticking = false;
+        var best = heads[0];
+        heads.forEach(function (s) { if (s.getBoundingClientRect().top <= 120) best = s; });
+        if (best && best.id !== current) {
+          if (current && map[current]) map[current].removeAttribute('aria-current');
+          current = best.id; map[current].setAttribute('aria-current', 'true');
+        }
+      }
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+      spy();
+    }
+    var nav = document.getElementById('nav');
+    function onScroll() { nav.classList.toggle('scrolled', window.scrollY > 4); }
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    // Collapsible side panels (desktop), remembered between pages.
+    var layout = document.getElementById('layout');
+    function setPanel(name, open, save) {
+      layout.classList.toggle('no-' + name, !open);
+      var b = document.getElementById('toggle-' + name);
+      b.setAttribute('aria-expanded', open);
+      var label = (open ? 'Hide ' : 'Show ') + (name === 'side' ? 'menu' : 'contents');
+      b.setAttribute('aria-label', label); b.title = label;
+      if (save) { try { localStorage.setItem('docs-' + name, open ? '1' : '0'); } catch (e) {} }
+    }
+    ['side', 'toc'].forEach(function (name) {
+      var saved = null; try { saved = localStorage.getItem('docs-' + name); } catch (e) {}
+      if (saved === '0') setPanel(name, false, false);
+      document.getElementById('toggle-' + name).addEventListener('click', function () {
+        setPanel(name, layout.classList.contains('no-' + name), true);
+      });
+    });
+    // Mobile: the menu is a drawer opened from the nav bar.
+    var navMenu = document.getElementById('nav-menu'), scrim = document.getElementById('scrim');
+    function setDrawer(open) {
+      document.body.classList.toggle('drawer-open', open);
+      navMenu.setAttribute('aria-expanded', open);
+      var l = open ? 'Hide menu' : 'Show menu'; navMenu.setAttribute('aria-label', l); navMenu.title = l;
+      if (open) { scrim.hidden = false; } else { setTimeout(function () { if (!document.body.classList.contains('drawer-open')) scrim.hidden = true; }, 300); }
+    }
+    navMenu.addEventListener('click', function () { setDrawer(!document.body.classList.contains('drawer-open')); });
+    scrim.addEventListener('click', function () { setDrawer(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
+    document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setDrawer(false); });
+    if (window.matchMedia) matchMedia('(min-width: 56rem)').addEventListener('change', function (e) { if (e.matches) setDrawer(false); });
+    // Screenshot tours: the step nearest the middle of the screen is active; a tap on a number or a control jumps to its step.
+    Array.prototype.forEach.call(document.querySelectorAll('.tour'), function (tour) {
+      tour.classList.add('js');
+      var stage = tour.querySelector('.tour-stage'), spot = tour.querySelector('.spot');
+      var steps = Array.prototype.slice.call(tour.querySelectorAll('.step')), current = -1, ticking = false;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function stacked() { return getComputedStyle(tour).display !== 'grid'; }
+      function focusLine() {
+        var s = stage.getBoundingClientRect(), vh = window.innerHeight;
+        return stacked() ? s.bottom + (vh - s.bottom) * 0.42 : vh * 0.5;
+      }
+      function activate(i) {
+        if (i === current) return;
+        current = i;
+        Array.prototype.forEach.call(tour.querySelectorAll('[data-n]'), function (e) {
+          if (e.classList.contains('hot')) return;
+          e.classList.toggle('on', i >= 0 && Number(e.getAttribute('data-n')) === i + 1);
+        });
+        if (i < 0) { spot.style.opacity = 0; return; }
+        var r = steps[i].getAttribute('data-rect').split(',');
+        spot.style.left = r[0] + '%'; spot.style.top = r[1] + '%'; spot.style.width = r[2] + '%'; spot.style.height = r[3] + '%'; spot.style.opacity = 1;
+      }
+      function goTo(i) {
+        var r = steps[i].getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + (r.top + r.bottom) / 2 - focusLine(), behavior: reduce ? 'auto' : 'smooth' });
+        activate(i);
+      }
+      function update() {
+        ticking = false;
+        var f = focusLine(), best = -1, bestD = 1e9;
+        steps.forEach(function (e, k) { var r = e.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - f); if (d < bestD) { bestD = d; best = k; } });
+        var first = steps[0].getBoundingClientRect(), last = steps[steps.length - 1].getBoundingClientRect();
+        if (best === 0 && first.top > f + 20) best = -1;
+        if (best === steps.length - 1 && last.bottom < stage.getBoundingClientRect().top) best = -1;
+        activate(best);
+      }
+      Array.prototype.forEach.call(tour.querySelectorAll('.tag, .hot'), function (e) {
+        e.addEventListener('click', function () { goTo(Number(e.getAttribute('data-n')) - 1); });
+      });
+      steps.forEach(function (e, k) { e.addEventListener('focus', function () { activate(k); }); });
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      addEventListener('resize', update);
+      update();
+    });
+    // Reduced motion: animated demos show only their poster frame.
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      Array.prototype.forEach.call(document.querySelectorAll('video.anim'), function (v) {
+        v.removeAttribute('autoplay'); v.removeAttribute('loop'); v.pause();
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

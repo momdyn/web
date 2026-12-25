@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Numerical Integration: Euler vs Runge-Kutta &amp; Tolerance | MOMDYN</title>
+  <meta name="description" content="How equations of motion become a simulation: first-order form, Euler and Runge-Kutta methods, and how to choose a tolerance you can trust.">
+  <link rel="canonical" href="https://momdyn.dc-engineer.com/docs/principles/simulation/">
+  <meta name="theme-color" content="#5856D6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#5E5CE6" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="MOMDYN">
+  <meta property="og:title" content="Numerical Integration: Euler vs Runge-Kutta &amp; Tolerance | MOMDYN">
+  <meta property="og:description" content="How equations of motion become a simulation: first-order form, Euler and Runge-Kutta methods, and how to choose a tolerance you can trust.">
+  <meta property="og:url" content="https://momdyn.dc-engineer.com/docs/principles/simulation/">
+  <meta property="og:image" content="https://momdyn.dc-engineer.com/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/docs/_static/docs.css">
+  <link rel="stylesheet" href="/assets/katex/katex.min.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Principles of Dynamics", "item": "https://momdyn.dc-engineer.com/docs/principles/"}, {"@type": "ListItem", "position": 3, "name": "Simulating the Equations", "item": "https://momdyn.dc-engineer.com/docs/principles/simulation/"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <button type="button" class="nav-menu" id="nav-menu" aria-controls="side" aria-expanded="false" aria-label="Show menu" title="Show menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
+      <a class="brand" href="/" aria-label="MOMDYN home">
+        <span class="logo" aria-hidden="true"></span>
+        <span class="wordmark"><em>MOM</em>DYN</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/docs/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.3 5.2 7.9 4.5 4.5 4.5v13c3.4 0 5.8.7 7.5 2 1.7-1.3 4.1-2 7.5-2v-13c-3.4 0-5.8.7-7.5 2z"/><path d="M12 6.5v13"/></svg><span class="lbl">Docs</span></a>
+        <a href="/docs/tutorials/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></svg><span class="lbl">Tutorials</span></a>
+        <a href="/docs/mechanism/"><svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/></svg><span class="lbl">Reference</span></a>
+      </nav>
+      <button type="button" class="search-btn" id="search-open" aria-label="Search the docs" aria-keyshortcuts="Meta+K Control+K /">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <span class="search-label">Search</span><kbd class="search-kbd" aria-hidden="true">&#8984;K</kbd>
+      </button>
+    </div>
+  </header>
+
+  <div class="wrap docs-layout" id="layout">
+    <div class="doc-tools">
+      <button type="button" class="tool" id="toggle-side" aria-controls="side" aria-expanded="true" aria-label="Hide menu" title="Hide menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M9 4v16"/></svg></button>
+      <button type="button" class="tool" id="toggle-toc" aria-controls="toc" aria-expanded="true" aria-label="Hide contents" title="Hide contents"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+    </div>
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="docs-side" id="side" aria-label="Documentation">
+      <nav aria-label="Documentation"><ul class="docs-tree"><li><a href="/docs/getting_started/">Getting Started</a></li><li><details><summary>Tutorials</summary><ul><li><a href="/docs/tutorials/">Overview</a></li><li><a href="/docs/tutorials/pendulum/">Simple Pendulum</a></li><li><a href="/docs/tutorials/oscillator/">Mass-Spring-Damper</a></li></ul></details></li><li><details open><summary>Principles of Dynamics</summary><ul><li><a href="/docs/principles/">Overview</a></li><li><a href="/docs/principles/rotation/">Reference Frames and Rotation</a></li><li><a href="/docs/principles/forces/">Forces, Springs and Dampers</a></li><li><a href="/docs/principles/kanes_method/">Kane’s Method</a></li><li><a href="/docs/principles/simulation/" aria-current="page">Simulating the Equations</a></li><li><a href="/docs/principles/vibration/">Vibration</a></li></ul></details></li><li><details><summary>Interface</summary><ul><li><a href="/docs/interface/">Overview</a></li><li><a href="/docs/create_dialog/">Create / Settings Dialogs</a></li><li><a href="/docs/import_dialog/">Import and My Models</a></li><li><a href="/docs/on_screen_controls/">On-Screen Controls</a></li><li><a href="/docs/menu_dialog/">Editor Menu</a></li><li><a href="/docs/save/">Export</a></li></ul></details></li><li><details><summary>Reference</summary><ul><li><a href="/docs/mechanism/">Overview</a></li><li><details><summary>Classic</summary><ul><li><a href="/docs/classic/">Overview</a></li><li><a href="/docs/classic/parameter/">Parameter</a></li><li><a href="/docs/classic/generalized_coordinate/">Generalized Coordinate</a></li><li><a href="/docs/classic/generalized_speed/">Generalized Speed</a></li><li><a href="/docs/classic/frame/">Frame</a></li><li><a href="/docs/classic/vector/">Vector</a></li><li><a href="/docs/classic/point/">Point</a></li></ul></details></li><li><details><summary>Joints</summary><ul><li><a href="/docs/joints/">Overview</a></li><li><a href="/docs/joints/rigid_translation/">Rigid Translation</a></li><li><a href="/docs/joints/rigid_rotation/">Rigid Rotation</a></li><li><a href="/docs/joints/prismatic/">Prismatic</a></li><li><a href="/docs/joints/revolute/">Revolute</a></li><li><a href="/docs/joints/cylindrical/">Cylindrical</a></li><li><a href="/docs/joints/universal/">Universal</a></li><li><a href="/docs/joints/spherical/">Spherical</a></li><li><a href="/docs/joints/planar/">Planar</a></li><li><a href="/docs/joints/free_motion/">Free Motion</a></li></ul></details></li><li><details><summary>Bodies</summary><ul><li><a href="/docs/bodies/">Overview</a></li><li><a href="/docs/bodies/particle/">Particle</a></li><li><a href="/docs/bodies/general_rigid_body/">General Rigid Body</a></li><li><a href="/docs/bodies/rigid_body_box/">Rigid Body Box</a></li><li><a href="/docs/bodies/rigid_body_cone/">Rigid Body Cone</a></li><li><a href="/docs/bodies/rigid_body_cylinder/">Rigid Body Cylinder</a></li></ul></details></li><li><details><summary>Loads</summary><ul><li><a href="/docs/loads/">Overview</a></li><li><a href="/docs/loads/external_force/">External Force</a></li><li><a href="/docs/loads/actuated_force/">Actuated Force</a></li><li><a href="/docs/loads/external_moment/">External Moment</a></li><li><a href="/docs/loads/actuated_moment/">Actuated Moment</a></li><li><a href="/docs/loads/translational_spring/">Translational Spring</a></li><li><a href="/docs/loads/rotational_spring/">Rotational Spring</a></li></ul></details></li><li><details><summary>Sensors</summary><ul><li><a href="/docs/sensors/">Overview</a></li><li><a href="/docs/sensors/position_sensor/">Position Sensor</a></li><li><a href="/docs/sensors/velocity_sensor/">Velocity Sensor</a></li><li><a href="/docs/sensors/accelerometer/">Accelerometer</a></li><li><a href="/docs/sensors/dcm_sensor/">DCM Sensor</a></li><li><a href="/docs/sensors/rate_gyro/">Rate Gyro</a></li></ul></details></li></ul></details></li></ul></nav>
+      <div class="side-cta">
+        <a class="store-badge" href="https://apps.apple.com/us/app/mobile-multibody-dynamics/id1491149780"><img src="https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us?releaseDate=1600214400" width="132" height="44" alt="Download on the App Store" loading="lazy"></a>
+        <a class="store-badge play-badge" href="https://play.google.com/store/apps/details?id=com.badeyedea.momdyn"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="150" height="58" alt="Get it on Google Play" loading="lazy"></a>
+        <p>Free on iPhone, iPad &amp; Android</p>
+      </div>
+    </aside>
+
+    <main id="main" class="doc" data-pagefind-body>
+      <nav class="crumbs" aria-label="Breadcrumb" data-pagefind-ignore><ol><li><a href="/docs/">Docs</a></li><li><a href="/docs/principles/">Principles of Dynamics</a></li><li aria-current="page">Simulating the Equations</li></ol></nav>
+      <h1>Simulating the Equations</h1>
+<details class="toc-mobile" data-pagefind-ignore><summary>On this page</summary><nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#the-principle">The principle</a><ul><li><a href="#worked-example-how-good-is-the-answer">Worked example: how good is the answer?</a></li></ul></li><li><a href="#in-the-app">In the app</a></li><li><a href="#in-python">In Python</a><ul><li><a href="#when-the-exported-script-disagrees-with-the-app">When the exported script disagrees with the app</a></li></ul></li><li><a href="#check-yourself">Check yourself</a></li><li><a href="#related">Related</a></li></ul></nav></details>
+
+
+
+<p>Very few equations of motion can be solved with a formula. Instead, a computer steps forward in time. The steps always have some error, so part of the job is knowing how much.</p>
+<section id="the-principle">
+<h2>The principle<a class="anchor" href="#the-principle" aria-label="Link to section: The principle"></a></h2>
+<p><a class="reference external" href="/docs/principles/kanes_method/">Kane’s method</a> gives <span class="tex"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">M</mi><mtext> </mtext><mover accent="true"><mi mathvariant="bold">s</mi><mo>˙</mo></mover><mo>=</mo><mi mathvariant="bold">F</mi></mrow><annotation encoding="application/x-tex">\mathbf{M}\,\dot{\mathbf{s}} = \mathbf{F}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6861em;"></span><span class="mord mathbf">M</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6813em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathbf">s</span></span><span style="top:-3.0134em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">˙</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6861em;"></span><span class="mord mathbf">F</span></span></span></span></span>. Solve that for the accelerations, add the equations that link the coordinates q to the speeds s, and everything becomes one first-order equation:</p>
+<div class="equation" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="bold">y</mi><mo>=</mo><mrow><mo fence="true">[</mo><mtable rowspacing="0.16em" columnalign="center" columnspacing="1em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="false"><mi mathvariant="bold">q</mi></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="false"><mi mathvariant="bold">s</mi></mstyle></mtd></mtr></mtable><mo fence="true">]</mo></mrow><mo separator="true">,</mo><mspace width="2em"/><mover accent="true"><mi mathvariant="bold">y</mi><mo>˙</mo></mover><mo>=</mo><mi mathvariant="bold">f</mi><mo stretchy="false">(</mo><mi>t</mi><mo separator="true">,</mo><mi mathvariant="bold">y</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{y} = \begin{bmatrix} \mathbf{q} \\ \mathbf{s} \end{bmatrix}, \qquad \dot{\mathbf{y}} = \mathbf{f}(t, \mathbf{y})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord mathbf" style="margin-right:0.01597em;">y</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">[</span></span><span class="mord"><span class="mtable"><span class="col-align-c"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.45em;"><span style="top:-3.61em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathbf">q</span></span></span><span style="top:-2.41em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathbf">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.95em;"><span></span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">]</span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6813em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathbf" style="margin-right:0.01597em;">y</span></span><span style="top:-3.0134em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">˙</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathbf" style="margin-right:0.10903em;">f</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf" style="margin-right:0.01597em;">y</span><span class="mclose">)</span></span></span></span></span></div><p>For a pendulum with y = (θ, ω), that is <span class="tex"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>θ</mi><mo>˙</mo></mover><mo>=</mo><mi>ω</mi></mrow><annotation encoding="application/x-tex">\dot\theta = \omega</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.9313em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9313em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">θ</span></span><span style="top:-3.2634em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0556em;"><span class="mord">˙</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">ω</span></span></span></span></span> and <span class="tex"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>ω</mi><mo>˙</mo></mover><mo>=</mo><mo>−</mo><mo stretchy="false">(</mo><mi>g</mi><mi mathvariant="normal">/</mi><mi>l</mi><mo stretchy="false">)</mo><mi>sin</mi><mo>⁡</mo><mi>θ</mi></mrow><annotation encoding="application/x-tex">\dot\omega = -(g/l)\sin\theta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6679em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.03588em;">ω</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1389em;"><span class="mord">˙</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.03588em;">g</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.01968em;">l</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.02778em;">θ</span></span></span></span></span>.</p>
+<p><strong>Euler’s method</strong> follows the slope at the start of each step of length h:</p>
+<div class="equation" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="bold">y</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi mathvariant="bold">y</mi><mi>n</mi></msub><mo>+</mo><mi>h</mi><mtext> </mtext><mi mathvariant="bold">f</mi><mo stretchy="false">(</mo><msub><mi>t</mi><mi>n</mi></msub><mo separator="true">,</mo><msub><mi mathvariant="bold">y</mi><mi>n</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathbf{y}_{n+1} = \mathbf{y}_n + h\,\mathbf{f}(t_n, \mathbf{y}_n)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6528em;vertical-align:-0.2083em;"></span><span class="mord"><span class="mord mathbf" style="margin-right:0.01597em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="mbin mtight">+</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathbf" style="margin-right:0.01597em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">h</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathbf" style="margin-right:0.10903em;">f</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathbf" style="margin-right:0.01597em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.016em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div><p>It ignores how the slope changes within the step, and for a swinging pendulum this adds energy on every step.</p>
+<div class="shots"><img class="fig" src="/docs/_media/img/principles/integrator-error.svg" width="600" height="350" alt="Angle of an undamped pendulum over 10 seconds. The Runge-Kutta result keeps swinging to 1 radian. The Euler result grows to about 1.5 radians" loading="eager" decoding="async"></div><p><strong>Runge-Kutta methods</strong> sample the slope several times within a step and average the samples. The classic RK4 uses four. Halving its step cuts the error by about 16, against about 2 for Euler.</p>
+<p><strong>Adaptive methods</strong> choose the step for you. RKF45 computes a fourth-order and a fifth-order answer from the same samples. The difference between them estimates the error of the step. If it is above the <strong>tolerance</strong>, the step is repeated with a smaller h. If it is well below, the next step is longer.</p>
+<section id="worked-example-how-good-is-the-answer">
+<h3>Worked example: how good is the answer?<a class="anchor" href="#worked-example-how-good-is-the-answer" aria-label="Link to section: Worked example: how good is the answer?"></a></h3>
+<p>A 1 m pendulum is released at 1 rad and simulated for 10 s with MOMDYN’s own solver. The error is the difference in the final angle from a much finer solution.</p>
+<table>
+<thead>
+<tr><th class="head"><p>Method</p></th>
+<th class="head"><p>Tolerance</p></th>
+<th class="head"><p>Steps</p></th>
+<th class="head"><p>Error in θ (rad)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>RKF45</p></td>
+<td><p>0.001</p></td>
+<td><p>42</p></td>
+<td><p>0.02</p></td>
+</tr>
+<tr><td><p>RKF45</p></td>
+<td><p>1e-06</p></td>
+<td><p>142</p></td>
+<td><p>0.00002</p></td>
+</tr>
+<tr><td><p>RKF45</p></td>
+<td><p>1e-09</p></td>
+<td><p>552</p></td>
+<td><p>0.0000001</p></td>
+</tr>
+<tr><td><p>RK4</p></td>
+<td><p>not used</p></td>
+<td><p>1000</p></td>
+<td><p>0.0000001</p></td>
+</tr>
+</tbody>
+</table>
+<p>The tolerance applies to each step, not to the final answer. The errors add up, so the total is larger than the number you type.</p>
+</section>
+</section>
+<section id="in-the-app">
+<h2>In the app<a class="anchor" href="#in-the-app" aria-label="Link to section: In the app"></a></h2>
+<p>Open the editor, tap <strong>Settings</strong>, and scroll to <strong>Solver</strong>:</p>
+<div class="shots"><picture><source srcset="/docs/_media/img/principles/settings_solver_dark.webp" media="(prefers-color-scheme: dark)"><img src="/docs/_media/img/principles/settings_solver.webp" width="260" height="481" alt="The Settings screen with time_duration 2.0, simulation_rate 30.0, simplify_equations true, integration_method RKF45 and tol 0.001" loading="lazy" decoding="async"></picture></div><ul class="simple">
+<li><p><strong>integration_method</strong> is <span class="docutils literal">RKF45</span>, which adapts its step, or <span class="docutils literal">RK4</span>, which divides the simulation into 1000 equal steps.</p></li>
+<li><p><strong>tol</strong> is the RKF45 tolerance, from 0.001 down to 1e-12. The default, 0.001, is quick and good for a first look.</p></li>
+<li><p><strong>time_duration</strong> is the length of the simulation in seconds.</p></li>
+</ul>
+<p><strong>To check a result, make tol 1000 times smaller and simulate again.</strong> If the plots do not change, you can trust them. If they do, keep going.</p>
+</section>
+<section id="in-python">
+<h2>In Python<a class="anchor" href="#in-python" aria-label="Link to section: In Python"></a></h2>
+<p class="code-caption">Simulate a pendulum, then repeat it with a tighter tolerance</p><pre class="code" tabindex="0" aria-label="Python code example"><code><span class="tok-k">from</span> math <span class="tok-k">import</span> sin
+<span class="tok-k">from</span> scipy.integrate <span class="tok-k">import</span> solve_ivp
+
+<span class="tok-k">def</span> <span class="tok-nf">pendulum</span>(t, y, g=<span class="tok-mf">9.81</span>, l=<span class="tok-mf">1.0</span>):
+    theta, omega = y
+    <span class="tok-k">return</span> [omega, -g / l * sin(theta)]
+
+<span class="tok-k">for</span> tol <span class="tok-ow">in</span> (<span class="tok-mf">1e-3</span>, <span class="tok-mf">1e-6</span>, <span class="tok-mf">1e-9</span>):
+    sol = solve_ivp(pendulum, (<span class="tok-mf">0</span>, <span class="tok-mf">10</span>), [<span class="tok-mf">1.0</span>, <span class="tok-mf">0.0</span>], rtol=tol, atol=tol)
+    <span class="tok-nb">print</span>(tol, <span class="tok-nb">len</span>(sol.t) - <span class="tok-mf">1</span>, sol.y[<span class="tok-mf">0</span>, -<span class="tok-mf">1</span>])
+</code></pre><section id="when-the-exported-script-disagrees-with-the-app">
+<h3>When the exported script disagrees with the app<a class="anchor" href="#when-the-exported-script-disagrees-with-the-app" aria-label="Link to section: When the exported script disagrees with the app"></a></h3>
+<p>The exported script passes your <strong>tol</strong> to SciPy as <span class="docutils literal">rtol</span>, but SciPy measures it differently. In MOMDYN, the tolerance is the largest error allowed in a step. In SciPy, <span class="docutils literal">rtol</span> is multiplied by the size of each state, so a joint that has turned through many radians is allowed a much larger error.</p>
+<p>The Double pendulum example shows how much this can matter. Its lower link spins many times in 10 s:</p>
+<table>
+<thead>
+<tr><th class="head"><p>Solver</p></th>
+<th class="head"><p>Tolerance</p></th>
+<th class="head"><p>Largest θ<sub>B</sub> (rad)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr><td><p>MOMDYN, RKF45</p></td>
+<td><p>0.001</p></td>
+<td><p>96.8</p></td>
+</tr>
+<tr><td><p>Exported script</p></td>
+<td><p><span class="docutils literal">rtol=0.001</span></p></td>
+<td><p>46.0</p></td>
+</tr>
+<tr><td><p>Exported script</p></td>
+<td><p><span class="docutils literal"><span class="pre">rtol=1e-9,</span> <span class="pre">atol=1e-9</span></span></p></td>
+<td><p>97.0</p></td>
+</tr>
+</tbody>
+</table>
+<p>The first script result is wrong, although nothing warned about it. In the last lines of an exported script, set both tolerances:</p>
+<pre class="code python literal-block"><code>sol = solve_ivp(fun, tspan, initial_conditions, rtol=1e-9, atol=1e-9)</code></pre>
+</section>
+</section>
+<section id="check-yourself">
+<h2>Check yourself<a class="anchor" href="#check-yourself" aria-label="Link to section: Check yourself"></a></h2>
+<p><strong>1.</strong> You halve the step of Euler’s method. What happens to the error at the end of the simulation, and how does that compare with RK4?</p>
+<details class="answer"><summary>Answer</summary><p>Euler’s error is roughly halved. RK4’s error would fall by a factor of about 16.</p>
+</details><p><strong>2.</strong> Your model has no dampers and no actuators, but the swings get larger with time. What is the likely cause, and what should you try?</p>
+<details class="answer"><summary>Answer</summary><p>Integration error, because the total energy should stay constant. Use a smaller tolerance. If the growth remains, look for a load that adds energy, such as a damper with a negative value.</p>
+</details></section>
+<section id="related">
+<h2>Related<a class="anchor" href="#related" aria-label="Link to section: Related"></a></h2>
+<ul class="simple">
+<li><p><a class="reference external" href="/docs/create_dialog/">Create and Settings</a></p></li>
+<li><p><a class="reference external" href="/docs/principles/vibration/">Vibration</a></p></li>
+<li><p><a class="reference external" href="/docs/save/">Export</a></p></li>
+<li><p><a class="reference external" href="/docs/principles/kanes_method/">Kane’s Method</a></p></li>
+</ul>
+</section>
+
+      <nav class="pager" aria-label="Pages" data-pagefind-ignore><a class="prev" href="/docs/principles/kanes_method/"><span>Previous</span><b>Kane’s Method</b></a><a class="next" href="/docs/principles/vibration/"><span>Next</span><b>Vibration</b></a></nav>
+    </main>
+
+    <aside class="docs-toc" id="toc">
+<nav aria-label="On this page"><p class="toc-title">On this page</p><ul><li><a href="#the-principle">The principle</a><ul><li><a href="#worked-example-how-good-is-the-answer">Worked example: how good is the answer?</a></li></ul></li><li><a href="#in-the-app">In the app</a></li><li><a href="#in-python">In Python</a><ul><li><a href="#when-the-exported-script-disagrees-with-the-app">When the exported script disagrees with the app</a></li></ul></li><li><a href="#check-yourself">Check yourself</a></li><li><a href="#related">Related</a></li></ul></nav>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p class="credit">Built by <a href="https://dc-engineer.com">Eliott Radcliffe</a>, a mechanical engineer specializing in dynamics. On the App Store since 2019, and now on Google Play.</p>
+      <nav aria-label="Footer">
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/">MOMDYN</a>
+        <a href="https://www.youtube.com/@DC-Engineer">YouTube</a>
+        <a href="mailto:Eliott.Radcliffe@DC-Engineer.com">Contact / Support</a>
+      </nav>
+      <p class="legal">&copy; 2019&ndash;2026 DCDC LLC. Apple, iPhone, iPad and App Store are trademarks of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.</p>
+    </div>
+  </footer>
+
+  <dialog id="search" class="search-dialog" aria-label="Search the documentation">
+    <div class="search-head"><span>Search the docs</span><button type="button" class="search-close" id="search-close" aria-label="Close search">&times;</button></div>
+    <div id="search-box"></div>
+  </dialog>
+
+  <script>
+  (function () {
+    // Search: Pagefind is loaded the first time the dialog opens, so it costs nothing until used.
+    var dlg = document.getElementById('search'), loaded = false;
+    function loadSearch() {
+      if (loaded) return; loaded = true;
+      var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/docs/pagefind/pagefind-ui.css'; document.head.appendChild(css);
+      var js = document.createElement('script'); js.src = '/docs/pagefind/pagefind-ui.js';
+      js.onload = function () {
+        new PagefindUI({ element: '#search-box', showImages: false, showSubResults: true, resetStyles: false, autofocus: true,
+          translations: { placeholder: 'Search the docs' } });
+        var i = dlg.querySelector('input'); if (i) i.focus();
+      };
+      document.head.appendChild(js);
+    }
+    function openSearch() {
+      if (!dlg.showModal) { location.href = '/docs/'; return; }
+      if (!dlg.open) dlg.showModal();
+      loadSearch();
+      var i = dlg.querySelector('input'); if (i) i.focus();
+    }
+    document.getElementById('search-open').addEventListener('click', openSearch);
+    document.getElementById('search-close').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) dlg.close(); });
+    document.addEventListener('keydown', function (e) {
+      var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openSearch(); }
+      else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openSearch(); }
+    });
+    // "On this page": highlight the section being read.
+    var links = document.querySelectorAll('.docs-toc a[href^="#"]');
+    if (links.length) {
+      var map = {}; Array.prototype.forEach.call(links, function (a) { map[a.getAttribute('href').slice(1)] = a; });
+      var heads = Array.prototype.filter.call(document.querySelectorAll('.doc section[id]'), function (s) { return map[s.id]; });
+      var current = null, ticking = false;
+      function spy() {
+        ticking = false;
+        var best = heads[0];
+        heads.forEach(function (s) { if (s.getBoundingClientRect().top <= 120) best = s; });
+        if (best && best.id !== current) {
+          if (current && map[current]) map[current].removeAttribute('aria-current');
+          current = best.id; map[current].setAttribute('aria-current', 'true');
+        }
+      }
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+      spy();
+    }
+    var nav = document.getElementById('nav');
+    function onScroll() { nav.classList.toggle('scrolled', window.scrollY > 4); }
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    // Collapsible side panels (desktop), remembered between pages.
+    var layout = document.getElementById('layout');
+    function setPanel(name, open, save) {
+      layout.classList.toggle('no-' + name, !open);
+      var b = document.getElementById('toggle-' + name);
+      b.setAttribute('aria-expanded', open);
+      var label = (open ? 'Hide ' : 'Show ') + (name === 'side' ? 'menu' : 'contents');
+      b.setAttribute('aria-label', label); b.title = label;
+      if (save) { try { localStorage.setItem('docs-' + name, open ? '1' : '0'); } catch (e) {} }
+    }
+    ['side', 'toc'].forEach(function (name) {
+      var saved = null; try { saved = localStorage.getItem('docs-' + name); } catch (e) {}
+      if (saved === '0') setPanel(name, false, false);
+      document.getElementById('toggle-' + name).addEventListener('click', function () {
+        setPanel(name, layout.classList.contains('no-' + name), true);
+      });
+    });
+    // Mobile: the menu is a drawer opened from the nav bar.
+    var navMenu = document.getElementById('nav-menu'), scrim = document.getElementById('scrim');
+    function setDrawer(open) {
+      document.body.classList.toggle('drawer-open', open);
+      navMenu.setAttribute('aria-expanded', open);
+      var l = open ? 'Hide menu' : 'Show menu'; navMenu.setAttribute('aria-label', l); navMenu.title = l;
+      if (open) { scrim.hidden = false; } else { setTimeout(function () { if (!document.body.classList.contains('drawer-open')) scrim.hidden = true; }, 300); }
+    }
+    navMenu.addEventListener('click', function () { setDrawer(!document.body.classList.contains('drawer-open')); });
+    scrim.addEventListener('click', function () { setDrawer(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
+    document.getElementById('side').addEventListener('click', function (e) { if (e.target.closest('a')) setDrawer(false); });
+    if (window.matchMedia) matchMedia('(min-width: 56rem)').addEventListener('change', function (e) { if (e.matches) setDrawer(false); });
+    // Screenshot tours: the step nearest the middle of the screen is active; a tap on a number or a control jumps to its step.
+    Array.prototype.forEach.call(document.querySelectorAll('.tour'), function (tour) {
+      tour.classList.add('js');
+      var stage = tour.querySelector('.tour-stage'), spot = tour.querySelector('.spot');
+      var steps = Array.prototype.slice.call(tour.querySelectorAll('.step')), current = -1, ticking = false;
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function stacked() { return getComputedStyle(tour).display !== 'grid'; }
+      function focusLine() {
+        var s = stage.getBoundingClientRect(), vh = window.innerHeight;
+        return stacked() ? s.bottom + (vh - s.bottom) * 0.42 : vh * 0.5;
+      }
+      function activate(i) {
+        if (i === current) return;
+        current = i;
+        Array.prototype.forEach.call(tour.querySelectorAll('[data-n]'), function (e) {
+          if (e.classList.contains('hot')) return;
+          e.classList.toggle('on', i >= 0 && Number(e.getAttribute('data-n')) === i + 1);
+        });
+        if (i < 0) { spot.style.opacity = 0; return; }
+        var r = steps[i].getAttribute('data-rect').split(',');
+        spot.style.left = r[0] + '%'; spot.style.top = r[1] + '%'; spot.style.width = r[2] + '%'; spot.style.height = r[3] + '%'; spot.style.opacity = 1;
+      }
+      function goTo(i) {
+        var r = steps[i].getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + (r.top + r.bottom) / 2 - focusLine(), behavior: reduce ? 'auto' : 'smooth' });
+        activate(i);
+      }
+      function update() {
+        ticking = false;
+        var f = focusLine(), best = -1, bestD = 1e9;
+        steps.forEach(function (e, k) { var r = e.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - f); if (d < bestD) { bestD = d; best = k; } });
+        var first = steps[0].getBoundingClientRect(), last = steps[steps.length - 1].getBoundingClientRect();
+        if (best === 0 && first.top > f + 20) best = -1;
+        if (best === steps.length - 1 && last.bottom < stage.getBoundingClientRect().top) best = -1;
+        activate(best);
+      }
+      Array.prototype.forEach.call(tour.querySelectorAll('.tag, .hot'), function (e) {
+        e.addEventListener('click', function () { goTo(Number(e.getAttribute('data-n')) - 1); });
+      });
+      steps.forEach(function (e, k) { e.addEventListener('focus', function () { activate(k); }); });
+      addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      addEventListener('resize', update);
+      update();
+    });
+    // Reduced motion: animated demos show only their poster frame.
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      Array.prototype.forEach.call(document.querySelectorAll('video.anim'), function (v) {
+        v.removeAttribute('autoplay'); v.removeAttribute('loop'); v.pause();
+      });
+    }
+  })();
+  </script>
+</body>
+</html>
