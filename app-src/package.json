@@ -1,0 +1,26 @@
+{
+  "name": "momdyn-app",
+  "private": true,
+  "type": "module",
+  "description": "MOMDYN in the browser: the sources of https://momdyn.dc-engineer.com/app/",
+  "scripts": {
+    "dev": "npm run vendor && vite",
+    "vendor": "node scripts/vendor.mjs",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run check && npm run vendor && vite build && node scripts/finish.mjs",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@awesome.me/webawesome": "3.16.0",
+    "@fontsource-variable/roboto": "6.0.1",
+    "pyodide": "314.0.8",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MOMDYN in the browser (preview)</title>
+  <!-- Not announced yet: remove this line, and add the page to the sitemap, when the app is ready to be found -->
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Build a mechanism, get its equations of motion, simulate it and see it move in 3D, in your browser.">
+  <!-- Nothing is loaded from, or sent to, another site -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./src/ui/theme.css">
+  <link rel="stylesheet" href="./src/ui/app.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar" aria-label="Models">
+      <div id="models">
+        <div class="brand"><img src="../assets/favicon.png" alt="" width="40" height="40"><div><strong>MOMDYN</strong><span>Mobile Multibody Dynamics</span></div></div>
+        <h2>Examples</h2>
+        <ul id="examples" class="card"></ul>
+        <p class="note">Preview. This example is a recording: calculating in the browser comes next, then your own models.</p>
+        <p class="note"><a href="licenses.txt">Licenses</a></p>
+      </div>
+    </aside>
+    <wa-drawer id="drawer" placement="start" light-dismiss without-header label="Models"></wa-drawer>
+    <main>
+      <header>
+        <button id="menu" class="icon-button" type="button" aria-label="Open the list of models" aria-expanded="false"></button>
+        <h1 id="title">MOMDYN</h1>
+        <wa-dropdown id="theme" placement="bottom-end">
+          <button slot="trigger" class="icon-button" type="button" aria-label="Theme"></button>
+          <wa-dropdown-item type="checkbox" value="system">As the system</wa-dropdown-item>
+          <wa-dropdown-item type="checkbox" value="light">Light</wa-dropdown-item>
+          <wa-dropdown-item type="checkbox" value="dark">Dark</wa-dropdown-item>
+        </wa-dropdown>
+      </header>
+      <div id="stage">
+        <canvas id="diagram" tabindex="0" role="img" aria-label="3D diagram of the model" aria-describedby="keys"></canvas>
+        <p id="keys" class="hidden">Drag to orbit, pinch or scroll to zoom, double tap to see everything. With the keyboard: arrows, plus, minus, and zero.</p>
+        <p id="message" class="message" role="alert" hidden></p>
+        <div id="engine" role="status">
+          <span id="engine-icon" class="icon"></span>
+          <div><span id="engine-text">Waiting to start Python</span><wa-progress-bar id="engine-bar" label="Starting Python" indeterminate></wa-progress-bar></div>
+          <button id="retry" type="button" class="text-button" hidden>Try again</button>
+        </div>
+        <div id="controls">
+          <p id="time" aria-hidden="true">0.00 / 0.00</p>
+          <div class="row">
+            <button id="play" class="icon-button" type="button" aria-label="Play the animation" disabled></button>
+            <wa-slider id="seek" min="0" max="1" step="0.001" value="0" label="Time in the simulation" disabled></wa-slider>
+            <wa-dropdown id="view" placement="top-end">
+              <button slot="trigger" class="icon-button" type="button" aria-label="Re-orient view"></button>
+              <wa-dropdown-item value="everything">Show everything</wa-dropdown-item>
+              <wa-dropdown-item value="in">Zoom in</wa-dropdown-item>
+              <wa-dropdown-item value="out">Zoom out</wa-dropdown-item>
+            </wa-dropdown>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <noscript>MOMDYN needs JavaScript.</noscript>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
