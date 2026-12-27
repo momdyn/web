@@ -251,6 +251,10 @@ async function checkOld() {
   await pick(/Cart and Pendulum/);
   assert.equal(await page.locator('#message').isVisible(), false);
   assert.equal(await page.locator('#play').isEnabled(), true);
+  // A file cannot be opened, and is not just called broken
+  await page.locator('#file').setInputFiles(wedgeFile);
+  await page.getByText(/too old to open models.*Safari 18\.2/).waitFor();
+  assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
   assert.equal(workers.length, 0);
   assert.deepEqual(server.requests.filter((r) => r.includes('/vendor/')), []);
   assert.deepEqual(problems, []);
@@ -332,11 +336,17 @@ async function checkFiles() {
   const old = { schema: 1, settings: { model_name: 'Old', time_duration: 1, gravity_method: 'Uniform', gravity_constant: 9.81, gravity_direction: '-Y' }, components: [
     { type: 'revolute_joint', args: { name: 'A', axis: '+Z', initial_t0: 0.5 } }, { type: 'particle', args: { name: 'P', ref_point_key: 'origin', mass: 1 } },
     { type: 'body_box', args: { name: 'B', ref_frame_key: 'A', density: 100, length: 1, width: 0.1, height: 0.1 } }] };
-  await page.evaluate((text) => {
+  const drop = (files) => page.evaluate((given) => {
     const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File([text], 'old.json'));
+    for (const [name, text] of given) dataTransfer.items.add(new File([text], name));
     for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
-  }, JSON.stringify(old));
+  }, files);
+  const before = [await title(), await page.locator('#opened button').count()];
+  await drop([['a.json', JSON.stringify(old)], ['b.json', JSON.stringify(old)]]);
+  await page.getByText('One file can be opened at a time.').waitFor();
+  assert.deepEqual([await title(), await page.locator('#opened button').count()], before);
+  assert.equal(await page.locator('#drop').isVisible(), false);
+  await drop([['old.json', JSON.stringify(old)]]);
   await isDrawn('1 box');
   await step(page, 'done');
   assert.equal(await title(), 'Old');
