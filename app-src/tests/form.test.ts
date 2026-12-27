@@ -18,5 +18,5 @@ it('has each kind of component on one page, and names a form after it', () => {
   expect(new Set(kinds).size).toBe(33);
   expect(kinds).toHaveLength(33);
   expect([pageOf('Revolute'), pageOf('Rate Gyro'), pageOf('Nothing')]).toEqual(['joints', 'sensors', 'menu']);
-  expect([formTitle('Free Motion', 'A'), formTitle('Rigid Body Box', null)]).toEqual(['Free Motion Joint - A', 'Rigid Body Box']);
+  expect([formTitle('Free Motion'), formTitle('Rigid Body Box')]).toEqual(['Free Motion Joint', 'Rigid Body Box']);
 });

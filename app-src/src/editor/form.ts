@@ -18,6 +18,8 @@ export interface FormHost {
   speedChoices(): Promise<string[]>;
   colors(): { name: string; hex: string }[];
   optionTitle(key: string, value: string): string;
+  /** Whether nothing is made before the form is closed */
+  waits?: boolean;
   /** Makes what the form says now. Gives why it cannot be made. */
   apply(values: Arguments): string | null;
   /** Resolves when the engine has looked at the last change: null, or why it refused it */
@@ -47,9 +49,10 @@ export class ComponentForm implements FormPage {
   private isOver = false;
   private isTouched = false;
 
-  constructor(readonly kind: string, name: string | null, private readonly host: FormHost, private readonly done: () => void) {
-    this.title = formTitle(kind, name);
-    this.subtitle = name === null ? 'New' : 'Edit';
+  /** [name]: of the component that is edited, or null for a new one. The settings are a form without either. */
+  constructor(readonly kind: string, name: string | null | undefined, private readonly host: FormHost, private readonly done: () => void) {
+    this.title = formTitle(kind);
+    this.subtitle = name === undefined ? '' : name === null ? 'New' : `Edit ${name}`;
     for (const field of host.fields) {
       this.opened.set(field.key, shown(field));
       this.texts.set(field.key, shown(field));
@@ -97,7 +100,7 @@ export class ComponentForm implements FormPage {
     }
     this.arrange();
     clearTimeout(this.pause);
-    this.pause = window.setTimeout(() => this.make(), PAUSE);
+    if (!this.host.waits) this.pause = window.setTimeout(() => this.make(), PAUSE);
   }
 
   /** Makes what was typed to the model */
@@ -236,8 +239,8 @@ export class ComponentForm implements FormPage {
       this.setters.set(key, (value) => { select.value = value; });
       return select;
     }
-    const input = html('input');
-    input.type = 'text';
+    const input = html(key === 'model_description' ? 'textarea' : 'input') as HTMLInputElement;
+    if (key !== 'model_description') input.type = 'text';
     input.value = text;
     input.autocomplete = 'off';
     input.spellcheck = false;

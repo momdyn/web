@@ -21,14 +21,5 @@ export const PAGES: Record<PageName, Page> = {
 /** The page that a kind of component is on */
 export const pageOf = (kind: string): PageName => (Object.keys(PAGES) as PageName[]).find((name) => PAGES[name].kinds?.includes(kind)) ?? 'menu';
 
-/** What the form of a component is called: `Revolute Joint - A` */
-export function formTitle(kind: string, name: string | null): string {
-  const words = pageOf(kind) === 'joints' ? `${kind} Joint` : kind;
-  return name ? `${words} - ${name}` : words;
-}
-
-/** What a person reads for some of the options of a field */
-export const OPTIONS: Record<string, Record<string, string>> = {
-  attach_to: { cg: 'Center of gravity', fore: 'Fore end', aft: 'Aft end', mesh_origin: 'Origin of the mesh' },
-  velocity_frame: { parent: 'Parent', child: 'Child (moves with the joint)' },
-};
+/** What the form of a component is called: `Revolute Joint`. (Its name is in the line below, as the title of a phone is short.) */
+export const formTitle = (kind: string): string => (pageOf(kind) === 'joints' ? `${kind} Joint` : kind);

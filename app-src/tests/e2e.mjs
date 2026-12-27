@@ -8,6 +8,7 @@ import { Readable, Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mbdz, sha256, wedge, wedgeModel } from './archives.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -1088,7 +1089,7 @@ async function checkEditor() {
 
   // Typing: the diagram follows, with the camera where it is, and the rest waits
   await press(page, 'Edit Car');
-  assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box - Car');
+  assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box');
   const before = await page.locator('#stage').screenshot();
   await page.getByLabel('Color').selectOption('Red');
   await step(page, 'held');
@@ -1103,7 +1104,7 @@ async function checkEditor() {
   await page.getByLabel('Length').fill('nothing');
   await page.locator('.refusal').getByText(/must be a number or the name of a parameter/).waitFor();
   await press(page, 'Done');
-  assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box - Car');
+  assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box');
   // Cancel takes it all back, and there is no copy
   await press(page, 'Cancel');
   await step(page, 'done');
@@ -1227,9 +1228,9 @@ async function checkForms() {
   await page.getByRole('heading', { name: 'Edit model' }).waitFor();
   assert.equal(await page.locator('#diagram').isVisible(), false);
   const groups = await page.locator('.editor-menu .row').allInnerTexts();
-  assert.deepEqual(groups, ['Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']);
+  assert.deepEqual(groups, ['Settings', 'Export', 'Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']);
   let count = 0;
-  for (const group of groups) {
+  for (const group of groups.slice(2)) {
     await press(page, group);
     for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new))) {
       await press(page, `New ${kind}`);
@@ -1257,6 +1258,13 @@ async function checkForms() {
   await page.getByText('Rotation X', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('Motion axis').evaluate((select) => select === document.activeElement), true);
   assert.equal(await page.getByLabel('Roll (about X)').isVisible(), false);
+  // The name can be read, and in a low window the bar leaves its room to the form
+  assert.deepEqual(await page.evaluate(() => ['title', 'subtitle'].map((id) => { const line = document.getElementById(id); return [line.textContent, line.scrollWidth <= line.clientWidth]; })), [['Revolute Joint', true], ['Edit Pin', true]]);
+  await page.setViewportSize({ width: 700, height: 390 });
+  assert.equal(await page.locator('#destinations').isVisible(), false);
+  assert.ok((await page.locator('.form-body').evaluate((body) => body.closest('.form').querySelector('.form-foot').getBoundingClientRect().top - document.getElementById('editor-page').getBoundingClientRect().top)) > 240);
+  await page.setViewportSize({ width: 320, height: 640 });
+  assert.equal(await page.locator('#destinations').isVisible(), true);
   await press(page, 'Origin');
   assert.equal(await page.getByLabel('Roll (about X)').isVisible(), true);
   await page.getByLabel('Motion axis').selectOption('+Z');
@@ -1287,10 +1295,16 @@ async function checkForms() {
   await page.waitForFunction(() => document.querySelector('datalist[id$=list]')?.options.length > 0, null, { timeout: 15000 });
   await press(page, 'Cancel');
   // What cannot be deleted stays, and the reason is said
-  await page.getByRole('button', { name: 'Delete x', exact: true }).first().click(); // (the coordinate: there is a vector x too)
+  await page.getByRole('button', { name: 'Delete x', exact: true }).first().click(); // (the coordinate, which a speed is made of: there is a vector x too)
   await page.locator('#delete-yes').click();
   await page.locator('#notice-text').getByText(/^Could not delete the coord/).waitFor();
   assert.equal(await page.locator('.component').filter({ hasText: 'Initial 1.5' }).count() > 0, true);
+  // A parameter that others use can be deleted
+  await press(page, 'Delete k_y');
+  await page.locator('#delete-yes').click();
+  await page.waitForFunction(() => document.getElementById('undo').title.startsWith('Undo Deleted'));
+  await step(page, 'done');
+  await page.locator('#undo').click();
   // A model with a mesh can be edited, and its shape is still drawn
   await page.locator('#file').setInputFiles(wedgeFile);
   await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
@@ -1320,6 +1334,118 @@ async function checkForms() {
   await context.close();
 }
 
+/** The settings, downloads that can be opened again, help, warnings, and the question before the page is left */
+async function checkDownloads() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const asks = () => page.evaluate(() => { const leaving = new Event('beforeunload', { cancelable: true }); dispatchEvent(leaving); return leaving.defaultPrevented; });
+  const save = async (name) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), press(page, name)]);
+    const chunks = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk);
+    return { name: file.suggestedFilename(), buffer: Buffer.concat(chunks), mimeType: '' };
+  };
+  await press(page, 'Edit the model');
+  await press(page, 'Settings');
+  assert.equal(await page.getByLabel('Duration (s)').inputValue(), '10');
+  // What is wrong is refused, and nothing is changed by a cancel
+  await page.getByLabel('Duration (s)').fill('long');
+  await press(page, 'Done');
+  await page.locator('.refusal').getByText(/Not a number: long/).waitFor();
+  await press(page, 'Cancel');
+  assert.equal(await asks(), false);
+  // A name and the speed of playing need no calculation
+  const before = await simulations(page);
+  await press(page, 'Settings');
+  await page.getByLabel('Name').fill('My <i>cart</i>');
+  await page.getByLabel('Playback speed').fill('0.5');
+  await press(page, 'Done');
+  assert.equal(await page.locator('h1').textContent(), 'My <i>cart</i>');
+  assert.equal(await page.locator('#current-model').textContent(), 'My <i>cart</i>');
+  assert.equal(await page.locator('#engine').getAttribute('data-step'), 'done');
+  assert.match(await page.locator('#time').textContent(), /at 0\.5× speed$/);
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  assert.equal(await simulations(page), before);
+  assert.equal(await asks(), true);
+  await press(page, 'Undo Changed settings');
+  assert.equal(await asks(), false);
+  await press(page, 'Redo Changed settings');
+  // The duration does
+  await press(page, 'Settings');
+  await page.getByLabel('Duration (s)').fill('4');
+  await page.getByLabel('Simplify the equations').uncheck();
+  await press(page, 'Done');
+  await page.waitForFunction((n) => performance.getEntriesByName('simulated').length > n, before);
+  assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00/);
+
+  // The downloads
+  await press(page, 'Export');
+  const file = await save('Save File');
+  assert.equal(file.name, 'My i cart i .mbdz'.replace(' .', '.'));
+  assert.equal(await asks(), false);
+  const script = await save('Python File');
+  assert.equal(script.name, 'My i cart i.py');
+  assert.match(script.buffer.toString(), /duration = 4\.0/);
+  execFileSync('python3', ['-I', '-c', 'import sys, ast; ast.parse(sys.stdin.read())'], { input: script.buffer });
+  await page.locator('#file').setInputFiles(file);
+  await page.waitForFunction(() => document.querySelectorAll('#opened button').length === 2);
+  await step(page, 'done');
+  assert.equal(await page.locator('h1').textContent(), 'My <i>cart</i>');
+  assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00 at 0\.5/);
+  assert.equal(await page.locator('#notice').isVisible(), false);
+
+  // A model with a mesh, after an edit: the file has its shape again
+  await page.locator('#file').setInputFiles(wedgeFile);
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Wedge');
+  await page.locator('#editor-back').click();
+  await press(page, 'Joints');
+  await press(page, 'Edit A');
+  await page.getByLabel('Initial position').fill('1');
+  await press(page, 'Done');
+  await page.locator('#editor-back').click();
+  await press(page, 'Export');
+  const wedgeAgain = await save('Save File');
+  await page.locator('#editor-page').getByText('It is without part.usdz').waitFor(); // (the test file has only the plain copy)
+  assert.ok(wedgeAgain.buffer.includes(wedge()));
+  await page.locator('#file').setInputFiles(wedgeAgain);
+  await page.waitForFunction(() => document.querySelectorAll('#opened button').length === 4);
+  await step(page, 'done');
+  assert.equal(await page.locator('#notice').isVisible(), false); // (no box in its place)
+
+  // Help, a warning, and what sympy itself refuses
+  await page.locator('#editor-back').click();
+  await press(page, 'Classic');
+  await press(page, 'Help on Frame');
+  await page.getByRole('dialog', { name: 'Frame' }).waitFor();
+  await page.locator('#help-content').getByText('Keyword Arguments').waitFor();
+  assert.match(await page.locator('#help-content').innerText(), /first_angle \(str or numeric\) First rotation angle/);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('help').open);
+  await press(page, 'New Parameter');
+  await page.getByLabel('Name').fill('unused');
+  await press(page, 'Done');
+  await page.locator('.warning').getByText('The parameter unused is not used by anything in the model.').waitFor();
+  await page.locator('#file').setInputFiles(jsonFile('xxy.json', { schema: 2, settings: { model_name: 'XXY', time_duration: 1 }, components: [
+    { type: 'revolute_joint', args: { name: 'A', dof: [{ rate: 1 }] } }, { type: 'rigid_rotation', args: { name: 'R', parent: 'A', rotation_sequence: 'XXY', first_angle: 0.1 } },
+    { type: 'body_box', args: { name: 'B', parent: 'R', density: 1, length: 1, width: 1, height: 1 } }] }));
+  await step(page, 'refused');
+  await press(page, 'New Parameter');
+  await page.getByLabel('Name').fill('k');
+  await press(page, 'Done');
+  await page.locator('.refusal').getByText(/not an approved type/).waitFor();
+  await press(page, 'Cancel');
+  assert.equal(await page.locator('.component').filter({ hasText: 'k' }).count(), 0);
+  // Such a model can be put right
+  await press(page, 'Edit R');
+  await page.getByLabel('Rotation sequence').selectOption('ZYX');
+  await press(page, 'Done');
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** The simplified equations of an example, from the library in this process */
 async function equationsOf(name) {
   const { Mechanism } = await library();
@@ -1339,7 +1465,7 @@ function library() {
   })());
 }
 
-const checks = [checkEditor, checkForms, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

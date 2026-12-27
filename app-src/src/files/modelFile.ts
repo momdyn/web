@@ -16,7 +16,7 @@ export type Migrate = (json: string) => string;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+export async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -45,7 +45,9 @@ export async function readModel(file: Blob & { name: string }, migrate: Migrate)
   const definition = JSON.parse(migrate(new TextDecoder().decode(json))) as Definition;
   definition.settings ??= {};
   if (!definition.settings.model_name) definition.settings.model_name = file.name.replace(/\.(?:mbdz|json)$/i, '') || 'Model';
-  return { definition, meshes: archive ? await readMeshes(archive.zip, archive.listed, definition) : new Map() };
+  const meshes = archive ? await readMeshes(archive.zip, archive.listed, definition) : new Map<string, Triangles>();
+  // (the files of its meshes are read from the archive again when the model is saved)
+  return { definition, meshes, ...(archive && definition.components.some(({ type }) => type === 'body_mesh') && { archive: bytes }) };
 }
 
 interface Listed { size: number; sha256: string }

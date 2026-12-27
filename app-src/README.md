@@ -46,6 +46,7 @@ page                                         web worker
 - The report is written while it is open, one thing after the other in the worker: symbols, the equations as they were derived, points, bodies, loads, frames, and last the simplifying. What arrives does not move what is being read (`src/report/place.ts`).
 - The rules of editing are those of the shared library (`Editor` and `rules`), which run on the page. A change is made at once. Whether the engine can make the model is asked in the worker, and the change is taken back if it cannot. While a form is open only the diagram follows.
 - An example that is edited becomes a copy under "My models". Each model keeps its changes and their history while the page is open.
+- `src/files/writeModel.ts` writes `.mbdz` files. The files of meshes are taken from the archive that the model came from, which stays in memory. Before the page is left, the browser asks if there are changes that were not downloaded.
 - `public/sw.js` keeps the large files in the browser, because GitHub Pages lets them expire after ten minutes.
 
 Rules: text of a model is never run as code and never put in the page as HTML, because models can come from strangers. Nothing is loaded from or sent to another site. The page's content security policy enforces this for the page, not for the worker, and the browser test checks both. There are no accounts and no tracking, and models stay on the device.
@@ -91,6 +92,6 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 3. **Plots** (done): the coordinates, speeds and sensors over time, with a marker that goes with the diagram
 4. **Equations of motion** (done): shown as they are derived, then simplified one entry at a time.
 5. **The layout of the phone apps**: the bar with the tabs, the list, and their three examples beside ours, and the full report (done)
-6. **The editor**: components with their forms, undo and redo (done), then settings, export, help and warnings
+6. **The editor** (done): components with their forms, settings, undo and redo, help, warnings, and downloads as a `.mbdz` file or a Python script. A new empty model, importing meshes and forms for mesh bodies are still to do.
 7. Saving models in the browser
 8. Help

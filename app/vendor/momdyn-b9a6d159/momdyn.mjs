@@ -32,6 +32,7 @@ export const rules = {
     formFields: (definition, component, name, keys) => ask('formFields', { definition: text(definition), component, name, keys }).fields,
     formSections: (component, values) => ask('formSections', { component, values }).sections,
     help: (component) => ask('help', { component }).text,
+    optionTitle: (component, key, value) => ask('optionTitle', { component, key, value }).title,
     bodyColors: () => ask('bodyColors').colors,
     settingChoices: () => ask('settingChoices').choices,
     schemaVersion: () => ask('schemaVersion').schemaVersion,

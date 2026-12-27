@@ -18,6 +18,8 @@ export type EngineState =
 export interface Requests {
   /** Opens a model in place of the one before, and gives its diagram */
   open: { arguments: { definition: object | string }; result: { scene: SceneDescription } };
+  /** A model as a Python script, whichever is open */
+  script: { arguments: { definition: object | string }; result: string };
   /** What a speed can be equal to */
   speedChoices: { arguments: Record<never, never>; result: string[] };
   /** Derives the equations of motion of the open model */

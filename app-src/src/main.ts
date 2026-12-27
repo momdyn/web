@@ -15,7 +15,9 @@ import { coordinatesAt, Player } from './diagram/player';
 import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
-import { MESH, OPTIONS } from './editor/pages';
+import { helpBlocks } from './editor/help';
+import { MESH } from './editor/pages';
+import { mechanics, settingFields, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState, RequestName, Requests } from './engine/protocol';
@@ -25,7 +27,9 @@ import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
 import { type Definition, examples, first, type Model } from './examples';
 import { readModel } from './files/modelFile';
+import { fileName, writeModel } from './files/writeModel';
 import { FileError } from './files/zip';
+import { html } from './report/writing';
 import type { Plotted } from './plots/curves';
 import { PlotsPanel } from './plots/panel';
 import { PartsPanel, SECTIONS } from './report/panel';
@@ -400,14 +404,14 @@ examples.forEach((model) => list(model, $('examples'), 'description'));
 type Library = typeof import('./engine/momdyn');
 let library: Library | null = null; // there when the editor is open
 /** The editor of a model, with its history, the changes that the engine could make, and the definition that the model has, as the editor writes it */
-interface Edits { editor: Editor; made: Set<number>; kept: string }
+interface Edits { editor: Editor; made: Set<number>; kept: string; /** as it was opened or downloaded last */ saved: string; /** as it is shown */ shown: string }
 const edits = new Map<Model, Edits>();
 
 function edit(): Edits {
   let mine = edits.get(current);
   if (!mine) {
     const editor = new library!.Editor(current.definition);
-    mine = { editor, made: new Set([editor.change]), kept: editor.definition }; // (the model as it was opened is never taken back)
+    mine = { editor, made: new Set([editor.change]), kept: editor.definition, saved: editor.definition, shown: editor.definition }; // (the model as it was opened is never taken back)
     edits.set(current, mine);
   }
   return mine;
@@ -415,9 +419,22 @@ function edit(): Edits {
 
 /** The model is another one after a change, an undo, or a change that was taken back */
 function follow({ definition }: Change): void {
-  const { editor } = edit();
-  generation += 1;
+  const mine = edit();
+  const { editor } = mine;
+  const before = JSON.parse(mine.shown) as Definition; // (as the editor writes it, which can differ from the file)
+  mine.shown = definition;
   live = JSON.parse(definition) as Definition;
+  // Another name, or speed of playing, leaves the equations and the motion as they are
+  if (!editor.isEditing && !isHeld && finished === generation && mechanics(live) === mechanics(before)) {
+    mine.made.add(editor.change);
+    player.setSpeed(live.settings.playback_speed);
+    keep();
+    describeHistory();
+    describeEditor();
+    return editorPanel.refresh();
+  }
+  generation += 1;
+  if (live.settings.gravity_direction !== before.settings.gravity_direction) isNew = true; // (which way is up)
   isHeld = editor.isEditing;
   isHalted = goesOn = showsRecording = hasEquations = false;
   unload();
@@ -452,15 +469,21 @@ function keep(): void {
   if (mine.editor.definition === mine.kept) return;
   mine.kept = mine.editor.definition;
   if (examples.includes(current)) {
-    const { name, meshes } = current;
-    const copy: Model = { definition: live, ...(name !== undefined && { name }), ...(meshes && { meshes }) };
+    const { name } = current;
+    const isRenamed = live.settings.model_name !== current.definition.settings.model_name;
+    const copy: Model = { definition: live, ...(name !== undefined && !isRenamed && { name }) };
     edits.set(copy, mine);
     edits.delete(current);
     current = copy;
     list(copy, $('opened'), 'account_box', true);
     $('opened-section').hidden = false;
     buttons.forEach((button, of) => { if (of === copy) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
-  } else current.definition = live;
+  } else {
+    if (live.settings.model_name !== current.definition.settings.model_name) delete current.name;
+    current.definition = live;
+  }
+  $('current-model').textContent = nameOf(current);
+  describeEditor();
   rows.get(current)?.();
 }
 
@@ -485,6 +508,9 @@ function settle(reason: string | null): void {
   waitingForCheck = [];
   waiting.forEach((tell) => tell(reason));
 }
+
+const checkedChange = (): Promise<string | null> =>
+  (engine.state.step === 'ready' && prepared !== generation ? new Promise((resolve) => waitingForCheck.push(resolve)) : Promise.resolve(null));
 
 function describeHistory(): void {
   const editor = edits.get(current)?.editor;
@@ -524,7 +550,6 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   const { definition, keys } = editor;
   const type = typeOf(kind);
   const fields = (name === null ? rules.newFormFields(kind, kind === 'Frame' ? 'Body' : undefined) : rules.formFields(definition, kind, name, keys)) ?? [];
-  const hasParent = fields.some(({ key }) => key === 'parent');
   editor.beginSession();
   describeHistory();
   return new ComponentForm(kind, name, {
@@ -533,13 +558,26 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
     names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
     speedChoices,
     colors: () => rules.bodyColors(),
-    optionTitle: (key, value) => (key === 'point' && value === '' && hasParent ? 'Where the parent is' : OPTIONS[key]?.[value] ?? value),
+    optionTitle: (key, value) => rules.optionTitle(kind, key, value),
     apply: (values) => change(() => name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
-    checked: () => (engine.state.step === 'ready' && prepared !== generation ? new Promise((resolve) => waitingForCheck.push(resolve)) : Promise.resolve(null)),
+    checked: checkedChange,
     commit: () => endForm(() => editor.commitSession()),
     cancel: () => endForm(() => { change(() => editor.cancelSession()); }),
   }, done);
 }
+/** The settings are changed when their form is closed, as one change */
+function settingsForm(done: () => void): ComponentForm {
+  const { rules } = library!;
+  const { editor } = edit();
+  const fields = settingFields(editor.settings, rules.settingChoices());
+  return new ComponentForm('Settings', undefined, {
+    fields, waits: true, sections: settingSections, names: () => [], speedChoices: () => Promise.resolve([]), colors: () => [],
+    optionTitle: (_, value) => value,
+    apply: (values) => (Object.keys(values).length ? change(() => editor.applySettings(values)) : null),
+    checked: checkedChange, commit: () => {}, cancel: () => {},
+  }, done);
+}
+
 /** The form is closed: what waited for it is calculated now */
 function endForm(end: () => void): void {
   end();
@@ -551,12 +589,69 @@ function endForm(end: () => void): void {
   describeHistory();
 }
 
-async function speedChoices(): Promise<string[]> {
-  for (let i = 0; i < 40; i++) {
-    if (engine.state.step === 'ready' && !running) return askBetween('speedChoices', {});
-    await new Promise((resolve) => setTimeout(resolve, 250));
+const speedChoices = () => whenFree('speedChoices', {});
+/** Asks for something when no calculation runs, and waits for that as long as it takes */
+async function whenFree<N extends 'speedChoices' | 'script'>(name: N, given: Requests[N]['arguments']): Promise<Requests[N]['result']> {
+  const of = generation;
+  while (engine.state.step !== 'ready' || running) {
+    if (engine.state.step === 'failed' || engine.state.step === 'unsupported') throw new EngineError('gone', 'Python could not be started.');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (of !== generation) throw new EngineError('stopped', 'The model was changed meanwhile.');
   }
-  return [];
+  return askBetween(name, given);
+}
+
+// Downloads. They are made in the browser, and nothing is sent.
+function download(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+function exportPage(): HTMLElement {
+  const said = html('p', 'words');
+  said.setAttribute('role', 'status');
+  const choice = (title: string, about: string, make: () => Promise<string>): HTMLElement => {
+    const button = html('button', 'filled-button', title);
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      said.textContent = 'Preparing the file';
+      said.textContent = await make().catch((error: Error) => `The file could not be made. ${error.message}`);
+      button.disabled = false;
+    });
+    return html('section', 'export', html('p', '', about), button);
+  };
+  return html('div', '',
+    choice('Save File', `The model as a .mbdz file, which this page and the MOMDYN apps open.${live.components.some(({ type }) => type === 'body_mesh') ? ' The files of its meshes are in it.' : ''}`, async () => {
+      const mine = edit();
+      const { definition } = mine.editor;
+      const { file, missing } = await writeModel(definition, current.archive);
+      download(file, fileName(nameOf(current), 'mbdz'));
+      mine.saved = definition;
+      return `The file was downloaded.${missing.length ? ` It is without ${missing.join(', ')}, which was not in the file that the model came from.` : ''}`;
+    }),
+    choice('Python File', 'A script that simulates the model without MOMDYN. It needs Python with sympy, scipy and matplotlib.', async () => {
+      if (engine.state.step !== 'ready') said.textContent = 'Waiting for Python';
+      const name = fileName(nameOf(current), 'py');
+      download(new Blob([await whenFree('script', { definition: edit().editor.definition })], { type: 'text/x-python' }), name);
+      return 'The file was downloaded.';
+    }), said);
+}
+/** Whether something was changed since it was opened or downloaded */
+const isUnsaved = () => [...edits.values()].some(({ editor, saved }) => editor.definition !== saved);
+addEventListener('beforeunload', (event) => { if (isUnsaved()) event.preventDefault(); });
+
+function showHelp(kind: string): void {
+  const text = library!.rules.help(kind);
+  const blocks = text ? helpBlocks(text) : [];
+  $('help-content').replaceChildren(...(blocks.length ? blocks.map((block) => {
+    if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
+    return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
+  }) : [html('p', '', 'There is no help for this component yet.')]));
+  $<WaDialog>('help').label = kind;
+  $<WaDialog>('help').open = true;
 }
 
 // The panel of the editor: beside the content on a very wide window, otherwise in its place
@@ -570,7 +665,10 @@ const editorPanel = new EditorPanel($('editor'), {
     const reason = change(() => edit().editor.delete(typeOf(kind), name));
     if (reason) notice(reason);
   },
-  page: () => null,
+  settings: settingsForm,
+  exports: exportPage,
+  help: showHelp,
+  warnings: () => library!.rules.warnings(live),
   onChange: describeEditor,
   focusTitle: () => $(isInPlace() ? 'title' : 'editor-title').focus({ preventScroll: true }),
 }, askToDelete);
@@ -586,6 +684,7 @@ function describeEditor(): void {
   $('editor-title').textContent = title;
   $('editor-subtitle').hidden = !subtitle;
   $('editor-back').hidden = !hasBack;
+  $('undo').hidden = $('redo').hidden = inPlace && editorPanel.hasForm; // (they wait for the form, and its title needs the room)
   $('editor-toggle').setAttribute('aria-expanded', String(isOpen));
   const label = isOpen ? 'Close the editor' : 'Edit the model';
   $('editor-toggle').setAttribute('aria-label', label);

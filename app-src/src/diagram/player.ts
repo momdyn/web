@@ -35,9 +35,14 @@ export class Player {
 
   load(simulation: Motion | null, speed: unknown = 1): void {
     this.pause();
-    this.speed = typeof speed === 'number' && speed > 0 && speed < Infinity ? speed : 1;
     this.simulation = simulation;
-    this.seek(0);
+    this.time = 0;
+    this.setSpeed(speed);
+  }
+
+  setSpeed(speed: unknown): void {
+    this.speed = typeof speed === 'number' && speed > 0 && speed < Infinity ? speed : 1;
+    this.seek(this.time);
   }
 
   /** Goes on with another simulation of the same model, from the time where it is */

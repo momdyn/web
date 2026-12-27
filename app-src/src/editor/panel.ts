@@ -18,8 +18,13 @@ export interface Host {
   remove(kind: string, name: string): Promise<void>;
   /** A message for the user */
   say(text: string): void;
-  /** The other pages, which are not lists of components */
-  page(name: 'settings' | 'export'): HTMLElement | null;
+  /** The form of the settings of the model */
+  settings(done: () => void): FormPage;
+  /** The page with what can be downloaded */
+  exports(): HTMLElement;
+  help(kind: string): void;
+  /** What is probably not meant in the model */
+  warnings(): string[];
   /** The panel was opened or closed, or shows another page */
   onChange(): void;
   /** Puts the focus on the title of the page, for the keyboard and a screen reader */
@@ -51,6 +56,7 @@ export class EditorPanel {
     this.content = element.querySelector<HTMLElement>('#editor-page')!;
   }
 
+  get hasForm(): boolean { return this.form !== null; }
   get isOpen(): boolean { return !this.element.hidden; }
   get title(): string { return this.form?.title ?? PAGES[this.page].title; }
   get subtitle(): string { return this.form?.subtitle ?? ''; }
@@ -76,7 +82,7 @@ export class EditorPanel {
     const from = this.page;
     const kind = this.form?.kind;
     this.show(kind ? pageOf(kind) : 'menu');
-    this.focus(kind ? `[data-new="${kind}"]` : `[data-page-name="${from}"]`);
+    this.focus(kind === 'Settings' ? '[data-page-name=settings]' : kind ? `[data-new="${kind}"]` : `[data-page-name="${from}"]`);
   }
   private focus(selector: string): void { this.content.querySelector<HTMLElement>(selector)?.focus(); }
 
@@ -104,6 +110,7 @@ export class EditorPanel {
   }
 
   show(page: PageName): void {
+    if (page === 'settings') return this.showForm('Settings', (done) => this.host.settings(done), '[data-page-name=settings]');
     this.leaveForm();
     this.page = page;
     this.draw(true);
@@ -112,13 +119,17 @@ export class EditorPanel {
   }
 
   private openForm(kind: string, name: string | null): void {
+    this.showForm(kind, (done) => this.host.form(kind, name, done), `[data-new="${kind}"]`);
+  }
+  /** [after]: what has the focus when the form is closed */
+  private showForm(kind: string, make: (done: () => void) => FormPage, after: string): void {
     this.leaveForm();
     this.page = 'form';
     this.formKind = kind;
-    this.form = this.host.form(kind, name, () => {
+    this.form = make(() => {
       this.form = null;
       this.show(pageOf(kind));
-      this.focus(`[data-new="${kind}"]`);
+      this.focus(after);
     });
     this.content.replaceChildren(this.form.element);
     this.content.scrollTop = 0;
@@ -136,23 +147,26 @@ export class EditorPanel {
         const rows = this.host.rows(definition, kind, keys);
         return kind === MESH && !rows.length ? [] : [this.card(kind, rows)];
       }));
-    } else if (this.page === 'settings' || this.page === 'export') {
-      this.content.replaceChildren(...[this.host.page(this.page)].filter((page) => page !== null));
-    } else this.content.replaceChildren(...this.menu());
+    } else this.content.replaceChildren(...(this.page === 'export' ? [this.host.exports()] : this.menu()));
+    if (this.page !== 'export') this.content.prepend(...this.host.warnings().map((text) => {
+      const icon = html('span', 'icon');
+      setIcon(icon, 'warning');
+      return html('p', 'warning', icon, html('span', '', text));
+    }));
     this.content.scrollTop = fromTop ? 0 : scrollTop;
   }
 
   private menu(): HTMLElement[] {
-    return (['Controls', 'Components'] as const).flatMap((group) => {
+    return (['Controls', 'Components'] as const).map((group) => {
       const list = html('ul', 'editor-menu');
       for (const [name, { title, icon, group: of }] of Object.entries(PAGES)) {
-        if (of !== group || ((name === 'settings' || name === 'export') && !this.host.page(name))) continue;
+        if (of !== group) continue;
         const row = button('row', icon!, title, html('span', '', title));
         row.dataset.pageName = name;
         row.addEventListener('click', () => this.show(name as PageName));
         list.append(html('li', '', row));
       }
-      return list.childElementCount ? [html('section', '', html('h3', '', group), list)] : [];
+      return html('section', '', html('h3', '', group), list);
     });
   }
 
@@ -172,6 +186,9 @@ export class EditorPanel {
     add.dataset.new = kind;
     add.addEventListener('click', () => this.openForm(kind, null));
 
+    const help = button('icon-button', 'info', `Help on ${kind}`);
+    help.addEventListener('click', () => this.host.help(kind));
+
     if (!rows.length) list.append(html('li', 'none', 'None yet. Press + to add one.'));
     for (const { name, summary } of rows) {
       const row = button('component', null, '', html('strong', '', name), ...(summary ? [html('small', '', summary)] : []));
@@ -188,6 +205,6 @@ export class EditorPanel {
     }
     toggle();
     const heading = html('h3', '', title);
-    return html('section', 'card kind', html('div', 'card-head', heading, ...(kind === MESH ? [] : [add])), list);
+    return html('section', 'card kind', html('div', 'card-head', heading, ...(kind === MESH ? [] : [add, help])), list);
   }
 }

@@ -76,6 +76,8 @@ export const rules: {
     /** `values` is the text of each field, in the order of the form */
     formSections(component: string, values: Record<string, string>): Section[];
     help(component: string): string | null;
+    /** What a person reads for an option of a field (`cg` is "Center of gravity"), also for an empty `point`; the option itself if it says enough */
+    optionTitle(component: string, key: string, value: string): string;
     /** The colors that the form of a body offers. `hex` is as CSS has it: `#f44336` */
     bodyColors(): { name: string; hex: string }[];
     /** What the form of the settings offers. Any tolerance can be used, and these are the usual ones. */

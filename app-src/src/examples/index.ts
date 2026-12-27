@@ -21,8 +21,8 @@ export interface Recording {
   simulation: { times: number[]; states: number[]; names: string[]; coordinateCount: number };
 }
 
-/** A model that can be opened: an example, with its [name] in the list, or one from a file with the shapes of its mesh bodies */
-export interface Model { name?: string; definition: Definition; recording?: Recording; meshes?: Map<string, Triangles> }
+/** A model that can be opened: an example, with its [name] in the list, or one from a file with the shapes of its mesh bodies, and that file */
+export interface Model { name?: string; definition: Definition; recording?: Recording; meshes?: Map<string, Triangles>; archive?: Uint8Array<ArrayBuffer> }
 
 /** Those of the phone apps, with the names that they have there, and then our own */
 export const examples: Model[] = [
