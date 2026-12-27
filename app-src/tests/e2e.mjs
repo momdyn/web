@@ -8,6 +8,7 @@ import { Readable, Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 import assert from 'node:assert/strict';
+import { mbdz, sha256, wedge, wedgeModel } from './archives.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const site = fileURLToPath(new URL('../../', import.meta.url));
@@ -250,6 +251,10 @@ async function checkOld() {
   await pick(/Cart and Pendulum/);
   assert.equal(await page.locator('#message').isVisible(), false);
   assert.equal(await page.locator('#play').isEnabled(), true);
+  // A file cannot be opened, and is not just called broken
+  await page.locator('#file').setInputFiles(wedgeFile);
+  await page.getByText(/too old to open models.*Safari 18\.2/).waitFor();
+  assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
   assert.equal(workers.length, 0);
   assert.deepEqual(server.requests.filter((r) => r.includes('/vendor/')), []);
   assert.deepEqual(problems, []);
@@ -266,7 +271,180 @@ async function checkCompile() {
   await context.close();
 }
 
-const checks = [checkFailure, checkSlow, checkStuck, checkOld, checkCompile].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
+const wedgeName = `${sha256(wedge())}.stl`;
+const wedgeFile = { name: 'wedge.mbdz', mimeType: '', buffer: mbdz(wedgeModel(), { [`assets/${wedgeName}`]: wedge() }) };
+const jsonFile = (name, value) => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) });
+
+/** Files of the apps are opened, by choosing or dropping them, and what is wrong with others is said */
+async function checkFiles() {
+  const server = await serve();
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems } = await open(context, server);
+  const title = () => page.locator('h1').textContent();
+  const isDrawn = (words) => page.waitForFunction((w) => document.getElementById('diagram').getAttribute('aria-label').includes(w), words);
+
+  // While Python is still on its way
+  await page.locator('#file').setInputFiles(wedgeFile);
+  await isDrawn('1 mesh body');
+  await step(page, 'done');
+  assert.equal(await title(), 'Wedge');
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  assert.equal(await page.locator('#opened button').textContent(), 'Wedge<img src=x onerror=alert(1)>');
+  assert.equal(await page.locator('#opened img').count(), 0);
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-file.png') });
+  const withShape = await page.locator('#diagram').screenshot();
+
+  // What cannot be read leaves the model as it is
+  for (const [file, message] of [
+    [{ ...wedgeFile, buffer: wedgeFile.buffer.subarray(0, 700) }, /incomplete or damaged/],
+    [{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from([1, 2, 3]) }, /not a MOMDYN model/],
+    [{ name: 'model.py', mimeType: 'text/plain', buffer: Buffer.from('import mechanism') }, /Python script/],
+    [jsonFile('new.json', { ...wedgeModel(), schema: 3 }), /newer version of MOMDYN \(model format 3\), which this page cannot open yet/],
+    [jsonFile('odd.json', { schema: 2, components: [{ type: 'rocket', args: {} }] }), /could not be read/],
+  ]) {
+    await page.locator('#file').setInputFiles(file);
+    await page.locator('#notice-text').getByText(message).waitFor();
+    assert.equal(await title(), 'Wedge');
+    assert.equal(await page.locator('#engine').getAttribute('data-step'), 'done');
+  }
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-refused.png') });
+  await page.getByRole('button', { name: 'Close the message' }).click();
+  assert.equal(await page.locator('#opened button').count(), 1);
+
+  // Without the shape there is a box, and a message
+  await page.locator('#file').setInputFiles(jsonFile('box.json', wedgeModel()));
+  await page.getByText('does not have a shape that can be drawn for Part').waitFor();
+  await step(page, 'done');
+  await page.getByRole('button', { name: 'Close the message' }).click();
+  assert.ok(!withShape.equals(await page.locator('#diagram').screenshot()), 'the shape was drawn as a box');
+
+  // A shape saved as text is a box too, and one in binary that begins like text is drawn
+  const text = Buffer.from('solid part\nfacet normal 0 0 1\nouter loop\nendloop\nendfacet\nendsolid part');
+  const solid = wedge();
+  solid.write('solid part');
+  for (const [name, shape, isBox] of [['text', text, true], ['solid', solid, false]]) {
+    const asset = `${sha256(shape)}.stl`;
+    const model = wedgeModel(asset);
+    model.settings.model_name = name;
+    await page.locator('#file').setInputFiles({ name: `${name}.mbdz`, mimeType: '', buffer: mbdz(model, { [`assets/${asset}`]: shape }) });
+    await page.waitForFunction((n) => document.querySelector('h1').textContent === n, name);
+    await step(page, 'done');
+    assert.equal(await page.getByText('does not have a shape that can be drawn for Part').isVisible(), isBox, name);
+  }
+
+  // The older schema, dropped on the page
+  const old = { schema: 1, settings: { model_name: 'Old', time_duration: 1, gravity_method: 'Uniform', gravity_constant: 9.81, gravity_direction: '-Y' }, components: [
+    { type: 'revolute_joint', args: { name: 'A', axis: '+Z', initial_t0: 0.5 } }, { type: 'particle', args: { name: 'P', ref_point_key: 'origin', mass: 1 } },
+    { type: 'body_box', args: { name: 'B', ref_frame_key: 'A', density: 100, length: 1, width: 0.1, height: 0.1 } }] };
+  const drop = (files) => page.evaluate((given) => {
+    const dataTransfer = new DataTransfer();
+    for (const [name, text] of given) dataTransfer.items.add(new File([text], name));
+    for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+  }, files);
+  const before = [await title(), await page.locator('#opened button').count()];
+  await drop([['a.json', JSON.stringify(old)], ['b.json', JSON.stringify(old)]]);
+  await page.getByText('One file can be opened at a time.').waitFor();
+  assert.deepEqual([await title(), await page.locator('#opened button').count()], before);
+  assert.equal(await page.locator('#drop').isVisible(), false);
+  await drop([['old.json', JSON.stringify(old)]]);
+  await isDrawn('1 box');
+  await step(page, 'done');
+  assert.equal(await title(), 'Old');
+  assert.equal(await page.locator('#drop').isVisible(), false);
+
+  // One that can be read, but not made: it is opened, and what is wrong is said
+  const loose = wedgeModel();
+  loose.components[1].args.parent = 'Nobody <b>';
+  await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
+  await step(page, 'refused');
+  assert.match(await page.locator('#engine-text').textContent(), /Nobody <b>/);
+  assert.equal(await page.locator('#play').isEnabled(), false);
+
+  await page.getByRole('button', { name: /^Wedge/ }).first().click();
+  await step(page, 'done');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A long calculation can be stopped, and started again */
+async function checkStop() {
+  const server = await serve({ stuck: true });
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems, workers } = await open(context, server);
+  await step(page, 'done');
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Double Pendulum/);
+  const stop = page.getByRole('button', { name: 'Stop', exact: true });
+  await stop.waitFor();
+  if (shots) await page.screenshot({ path: join(shots, 'phone-stop.png') });
+  await stop.click();
+  await step(page, 'halted');
+  await page.waitForTimeout(6000); // Python has started again by now, and is not used
+  assert.equal(await page.locator('#engine').getAttribute('data-step'), 'halted');
+  assert.equal(await stop.isVisible(), false);
+  assert.equal(workers.length, 2);
+  await page.getByRole('button', { name: 'Calculate again' }).click();
+  await stop.waitFor(); // it is stuck again
+  await stop.click();
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Tumbling Box/);
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The share of the pixels in the middle of two pictures that are nearly the same */
+const alike = (page, pictures) => page.evaluate(async (data) => {
+  const [a, b] = await Promise.all(data.map(async (text) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob());
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, image.height * 0.2, image.width, image.height * 0.55).data;
+  }));
+  let same = 0;
+  for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].every((k) => Math.abs(a[i + k] - b[i + k]) < 8)) same += 1;
+  return same / (a.length / 4);
+}, pictures.map((picture) => picture.toString('base64')));
+
+/** A model of a centimeter and one of a kilometer look the same, before and after zooming; and the speed of playing is followed */
+async function checkSizes() {
+  const context = await browser.newContext(desktop);
+  const { page, problems } = await open(context, await serve());
+  const pictures = [];
+  for (const size of [0.01, 1, 1000]) {
+    await page.locator('#file').setInputFiles(jsonFile(`${size}.json`, {
+      schema: 2, settings: { model_name: `Size ${size}`, time_duration: 4, approximate_size: size, playback_speed: 0.1 },
+      components: [{ type: 'revolute_joint', args: { name: 'A', axis: '+Z', dof: [{ initial: 0.4, rate: 1 }] } },
+        { type: 'body_box', args: { name: 'B', parent: 'A', density: 1000, length: size, width: size / 2, height: size / 3 } },
+        { type: 'rigid_translation', args: { name: 'T', parent: 'A', x: size } }],
+    }));
+    await page.waitForFunction((name) => document.querySelector('h1').textContent === name, `Size ${size}`);
+    await step(page, 'done');
+    const picture = [await page.locator('#diagram').screenshot()];
+    await page.mouse.move(800, 400);
+    for (let i = 0; i < 15; i++) await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(1200);
+    picture.push(await page.locator('#diagram').screenshot());
+    if (shots) await page.screenshot({ path: join(shots, `size-${size}.png`) });
+    assert.ok(await alike(page, picture) < 0.9, `zooming did nothing at ${size}`);
+    pictures.push(picture);
+  }
+  for (const other of [0, 2]) for (const i of [0, 1]) {
+    const share = await alike(page, [pictures[other][i], pictures[1][i]]);
+    assert.ok(share > 0.99, `sizes look different (${other}, ${i}): ${share}`);
+  }
+  const time = async () => Number((await page.locator('#time').textContent()).split(' ')[0]);
+  assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00 at 0\.1× speed$/);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForTimeout(3000);
+  const played = await time();
+  assert.ok(played > 0.15 && played < 0.45, `3 s at a tenth of the speed gave ${played}`);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
 const results = await Promise.allSettled(checks.map((check) => check()));
 await browser.close();
 let failed = 0;

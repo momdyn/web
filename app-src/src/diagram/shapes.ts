@@ -1,8 +1,10 @@
 // What each object of a diagram looks like, and how it is placed. The sizes and colors are those of the phone apps.
 import {
-  BoxGeometry, type BufferGeometry, CanvasTexture, ConeGeometry, Curve, CylinderGeometry, Group, Matrix4, Mesh, MeshStandardMaterial,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, Curve, CylinderGeometry, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial,
   NearestFilter, OctahedronGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector3,
 } from 'three';
+import { plainName } from '../files/modelFile';
+import type { Triangles } from '../files/stl';
 import type { Kinematics, ObjectItem, Placement } from './kinematics';
 
 const COLORS = new Map(Object.entries({
@@ -14,7 +16,7 @@ const COLORS = new Map(Object.entries({
 const colorOf = (name: string | null | undefined) => COLORS.get(name ?? '') ?? COLORS.get('Green')!;
 const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.4, metalness: 0 });
 /** A size that can be drawn: a model may have one that is zero, negative, or not a number */
-const size = (value: number | null | undefined) => (typeof value === 'number' && value > 1e-4 && value < Infinity ? value : 1e-4);
+const size = (value: number | null | undefined) => (typeof value === 'number' && value > 1e-6 && value < Infinity ? value : 1e-6);
 
 const X = new Vector3(1, 0, 0);
 const ALONG_X = new Matrix4().makeRotationZ(-Math.PI / 2); // three.js makes cylinders and cones along y
@@ -59,7 +61,7 @@ function quarters(color: string): MeshStandardMaterial {
 }
 
 /** The shape of an object, in its own axes. Vectors and springs are one long, along x, and are stretched as they are placed. */
-export function shape(item: ObjectItem, scale: number): Group {
+export function shape(item: ObjectItem, scale: number, meshes?: Map<string, Triangles>): Group {
   const group = new Group();
   const color = colorOf(item.color);
   const add = (geometry: BufferGeometry, paint = material(color)) => group.add(new Mesh(geometry, paint));
@@ -92,8 +94,18 @@ export function shape(item: ObjectItem, scale: number): Group {
       break;
     }
     case 'mesh': {
-      // (the box around the mesh, until its file can be drawn)
-      const unit = item.scale ?? 1;
+      const unit = typeof item.scale === 'number' && item.scale > 0 && item.scale < Infinity ? item.scale : 1;
+      const triangles = meshes?.get(plainName(item) ?? '');
+      if (triangles) {
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(triangles.positions, 3));
+        geometry.setAttribute('normal', new BufferAttribute(triangles.normals, 3));
+        const paint = material(color);
+        paint.side = DoubleSide; // (some files have triangles that face inward)
+        add(geometry, paint).children[0]!.scale.setScalar(unit);
+        break;
+      }
+      // The shape is not known: the box around it
       const low = item.bounds ? new Vector3().copy(item.bounds.min as Vector3).multiplyScalar(unit) : new Vector3().setScalar(-0.05 * scale);
       const high = item.bounds ? new Vector3().copy(item.bounds.max as Vector3).multiplyScalar(unit) : new Vector3().setScalar(0.05 * scale);
       const sides = high.clone().sub(low);
@@ -142,6 +154,11 @@ const WORDS: Record<ObjectItem['kind'], [string, string]> = {
   cylinder: ['cylinder', 'cylinders'], cone: ['cone', 'cones'], mesh: ['mesh body', 'mesh bodies'],
   spring: ['spring or damper', 'springs and dampers'],
 };
+
+/** The bodies that are drawn as a box because their shape is not there */
+export function withoutShape(items: ObjectItem[], meshes?: Map<string, Triangles>): string[] {
+  return items.filter((item) => item.kind === 'mesh' && !meshes?.has(plainName(item) ?? '')).map((item) => item.key.replace(/^Rigid Body Mesh\./, ''));
+}
 
 /** What the diagram shows, for a screen reader */
 export function inWords(items: ObjectItem[]): string {

@@ -10,12 +10,15 @@ import type WaProgressBar from '@awesome.me/webawesome/dist/components/progress-
 import type WaSlider from '@awesome.me/webawesome/dist/components/slider/slider.js';
 import type { SceneDescription } from './diagram/kinematics';
 import { coordinatesAt, type Motion, Player } from './diagram/player';
-import { inWords } from './diagram/shapes';
+import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState } from './engine/protocol';
 import { canCalculate, OLDEST } from './engine/support';
-import { type Example, examples } from './examples';
+import { loadRules } from './engine/rules';
+import { examples, type Model } from './examples';
+import { readModel } from './files/modelFile';
+import { FileError } from './files/zip';
 import { setIcon } from './ui/icons';
 import { chooseTheme, chosenTheme, startTheme, type Theme } from './ui/themeChoice';
 
@@ -70,7 +73,7 @@ const player = new Player(
   (time, coordinates) => {
     viewer?.move(coordinates);
     seek.value = time;
-    $('time').textContent = `${time.toFixed(2)} / ${player.duration.toFixed(2)}`;
+    $('time').textContent = `${time.toFixed(2)} / ${player.duration.toFixed(2)}${player.speed === 1 ? '' : ` at ${Number(player.speed.toPrecision(3))}× speed`}`;
   },
   (isPlaying) => {
     setIcon(play, isPlaying ? 'pause' : 'play_arrow');
@@ -94,15 +97,17 @@ $('view').addEventListener('wa-select', (event) => {
 let current = examples[0]!;
 let generation = 0; // counts the models that were opened: what is calculated for an earlier one is dropped
 
-function open(example: Example): void {
-  const { settings } = example.definition;
-  const { recording } = example;
-  current = example;
+const buttons = new Map<Model, HTMLButtonElement>(); // in the list of models
+
+function open(model: Model): void {
+  const { recording } = model;
+  current = model;
   generation += 1;
-  $('title').textContent = settings.model_name ?? 'Model';
-  for (const [i, button] of $('examples').querySelectorAll('button').entries()) {
-    if (examples[i] === example) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
-  }
+  isHalted = false;
+  if (engine.state.step !== 'ready') describeEngine(engine.state); // (it may have said that the model before was stopped)
+  notice(null);
+  $('title').textContent = model.definition.settings.model_name ?? 'Model';
+  buttons.forEach((button, of) => { if (of === model) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   player.load(null);
   if (recording) {
     showScene(recording.scene);
@@ -120,6 +125,8 @@ function open(example: Example): void {
 
 /** The calculation that runs: for which opening of a model, and since when */
 let running: { generation: number; since: number } | null = null;
+/** Whether the user stopped the calculation of the model that is open */
+let isHalted = false;
 const PATIENCE = 1500;
 
 /**
@@ -127,7 +134,7 @@ const PATIENCE = 1500;
  * A calculation for an earlier model is waited for if it is short. A long one is stopped, which costs a new start of Python.
  */
 function requestCalculation(): void {
-  if (engine.state.step !== 'ready') return;
+  if (engine.state.step !== 'ready' || isHalted) return;
   if (!running) return void calculate();
   const earlier = running;
   setTimeout(() => {
@@ -138,12 +145,15 @@ function requestCalculation(): void {
 function showScene(scene: SceneDescription, keepsView = false): void {
   const { settings } = current.definition;
   canvas.setAttribute('aria-label', inWords(scene.objects));
-  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, keepsView);
+  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, current.meshes, keepsView);
+  const boxes = withoutShape(scene.objects, current.meshes);
+  if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
 }
 
 function playable(simulation: Motion, goesOn = false): void {
+  const speed = current.definition.settings.playback_speed;
   seek.max = simulation.times[simulation.times.length - 1] ?? 1;
-  if (goesOn) player.exchange(simulation); else player.load(simulation);
+  if (goesOn) player.exchange(simulation); else player.load(simulation, speed);
   const length = simulation.times[simulation.times.length - 1] ?? 0;
   viewer?.makeRoom(Array.from({ length: 60 }, (_, i) => coordinatesAt(simulation, (i / 59) * length)), coordinatesAt(simulation, player.time));
   seek.disabled = play.disabled = false;
@@ -155,6 +165,7 @@ async function calculate(): Promise<void> {
   running = { generation: mine, since: performance.now() };
   const isRecorded = current.recording !== undefined;
   const isStale = () => mine !== generation;
+  const isLong = setTimeout(() => { $('stop').hidden = isStale(); }, 1000);
   try {
     working('Preparing the diagram');
     const { scene } = await engine.ask('open', { definition: current.definition });
@@ -177,22 +188,89 @@ async function calculate(): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     pill('refused', message, message);
   } finally {
+    clearTimeout(isLong);
+    $('stop').hidden = true;
     running = null;
     if (isStale()) requestCalculation(); // for the last model that was opened meanwhile, and none before it
   }
 }
-$('examples').append(...examples.map((example) => {
-  const { settings } = example.definition;
+
+$('stop').addEventListener('click', () => {
+  isHalted = true;
+  engine.restart();
+});
+
+/** Adds a model to a list. Its texts can come from a file, so they are only ever text. */
+function list(model: Model, where: HTMLElement): void {
+  const { settings } = model.definition;
   const button = document.createElement('button');
-  const about = document.createElement('span');
-  about.textContent = settings.model_description ?? '';
   button.type = 'button';
-  button.append(settings.model_name ?? 'Model', about);
-  button.addEventListener('click', () => { open(example); drawer.open = false; });
+  button.append(settings.model_name ?? 'Model');
+  if (settings.model_description) {
+    const about = document.createElement('span');
+    about.textContent = settings.model_description;
+    button.append(about);
+  }
+  button.addEventListener('click', () => { open(model); drawer.open = false; });
+  buttons.set(model, button);
   const row = document.createElement('li');
   row.append(button);
-  return row;
-}));
+  where.append(row);
+}
+examples.forEach((model) => list(model, $('examples')));
+
+// Files
+function notice(text: string | null): void {
+  $('notice-text').textContent = text;
+  $('notice').hidden = text === null;
+}
+setIcon($('notice-close'), 'close');
+$('notice-close').addEventListener('click', () => notice(null));
+
+/** Opens a model from a file. One that cannot be read leaves the model that is open as it is. */
+async function openFile(file: File): Promise<void> {
+  drawer.open = false;
+  notice(null);
+  try {
+    if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
+    const { rules } = await loadRules();
+    const model = await readModel(file, (json) => rules.migrate(json));
+    list(model, $('opened'));
+    $('opened-section').hidden = false;
+    open(model);
+  } catch (error) {
+    console.warn(error);
+    const isOurs = error instanceof FileError || (error instanceof Error && error.name === 'MomdynError');
+    // (the library's own words are for the apps, which can be updated)
+    const schema = (error as { kind?: string; schema?: number } | null)?.kind === 'newerThanApp' ? (error as { schema?: number }).schema : null;
+    if (schema) return notice(`This model was made with a newer version of MOMDYN (model format ${schema}), which this page cannot open yet.`);
+    notice(isOurs ? (error as Error).message : 'The file could not be read.');
+  }
+}
+const chooser = $<HTMLInputElement>('file');
+setIcon($('open-file').querySelector('.icon')!, 'folder_open');
+$('open-file').addEventListener('click', () => chooser.click());
+// (It takes any file: phones do not know what a .mbdz is, and would not let it be chosen)
+chooser.addEventListener('change', () => {
+  const file = chooser.files?.[0];
+  chooser.value = ''; // so that the same file can be chosen again
+  if (file) void openFile(file);
+});
+const hasFile = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+document.addEventListener('dragover', (event) => {
+  if (!hasFile(event)) return;
+  event.preventDefault();
+  $('drop').hidden = false;
+});
+document.addEventListener('dragleave', (event) => { if (!event.relatedTarget) $('drop').hidden = true; });
+document.addEventListener('drop', (event) => {
+  $('drop').hidden = true;
+  if (!hasFile(event)) return;
+  event.preventDefault();
+  const files = event.dataTransfer!.files;
+  if (files.length > 1) notice('One file can be opened at a time.');
+  else if (files[0]) void openFile(files[0]);
+});
 
 // The list of models is a pane on a wide window, and a drawer on a narrow one
 const wide = matchMedia('(min-width: 840px)');
@@ -217,7 +295,7 @@ placeModels();
 // What the engine is doing: the start of Python, and then the model that is open
 function pill(step: string, text: string, title = '', part?: number): void {
   const bar = $<WaProgressBar>('engine-bar');
-  const isOver = ['done', 'refused', 'failed', 'unsupported'].includes(step);
+  const isOver = ['done', 'refused', 'failed', 'halted', 'unsupported'].includes(step);
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
   $('engine').title = title;
@@ -225,13 +303,16 @@ function pill(step: string, text: string, title = '', part?: number): void {
   bar.hidden = isOver;
   bar.indeterminate = part === undefined || part >= 1;
   if (part !== undefined) bar.value = Math.round(part * 100);
-  $('retry').hidden = step !== 'failed';
+  $('retry').hidden = step !== 'failed' && step !== 'halted';
+  $('retry').textContent = step === 'halted' ? 'Calculate again' : 'Try again';
 }
 function working(text: string, part?: number): void {
-  if (engine.state.step === 'ready') pill('working', text, '', part);
+  if (engine.state.step === 'ready' && !isHalted) pill('working', text, '', part);
 }
 function describeEngine(state: EngineState): void {
   performance.mark(`engine-${state.step}`);
+  // (Python starts again after a stop, which is not for this model)
+  if (isHalted && state.step !== 'failed') return pill('halted', 'Stopped');
   switch (state.step) {
     case 'idle': return pill('working', 'Waiting to start Python');
     case 'downloading': return pill('working', 'Loading Python', '', state.part);
@@ -245,7 +326,12 @@ function describeEngine(state: EngineState): void {
       return tell();
   }
 }
-$('retry').addEventListener('click', () => engine.restart());
+$('retry').addEventListener('click', () => {
+  if (!isHalted) return engine.restart();
+  isHalted = false;
+  if (engine.state.step === 'failed') return engine.restart();
+  describeEngine(engine.state); // which calculates it, if Python is ready
+});
 
 /** Keeps the files of Python in the browser, as GitHub Pages lets them expire after ten minutes */
 async function keepFiles(): Promise<void> {
@@ -259,7 +345,6 @@ async function keepFiles(): Promise<void> {
   }
 }
 
-describeEngine(engine.state);
 open(examples[0]!);
 requestAnimationFrame(() => {
   performance.mark('usable');

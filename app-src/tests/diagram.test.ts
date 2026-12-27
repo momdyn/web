@@ -1,5 +1,6 @@
-import { Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { cornersOf, framing } from '../src/diagram/framing';
 import { type FrameItem, Kinematics, type SceneDescription, upward } from '../src/diagram/kinematics';
 import { coordinatesAt } from '../src/diagram/player';
 import { examples } from '../src/examples';
@@ -59,6 +60,34 @@ describe('kinematics', () => {
     near(upward('-Y'), 0, 1, 0);
     near(upward('+Z'), 0, 0, -1);
     near(upward(null), 0, 1, 0);
+  });
+});
+
+describe('the camera', () => {
+  const toward = new Vector3(0.5, 0.35, 1).normalize();
+  const boxes: [string, Box3][] = [
+    ['a cube', new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1))],
+    ['wide, away from the origin', new Box3(new Vector3(3, 1, 0), new Vector3(9, 1.5, 0.5))],
+    ['tall', new Box3(new Vector3(0, -8, 0), new Vector3(0.5, 0, 0.5))],
+    ['deep', new Box3(new Vector3(0, 0, -5), new Vector3(1, 1, 5))],
+    ['flat', new Box3(new Vector3(0, 0, 0), new Vector3(2, 1, 0))],
+  ];
+  it.each(boxes.flatMap(([name, box]) => [0.4, 1, 3.5].map((aspect) => [name, aspect, box] as const)))('sees all of what is %s and fills the view, at %s', (_, aspect, box) => {
+    const points = cornersOf(box);
+    const { target, distance } = framing(points, toward, (20 * Math.PI) / 180, aspect);
+    const camera = new PerspectiveCamera(40, aspect, 0.01, 1000);
+    camera.position.copy(target).addScaledVector(toward, distance);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const seen = points.map((p) => p.clone().project(camera));
+    const span = (axis: 'x' | 'y') => [Math.min(...seen.map((p) => p[axis])), Math.max(...seen.map((p) => p[axis]))] as const;
+    const [left, right] = span('x');
+    const [bottom, top] = span('y');
+    // The same margin on both sides of the direction that is the tighter one, and no more in the other
+    const tight = Math.max(right, top);
+    expect(tight).toBeCloseTo(1 / 1.08, 6);
+    expect(Math.min(left, bottom)).toBeGreaterThan(-0.95);
+    expect(right === tight ? left : bottom).toBeCloseTo(-tight, 6);
   });
 });
 

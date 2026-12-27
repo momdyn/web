@@ -16,7 +16,7 @@ export interface ObjectItem {
   key: string; frame?: string | null; point?: string | null; vector?: string | null; color?: string | null;
   length?: number; width?: number; height?: number; radius?: number;
   moments?: number[]; axes?: number[][]; from?: string; to?: string; spring?: boolean; damper?: boolean;
-  bounds?: { min: Corner; max: Corner } | null; scale?: number;
+  bounds?: { min: Corner; max: Corner } | null; scale?: number; asset?: string | null; plain_asset?: string | null;
 }
 interface Corner { x: number; y: number; z: number }
 export interface SceneDescription {

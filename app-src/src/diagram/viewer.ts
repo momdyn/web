@@ -1,6 +1,8 @@
 // The 3D view: it draws only when something has changed, so a still diagram costs nothing.
 import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Sphere, Spherical, Texture, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Triangles } from '../files/stl';
+import { cornersOf, framing } from './framing';
 import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
 import { put, shape } from './shapes';
 
@@ -17,7 +19,7 @@ export class Viewer {
   private kinematics: Kinematics | null = null;
   private pending = 0;
   private follows = true;
-  private reach = new Box3(); // what the model takes up while it moves
+  private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
   /** How much of the foot of the view the controls cover, in pixels */
   footer = 0;
 
@@ -43,16 +45,21 @@ export class Viewer {
   }
 
   /** Shows a model. [keepsView] leaves the camera where it is, for a model that was shown already. */
-  show(description: SceneDescription, approximateSize: number, gravity: string | undefined, keepsView = false): void {
+  show(description: SceneDescription, approximateSize: unknown, gravity: string | undefined, meshes?: Map<string, Triangles>, keepsView = false): void {
     const kinematics = new Kinematics(description);
-    const scale = approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
+    const scale = typeof approximateSize === 'number' && approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
     this.clear();
     this.kinematics = kinematics;
-    this.parts = description.objects.map((item) => [item, shape(item, scale)]);
+    this.parts = description.objects.map((item) => [item, shape(item, scale, meshes)]);
     this.model.add(...this.parts.map(([, object]) => object));
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
-    this.reach.makeEmpty();
+    this.reach = [];
+    this.model.scale.setScalar(1);
     this.move(description.initial);
+    // Drawn with a radius of one, whatever the size of the model is: the controls do not see the small moves that a small one needs
+    this.model.updateMatrixWorld(true);
+    const { radius } = new Box3().setFromObject(this.model).getBoundingSphere(new Sphere());
+    if (radius > 0 && radius < Infinity) this.model.scale.setScalar(1 / radius);
     if (!keepsView) this.showEverything();
   }
 
@@ -70,7 +77,7 @@ export class Viewer {
       this.move(row);
       this.model.updateMatrixWorld(true);
       const box = new Box3().setFromObject(this.model);
-      if ([...box.min, ...box.max].every(Number.isFinite)) this.reach.union(box);
+      if ([...box.min, ...box.max].every(Number.isFinite)) this.reach.push(...cornersOf(box));
     }
     this.move(now);
     if (this.follows) this.showEverything();
@@ -78,17 +85,17 @@ export class Viewer {
 
   showEverything(): void {
     this.scene.updateMatrixWorld(true);
-    const sphere = new Box3().setFromObject(this.model).union(this.reach).getBoundingSphere(new Sphere());
-    if (!(sphere.radius > 0)) return;
-    const vertical = (FIELD_OF_VIEW * Math.PI) / 360;
-    const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
-    const distance = sphere.radius / Math.sin(Math.min(vertical, horizontal));
-    this.controls.target.copy(sphere.center);
-    this.camera.position.copy(sphere.center).addScaledVector(VIEW, distance);
-    this.camera.near = distance / 100;
+    const now = new Box3().setFromObject(this.model);
+    const points = [...this.reach, ...(now.isEmpty() ? [] : cornersOf(now))];
+    if (!points.length) return;
+    const { target, distance } = framing(points, VIEW, (FIELD_OF_VIEW * Math.PI) / 360, this.camera.aspect);
+    if (!(distance > 0 && distance < Infinity)) return;
+    this.controls.target.copy(target);
+    this.camera.position.copy(target).addScaledVector(VIEW, distance);
+    this.camera.near = distance / 200;
     this.camera.far = distance * 100;
     this.camera.updateProjectionMatrix();
-    this.controls.minDistance = sphere.radius / 20;
+    this.controls.minDistance = distance / 50;
     this.controls.maxDistance = distance * 20;
     this.controls.update();
     this.follows = true;
