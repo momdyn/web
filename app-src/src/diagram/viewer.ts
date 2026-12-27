@@ -20,8 +20,6 @@ export class Viewer {
   private pending = 0;
   private follows = true;
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
-  /** How much of the foot of the view the controls cover, in pixels */
-  footer = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -137,10 +135,7 @@ export class Viewer {
     if (!width || !height) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
-    // The middle of the model is drawn in the middle of what the controls leave free
-    const free = Math.max(height - this.footer, 1);
-    this.camera.aspect = width / free;
-    this.camera.setViewOffset(width, free, 0, 0, width, height);
+    this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     if (this.kinematics && this.follows) this.showEverything();
     this.draw(); // now, as a canvas is empty after its size has changed

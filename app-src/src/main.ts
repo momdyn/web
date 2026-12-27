@@ -9,7 +9,7 @@ import type WaDropdownItem from '@awesome.me/webawesome/dist/components/dropdown
 import type WaProgressBar from '@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js';
 import type WaSlider from '@awesome.me/webawesome/dist/components/slider/slider.js';
 import type { SceneDescription } from './diagram/kinematics';
-import { coordinatesAt, type Motion, Player } from './diagram/player';
+import { coordinatesAt, Player } from './diagram/player';
 import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { Engine, EngineError } from './engine/client';
@@ -19,6 +19,8 @@ import { loadRules } from './engine/rules';
 import { examples, type Model } from './examples';
 import { readModel } from './files/modelFile';
 import { FileError } from './files/zip';
+import type { Plotted } from './plots/curves';
+import { PlotsPanel } from './plots/panel';
 import { setIcon } from './ui/icons';
 import { chooseTheme, chosenTheme, startTheme, type Theme } from './ui/themeChoice';
 
@@ -49,7 +51,6 @@ function tell(): void {
 let viewer: Viewer | null = null;
 try {
   viewer = new Viewer(canvas);
-  viewer.footer = $('controls').offsetHeight;
 } catch (error) {
   console.error(error);
   // (`open` says so in its place)
@@ -68,11 +69,23 @@ $('theme').addEventListener('wa-select', (event) => {
   queueMicrotask(markTheme);
 });
 
+// The plots
+const plotsToggle = $<HTMLButtonElement>('plots-toggle');
+setIcon(plotsToggle, 'show_chart');
+const plots = new PlotsPanel($('plots'), (time) => player.seek(time));
+function showPlots(isShown: boolean): void {
+  $('plots').hidden = !isShown;
+  plotsToggle.setAttribute('aria-pressed', String(isShown));
+  plots.show(player.time, false);
+}
+plotsToggle.addEventListener('click', () => showPlots($('plots').hidden === true));
+
 // Playing
 const player = new Player(
   (time, coordinates) => {
     viewer?.move(coordinates);
     seek.value = time;
+    plots.show(time, player.isPlaying);
     $('time').textContent = `${time.toFixed(2)} / ${player.duration.toFixed(2)}${player.speed === 1 ? '' : ` at ${Number(player.speed.toPrecision(3))}× speed`}`;
   },
   (isPlaying) => {
@@ -114,6 +127,7 @@ function open(model: Model): void {
     playable(recording.simulation);
   } else {
     viewer?.clear();
+    plots.load(null);
     canvas.setAttribute('aria-label', '3D diagram of the model, not ready yet');
     seek.value = 0;
     seek.disabled = play.disabled = true;
@@ -150,9 +164,10 @@ function showScene(scene: SceneDescription, keepsView = false): void {
   if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
 }
 
-function playable(simulation: Motion, goesOn = false): void {
+function playable(simulation: Plotted, goesOn = false): void {
   const speed = current.definition.settings.playback_speed;
   seek.max = simulation.times[simulation.times.length - 1] ?? 1;
+  plots.load(simulation);
   if (goesOn) player.exchange(simulation); else player.load(simulation, speed);
   const length = simulation.times[simulation.times.length - 1] ?? 0;
   viewer?.makeRoom(Array.from({ length: 60 }, (_, i) => coordinatesAt(simulation, (i / 59) * length)), coordinatesAt(simulation, player.time));
@@ -345,6 +360,7 @@ async function keepFiles(): Promise<void> {
   }
 }
 
+showPlots(innerWidth >= 1100);
 open(examples[0]!);
 requestAnimationFrame(() => {
   performance.mark('usable');

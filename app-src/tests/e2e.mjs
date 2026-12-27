@@ -89,6 +89,9 @@ async function check(name, options) {
   assert.equal(await page.getByRole('button', { name: /Cart and Pendulum/ }).isVisible(), wide);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than the window');
 
+  // A curve that is hidden now stays so when the engine takes over from the recording
+  if (wide) await page.locator('.legend button').first().click();
+
   // It plays while Python starts
   await page.getByRole('button', { name: 'Play the animation' }).click();
   await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.3);
@@ -111,6 +114,7 @@ async function check(name, options) {
   await step(page, 'done');
   assert.match(await page.locator('#engine').getAttribute('title'), /^The equations and \d+ time steps, in \d+\.\d s$/);
   assert.equal(await page.locator('#time').textContent(), paused);
+  if (wide) assert.deepEqual(await page.locator('.legend button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed'))), ['false', 'true', 'true', 'true']);
   const times = { usable: await mark(page, 'usable'), python: await mark(page, 'engine-ready'), simulated: await mark(page, 'simulated') };
   await page.waitForTimeout(200);
   if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
@@ -444,8 +448,174 @@ async function checkSizes() {
   await context.close();
 }
 
-const checks = [checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
-const results = await Promise.allSettled(checks.map((check) => check()));
+/** The curves of a plot as they are drawn, in times and values: read from the paths, with the numbers on the axes */
+const drawn = (page, plot) => page.evaluate((n) => {
+  const picture = document.querySelectorAll('.plot')[n].querySelector('svg');
+  const numbers = [...picture.querySelectorAll('.grid text')].filter((t) => !t.textContent.startsWith('×'))
+    .map((t) => ({ x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')), value: Number(t.textContent.replace('−', '-')), isValue: t.getAttribute('text-anchor') === 'end' }));
+  const line = (points, key) => {
+    const [a, b] = [points[0], points.at(-1)];
+    return (at) => a.value + ((at - a[key]) / (b[key] - a[key])) * (b.value - a.value);
+  };
+  const time = line(numbers.filter((t) => !t.isValue), 'x');
+  const value = line(numbers.filter((t) => t.isValue), 'y');
+  return [...picture.querySelectorAll('.curve')].map((path) => [...path.getAttribute('d').matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map(([, x, y]) => [time(Number(x)), value(Number(y))]));
+}, plot);
+
+/** The curves are those of the simulation, the marker and the diagram go together, and the plots can be zoomed and moved */
+async function checkPlots() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const { simulation } = JSON.parse(readFileSync(new URL('../src/examples/cart-and-pendulum.recording.json', import.meta.url), 'utf8'));
+  const width = simulation.names.length;
+  assert.deepEqual(await page.locator('.plot h3').allTextContents(), ['Generalized Coordinates', 'Generalized Speeds']);
+  for (const plot of [0, 1]) {
+    (await drawn(page, plot)).forEach((points, i) => {
+      const column = 2 * plot + i;
+      const real = simulation.times.map((t, k) => [t, simulation.states[k * width + column]]);
+      assert.equal(points.length, real.length);
+      const size = Math.max(...real.map(([, v]) => Math.abs(v)));
+      points.forEach(([t, v], k) => assert.ok(Math.abs(t - real[k][0]) < 0.02 && Math.abs(v - real[k][1]) < 0.01 * size, `curve ${column} at ${real[k]} is drawn at ${[t, v]}`));
+      for (const pick of [Math.min, Math.max]) assert.ok(Math.abs(pick(...points.map((p) => p[1])) - pick(...real.map((p) => p[1]))) < 0.01 * size);
+    });
+  }
+  // The same in words
+  await page.getByText('Lowest, highest and last values').first().click();
+  const first = simulation.times.map((_, k) => simulation.states[k * width]);
+  const cells = (await page.locator('.plot').first().locator('tbody tr').first().locator('td').allTextContents()).map((t) => Number(t.replace('−', '-')));
+  [Math.min(...first), Math.max(...first), first.at(-1)].forEach((value, i) => assert.ok(Math.abs(cells[i] - value) < 1e-3, `${cells} is not ${value}`));
+
+  const area = page.locator('.plot-area').first();
+  const time = async () => Number((await page.locator('#time').textContent()).split(' ')[0]);
+  const range = async () => (await page.locator('#plots-range').textContent()).match(/[\d.]+/g).map(Number);
+  const box = await area.boundingBox();
+  const at = (part) => box.x + 38 + part * (box.width - 48);
+
+  // A click and a drag choose the time, and move the diagram
+  const before = await page.locator('#diagram').screenshot();
+  await page.mouse.move(at(0.3), box.y + 80);
+  await page.mouse.down();
+  assert.ok(Math.abs((await time()) - 3) < 0.15);
+  await page.mouse.move(at(0.6), box.y + 90, { steps: 4 });
+  await page.mouse.up();
+  assert.ok(Math.abs((await time()) - 6) < 0.15);
+  await page.waitForTimeout(100);
+  assert.ok(!before.equals(await page.locator('#diagram').screenshot()), 'the diagram did not move');
+  const reading = Number((await page.locator('.legend .reading').first().textContent()).replace('−', '-'));
+  const k = simulation.times.findIndex((t) => t > 6);
+  assert.ok(Math.abs(reading - simulation.states[k * width]) < 0.15, `${reading}`);
+
+  // Zooming by the wheel is only with Ctrl, about the pointer, and in all plots
+  await page.mouse.move(at(0.5), box.y + 80);
+  await page.mouse.wheel(0, 0);
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -120); // (which arrive as 60, as the screen has two pixels for one)
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(200);
+  const [from, to] = await range();
+  assert.ok(to - from < 2 && from > 3.5 && to < 6.5, `${from} to ${to}`);
+  for (const plot of [0, 1]) for (const points of await drawn(page, plot)) {
+    const inside = simulation.times.filter((t) => t >= from && t <= to).length;
+    assert.ok(points.length >= inside && points.length <= inside + 3);
+  }
+  // The keyboard moves the part that is shown, the time, and goes back to all
+  await area.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  assert.ok((await range())[0] > from);
+  await page.keyboard.press('Home');
+  assert.equal(await time(), 0);
+  await page.keyboard.press('0');
+  assert.deepEqual(await range(), [0, 10]);
+  assert.equal(await page.getByRole('button', { name: 'Show all of the plots' }).isEnabled(), false);
+
+  // While it plays, the marker moves and no curve is drawn again
+  await page.evaluate(() => {
+    window.changes = { curves: 0, marker: 0 };
+    new MutationObserver((list) => { for (const { target } of list) window.changes[target.classList.contains('marker') ? 'marker' : 'curves'] += target.matches('.marker, .curve') ? 1 : 0; })
+      .observe(document.getElementById('plots-list'), { subtree: true, attributes: true, attributeFilter: ['d', 'transform'] });
+  });
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Pause the animation' }).click();
+  const changes = await page.evaluate(() => window.changes);
+  assert.ok(changes.curves === 0 && changes.marker > 20, JSON.stringify(changes));
+  assert.ok(await page.evaluate(() => {
+    const [marker, seek] = [document.querySelector('.now').getBoundingClientRect(), document.getElementById('seek')];
+    const box = document.querySelector('.grid .base').getBoundingClientRect();
+    return Math.abs((marker.x - box.x) / box.width - seek.value / 10) < 0.01;
+  }), 'the marker is not at the time');
+
+  // A curve that is hidden leaves the axis to the others
+  const lowest = (points) => Math.min(...points.map((p) => p[1]));
+  await page.locator('.legend button').nth(1).click();
+  const [cart, pin] = await drawn(page, 0);
+  assert.equal(pin.length, 0);
+  assert.ok(Math.abs(lowest(cart) - Math.min(...first)) < 0.01);
+
+  // Another model starts from all of its own time, and names from a file are text
+  const model = wedgeModel();
+  model.components.push({ type: 'rigid_translation', args: { name: 'T', parent: 'A', x: 0.1 } }, { type: 'position_sensor', args: { point: 't' } });
+  await page.locator('#file').setInputFiles(jsonFile('sensor.json', model));
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Wedge');
+  await step(page, 'done');
+  assert.deepEqual(await range(), [0, 2]);
+  assert.ok((await page.locator('.plot h3').allTextContents()).includes('Positions'));
+  await page.getByRole('button', { name: 'Plots', exact: true }).click();
+  assert.equal(await page.locator('#plots').isVisible(), false);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** On a phone: a finger sideways is the time, up or down scrolls, and two fingers zoom */
+async function checkTouch() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'dark' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  assert.equal(await page.locator('#plots').isVisible(), false);
+  await page.getByRole('button', { name: 'Plots', exact: true }).tap();
+  const box = await page.locator('.plot-area').first().boundingBox();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.ok((await page.locator('#diagram').boundingBox()).height > 200);
+  const client = await context.newCDPSession(page);
+  const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  const time = async () => Number((await page.locator('#time').textContent()).split(' ')[0]);
+  const scrolled = () => page.evaluate(() => document.getElementById('plots').scrollTop);
+  const y = box.y + 90;
+  const drag = async (starts, ends) => {
+    await touch('touchStart', ...starts);
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', ...starts.map(([x, sy], k) => [x + ((ends[k][0] - x) * i) / 8, sy + ((ends[k][1] - sy) * i) / 8]));
+      await page.waitForTimeout(16);
+    }
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+  };
+  await drag([[100, y]], [[280, y + 5]]);
+  const chosen = await time();
+  assert.ok(chosen > 5 && chosen < 9, `${chosen}`);
+  assert.equal(await scrolled(), 0);
+  await drag([[200, y]], [[204, y - 110]]);
+  assert.ok(await scrolled() > 50, 'the plots did not scroll');
+  assert.equal(await time(), chosen);
+  await page.evaluate(() => { document.getElementById('plots').scrollTop = 0; });
+  await page.waitForTimeout(100);
+  await drag([[170, y], [230, y]], [[90, y], [310, y]]);
+  const [from, to] = (await page.locator('#plots-range').textContent()).match(/[\d.]+/g).map(Number);
+  assert.ok(to - from > 1.5 && to - from < 5, `${from} to ${to}`);
+  assert.equal(await time(), chosen, 'pinching chose a time');
+  if (shots) await page.screenshot({ path: join(shots, 'phone-plots.png') });
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+// Three at a time: each has a browser page that draws in 3D and runs Python
+const results = [];
+const waiting = checks.entries();
+await Promise.all(Array.from({ length: 3 }, async () => {
+  for (const [i, check] of waiting) [results[i]] = await Promise.allSettled([check()]);
+}));
 await browser.close();
 let failed = 0;
 results.forEach(({ status, reason }, i) => {
