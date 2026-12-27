@@ -7,7 +7,7 @@ import { setIcon } from '../ui/icons';
 import { type PageName, PAGES, pageOf } from './pages';
 
 /** A form that is shown as a page. It says itself when it is done, and is told when it is left another way. */
-export interface FormPage { readonly element: HTMLElement; readonly kind: string; readonly title: string; readonly subtitle: string; focus(): void; leave(): void }
+export interface FormPage { readonly element: HTMLElement; readonly kind: string; readonly title: string; readonly subtitle: string; focus(): void; leave(): void; refuse(reason: string): void }
 
 export interface Host {
   /** The model that is open, with the keys that the engine gave its components, if it knows them */
@@ -20,6 +20,8 @@ export interface Host {
   page(name: 'settings' | 'export'): HTMLElement | null;
   /** The panel was opened or closed, or shows another page */
   onChange(): void;
+  /** Puts the focus on the title of the page, for the keyboard and a screen reader */
+  focusTitle(): void;
 }
 
 function button(className: string, icon: string | null, label: string, ...children: (Node | string)[]): HTMLButtonElement {
@@ -84,6 +86,11 @@ export class EditorPanel {
     }
     if (this.isOpen && this.page !== 'form') this.draw(isOther);
   }
+  /** Shows in the open form why the model could not be made. False if there is none. */
+  refuse(reason: string): boolean {
+    this.form?.refuse(reason);
+    return this.form !== null;
+  }
   /** Leaves an open form, which keeps what it changed */
   leaveForm(): void {
     const form = this.form;
@@ -96,7 +103,7 @@ export class EditorPanel {
     this.page = page;
     this.draw(true);
     this.host.onChange();
-    this.element.querySelector<HTMLElement>('#editor-title')!.focus({ preventScroll: true });
+    this.host.focusTitle();
   }
 
   private openForm(kind: string, name: string | null): void {

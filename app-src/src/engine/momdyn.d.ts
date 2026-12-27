@@ -23,7 +23,7 @@ export interface Edited { definition: string; order: number[] }
 export interface Row { name: string; summary: string }
 export interface Form { form: string; type: string }
 /** `text` is the value as Python writes it (`None` for none) */
-export interface Field { key: string; kind: 'none' | 'integer' | 'decimal' | 'text'; text: string }
+export interface Field { key: string; kind: 'none' | 'integer' | 'decimal' | 'text'; text: string; editor: FieldEditor }
 export interface Section {
     kind: 'main' | 'attachment' | 'origin' | 'center' | 'degreeOfFreedom';
     /** Which degree of freedom it is */
@@ -60,6 +60,8 @@ export const rules: {
     /** `values` is the text of each field, in the order of the form */
     formSections(component: string, values: Record<string, string>): Section[];
     help(component: string): string | null;
+    bodyColors(): { name: string; hex: string }[];
+    settingChoices(): Record<string, string[]>;
     schemaVersion(): number;
     /** What is probably not meant in a model, in words for the user */
     warnings(definition: Definition): string[];
@@ -131,4 +133,36 @@ export class Mechanism {
     simulate(onProgress?: (part: number) => void): Simulation;
     /** Lets go of the model, and of what Python keeps for it */
     close(): void;
+}
+
+/** What an input of a form is for (kind 'names': what `rules.pickerNames` gives for `of`) */
+export type FieldEditor = { kind: 'switch' } | { kind: 'choices'; choices: string[] } | { kind: 'color' } | { kind: 'names'; of: string } | { kind: 'number' } | { kind: 'text' };
+
+/** What became of a change. `definition` is the model as it is now. */
+export interface Outcome { applied: boolean; label: string; reason: string | null; change: number; definition: string; order: number[]; keys: Keys }
+
+/** The model that is edited, with its history. It needs no Python. */
+export class Editor {
+    constructor(definition: Definition);
+    readonly definition: string;
+    readonly change: number;
+    readonly keys: Keys;
+    readonly isEditing: boolean;
+    readonly undoLabel: string | null;
+    readonly redoLabel: string | null;
+    readonly settings: Record<string, string | number | boolean | null>;
+    reset(definition: Definition): void;
+    close(): void;
+    create(type: string, values: Arguments): Outcome;
+    edit(type: string, name: string, values: Arguments): Outcome;
+    delete(type: string, name: string): Outcome;
+    beginSession(): void;
+    createInSession(type: string, values: Arguments): Outcome;
+    editInSession(type: string, name: string, values: Arguments): Outcome;
+    commitSession(): void;
+    cancelSession(): Outcome | null;
+    undo(): Outcome | null;
+    redo(): Outcome | null;
+    applySettings(values: Arguments): Outcome;
+    refuse(change: number, reason: string): Outcome | null;
 }

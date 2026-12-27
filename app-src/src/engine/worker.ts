@@ -77,8 +77,10 @@ const answers: Answers = {
       refusal = error;
       throw error;
     }
+    model.check();
     return { scene: model.scene() as Requests['open']['result']['scene'] };
   },
+  speedChoices: () => opened().speedChoices(),
   solve() {
     opened().solve();
     return null;

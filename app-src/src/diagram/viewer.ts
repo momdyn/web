@@ -64,12 +64,14 @@ export class Viewer {
     this.model.add(...this.parts.map(({ object }) => object));
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
     this.reach = [];
+    const before = this.model.scale.x;
     this.model.scale.setScalar(1);
     this.move(description.initial);
     // Drawn with a radius of one, whatever the size of the model is: the controls do not see the small moves that a small one needs
     const { radius } = new Box3().setFromPoints(this.corners()).getBoundingSphere(new Sphere());
-    if (radius > 0 && radius < Infinity) this.model.scale.setScalar(1 / radius);
-    if (!keepsView) this.showEverything();
+    if (keepsView) this.model.scale.setScalar(before); // (the camera is where it was, so the model has to be as large as it was)
+    else if (radius > 0 && radius < Infinity) this.model.scale.setScalar(1 / radius);
+    if (keepsView) this.redraw(); else this.showEverything();
   }
 
   /** Moves the model to the values of its coordinates */
