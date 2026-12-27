@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { cornersOf, framing } from '../src/diagram/framing';
 import { type FrameItem, Kinematics, type SceneDescription, upward } from '../src/diagram/kinematics';
 import { coordinatesAt } from '../src/diagram/player';
-import { examples } from '../src/examples';
+import { first } from '../src/examples';
 import reference from './cart-and-pendulum.reference.json';
 
 const empty: SceneDescription = { schema: 1, coordinates: [], initial: [], frames: [], points: [], vectors: [], objects: [], warnings: [] };
@@ -100,7 +100,7 @@ describe('playing', () => {
 });
 
 describe('the recorded example', () => {
-  const { scene, simulation } = examples[0]!.recording!;
+  const { scene, simulation } = first.recording!;
   it('agrees with a solution that was made without MOMDYN', () => {
     expect(reference).toHaveLength(simulation.times.length);
     const width = simulation.names.length;

@@ -56,6 +56,7 @@ async function serve(options = {}) {
 
 const browser = await chromium.launch();
 const mark = (page, name) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime, name);
+const show = (page, name) => page.getByRole('tab', { name, exact: true }).click();
 const step = (page, name, timeout = 25000) => page.waitForFunction((n) => document.getElementById('engine').dataset.step === n, name, { timeout });
 
 async function open(context, { url }) {
@@ -88,6 +89,19 @@ async function colors(page) {
   }, picture);
 }
 
+/** The share of the pixels in the middle of two pictures that are nearly the same */
+const alike = (page, pictures) => page.evaluate(async (data) => {
+  const [a, b] = await Promise.all(data.map(async (text) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob());
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, image.height * 0.2, image.width, image.height * 0.55).data;
+  }));
+  let same = 0;
+  for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].every((k) => Math.abs(a[i + k] - b[i + k]) < 8)) same += 1;
+  return same / (a.length / 4);
+}, pictures.map((picture) => picture.toString('base64')));
+
 async function check(name, options) {
   const server = await serve();
   const context = await browser.newContext(options);
@@ -98,7 +112,10 @@ async function check(name, options) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than the window');
 
   // A curve that is hidden now stays so when the engine takes over from the recording
-  if (wide) await page.locator('.legend button').first().click();
+  await show(page, 'Report');
+  await page.locator('.legend button').first().click();
+  const place = () => page.evaluate(() => document.getElementById('report').scrollTop);
+  await show(page, 'Diagram');
 
   // It plays while Python starts
   await page.getByRole('button', { name: 'Play the animation' }).click();
@@ -115,6 +132,29 @@ async function check(name, options) {
   await page.keyboard.press('ArrowLeft');
   await page.waitForTimeout(300);
   assert.ok(!before.equals(await page.locator('#diagram').screenshot()), 'the camera did not move');
+  // Another tab and back: the camera, the time and the place in the report are as they were, and nothing is drawn meanwhile
+  await page.locator('#diagram').blur();
+  const turned = await page.locator('#diagram').screenshot();
+  await page.evaluate(() => {
+    window.pictures = 0;
+    const draw = WebGL2RenderingContext.prototype.drawElements;
+    WebGL2RenderingContext.prototype.drawElements = function (...given) { window.pictures += 1; return draw.apply(this, given); };
+  });
+  await page.getByRole('tab', { name: 'Diagram' }).focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.getByRole('tab', { selected: true }).textContent(), 'Report');
+  assert.equal(await page.locator('#diagram').isVisible(), false);
+  await page.waitForTimeout(100);
+  const pictures = await page.evaluate(() => { window.pictures = 0; const seek = document.getElementById('seek'); seek.dispatchEvent(new Event('input')); seek.dispatchEvent(new Event('change')); return new Promise((done) => { setTimeout(() => done(window.pictures), 200); }); });
+  assert.equal(pictures, 0, 'the hidden diagram was drawn');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(200);
+  assert.ok(await page.evaluate(() => window.pictures) > 0);
+  assert.equal(await page.locator('#time').textContent(), paused);
+  await page.getByRole('tab', { name: 'Diagram' }).blur();
+  const share = await alike(page, [turned, await page.locator('#diagram').screenshot()]);
+  assert.ok(share > 0.999, `the camera moved: ${share}`);
+  await page.locator('#diagram').focus();
   await page.keyboard.press('0');
   await page.locator('#diagram').blur();
 
@@ -122,7 +162,19 @@ async function check(name, options) {
   await step(page, 'done');
   assert.match(await page.locator('#engine').getAttribute('title'), /^The equations and \d+ time steps, in \d+\.\d s$/);
   assert.equal(await page.locator('#time').textContent(), paused);
-  if (wide) assert.deepEqual(await page.locator('.legend button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed'))), ['false', 'true', 'true', 'true']);
+  await show(page, 'Report');
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  await page.evaluate(() => { document.getElementById('report').scrollTop = 200; });
+  await page.waitForTimeout(100);
+  await show(page, 'Diagram');
+  await page.waitForTimeout(100);
+  await show(page, 'Report');
+  await page.waitForTimeout(100);
+  assert.equal(await place(), 200);
+  assert.ok(await page.evaluate(() => [document.documentElement, document.getElementById('report')].every((e) => e.scrollWidth <= e.clientWidth)), 'the report is wider than the window');
+  if (shots) await page.screenshot({ path: join(shots, `${name}-report.png`) });
+  await show(page, 'Diagram');
+  assert.deepEqual(await page.locator('.legend button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed'))), ['false', 'true', 'true', 'true']);
   const times = { usable: await mark(page, 'usable'), python: await mark(page, 'engine-ready'), simulated: await mark(page, 'simulated') };
   await page.waitForTimeout(200);
   if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
@@ -169,7 +221,7 @@ if (!process.env.ONLY) console.log('phone, dark', seconds(await check('phone-dar
 const simulations = (page) => page.evaluate(() => performance.getEntriesByName('simulated').length);
 const choose = (page, name) => page.getByRole('button', { name }).click();
 
-/** Python that cannot be loaded leaves the diagram as it is, says so, and can be tried again. The choice of theme is kept. */
+/** Python that cannot be loaded leaves the diagram as it is, says so, and can be tried again. The colors follow the system. */
 async function checkFailure() {
   const server = await serve({ broken: 'packages.zip' });
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
@@ -186,14 +238,21 @@ async function checkFailure() {
   await page.waitForFunction(() => /2 cylinders/.test(document.getElementById('diagram').getAttribute('aria-label')));
   await step(page, 'done');
   assert.equal(await page.locator('h1').textContent(), 'Double Pendulum');
-  await page.getByRole('button', { name: 'Theme' }).click();
-  await page.locator('wa-dropdown-item[value=dark]').click();
-  await page.waitForFunction(() => document.documentElement.classList.contains('wa-dark'));
+  // The colors are those of the system, also when it changes, and a choice that an earlier version kept has no effect
+  const isDark = (is) => page.waitForFunction((d) => document.documentElement.classList.contains('wa-dark') === d, is);
+  const light = await page.locator('#diagram').screenshot();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await isDark(true);
   assert.ok(await colors(page) > 100, 'the diagram is empty');
   await page.waitForTimeout(300);
+  assert.ok(await alike(page, [light, await page.locator('#diagram').screenshot()]) < 0.5, 'the diagram stayed light');
   if (shots) await page.screenshot({ path: join(shots, 'desktop-dark.png') });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await isDark(false);
+  await page.evaluate(() => localStorage.setItem('momdyn.theme', 'dark'));
   await page.reload();
-  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('wa-dark')), true);
+  await isDark(false);
+  assert.equal(await page.evaluate(() => localStorage.getItem('momdyn.theme')), null);
   await context.close();
 }
 
@@ -252,16 +311,17 @@ async function checkOld() {
   await page.getByRole('button', { name: 'Play the animation' }).click();
   await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.3);
   if (shots) await page.screenshot({ path: join(shots, 'phone-old.png') });
-  await page.getByRole('button', { name: 'Plots', exact: true }).click();
+  await show(page, 'Report');
   assert.equal(await page.locator('.plot').count(), 2);
   const pick = async (name) => {
     await page.getByRole('button', { name: 'Open the list of models' }).click();
     await choose(page, name);
   };
   await pick(/Tumbling Box/);
-  await page.getByText('This example has to be calculated').waitFor();
   assert.equal(await page.locator('.plot').count(), 0);
   await page.getByText('no plots, as this browser is too old').waitFor();
+  await show(page, 'Diagram');
+  await page.getByText('This example has to be calculated').waitFor();
   assert.equal(await page.locator('#play').isEnabled(), false);
   await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
   await pick(/Cart and Pendulum/);
@@ -297,6 +357,8 @@ async function checkFiles() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
   const { page, problems } = await open(context, server);
   const title = () => page.locator('h1').textContent();
+  assert.equal(await page.getByText('My models').isVisible(), false);
+  assert.deepEqual(await page.locator('#examples button').allTextContents(), ['Three Link Pendulum', 'Spinning Box', 'dRuBbLe', 'Cart and Pendulum', 'Double Pendulum', 'Tumbling Box']);
   const isDrawn = (words) => page.waitForFunction((w) => document.getElementById('diagram').getAttribute('aria-label').includes(w), words);
 
   // While Python is still on its way
@@ -306,6 +368,7 @@ async function checkFiles() {
   assert.equal(await title(), 'Wedge');
   assert.equal(await page.locator('#notice').isVisible(), false);
   assert.equal(await page.locator('#opened button').textContent(), 'Wedge<img src=x onerror=alert(1)>');
+  assert.equal(await page.locator('#current-model').textContent(), 'Wedge');
   assert.equal(await page.locator('#opened img').count(), 0);
   if (shots) await page.screenshot({ path: join(shots, 'desktop-file.png') });
   const withShape = await page.locator('#diagram').screenshot();
@@ -375,8 +438,10 @@ async function checkFiles() {
   await step(page, 'refused');
   assert.match(await page.locator('#engine-text').textContent(), /Nobody <b>/);
   assert.equal(await page.locator('.plot').count(), 0);
-  await page.getByText('no plots, as this model could not be simulated').waitFor();
   assert.equal(await page.locator('#play').isEnabled(), false);
+  await show(page, 'Report');
+  await page.getByText('no plots, as this model could not be simulated').waitFor();
+  await show(page, 'Diagram');
 
   await page.getByRole('button', { name: /^Wedge/ }).first().click();
   await step(page, 'done');
@@ -411,19 +476,6 @@ async function checkStop() {
   assert.deepEqual(problems, []);
   await context.close();
 }
-
-/** The share of the pixels in the middle of two pictures that are nearly the same */
-const alike = (page, pictures) => page.evaluate(async (data) => {
-  const [a, b] = await Promise.all(data.map(async (text) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob());
-    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
-    context.drawImage(image, 0, 0);
-    return context.getImageData(0, image.height * 0.2, image.width, image.height * 0.55).data;
-  }));
-  let same = 0;
-  for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].every((k) => Math.abs(a[i + k] - b[i + k]) < 8)) same += 1;
-  return same / (a.length / 4);
-}, pictures.map((picture) => picture.toString('base64')));
 
 /** A model of a centimeter and one of a kilometer look the same, before and after zooming; and the speed of playing is followed */
 async function checkSizes() {
@@ -491,7 +543,7 @@ async function covered(page) {
       const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
       [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
     }
-    return [(right - left) / width, (bottom - top) / height, left < 2 || top < 2 || right > width - 3 || bottom > height - 3];
+    return [(right - left) / width, (bottom - top) / height, left < 2 || top < 2 || right > width - 3 || bottom > height - 3, bottom / height];
   }, picture);
 }
 
@@ -502,6 +554,11 @@ async function checkPlots() {
   await step(page, 'done');
   const { simulation } = JSON.parse(readFileSync(new URL('../src/examples/cart-and-pendulum.recording.json', import.meta.url), 'utf8'));
   const width = simulation.names.length;
+  const before = await page.locator('#diagram').screenshot();
+  await show(page, 'Report');
+  await page.locator('.plot-area').first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  await page.evaluate(() => { const report = document.getElementById('report'); report.scrollTop = report.scrollHeight; });
   assert.deepEqual(await page.locator('.plot h3').allTextContents(), ['Generalized Coordinates', 'Generalized Speeds']);
   for (const plot of [0, 1]) {
     (await drawn(page, plot)).forEach((points, i) => {
@@ -520,21 +577,24 @@ async function checkPlots() {
   [Math.min(...first), Math.max(...first), first.at(-1)].forEach((value, i) => assert.ok(Math.abs(cells[i] - value) < 1e-3, `${cells} is not ${value}`));
 
   const area = page.locator('.plot-area').first();
+  await area.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const time = async () => Number((await page.locator('#time').textContent()).split(' ')[0]);
   const range = async () => (await page.locator('#plots-range').textContent()).match(/[\d.]+/g).map(Number);
   const box = await area.boundingBox();
   const at = (part) => box.x + 38 + part * (box.width - 48);
 
   // A click and a drag choose the time, and move the diagram
-  const before = await page.locator('#diagram').screenshot();
   await page.mouse.move(at(0.3), box.y + 80);
   await page.mouse.down();
   assert.ok(Math.abs((await time()) - 3) < 0.15);
   await page.mouse.move(at(0.6), box.y + 90, { steps: 4 });
   await page.mouse.up();
   assert.ok(Math.abs((await time()) - 6) < 0.15);
-  await page.waitForTimeout(100);
+  await show(page, 'Diagram');
+  await page.waitForTimeout(200);
+  assert.ok(Math.abs((await time()) - 6) < 0.15);
   assert.ok(!before.equals(await page.locator('#diagram').screenshot()), 'the diagram did not move');
+  await show(page, 'Report');
   const reading = Number((await page.locator('.legend .reading').first().textContent()).replace('−', '-'));
   const k = simulation.times.findIndex((t) => t > 6);
   assert.ok(Math.abs(reading - simulation.states[k * width]) < 0.15, `${reading}`);
@@ -562,45 +622,49 @@ async function checkPlots() {
   assert.deepEqual(await range(), [0, 10]);
   assert.equal(await page.getByRole('button', { name: 'Show all of the plots' }).isEnabled(), false);
 
-  // While it plays, the marker moves and no curve is drawn again
+  // Playing stops when the diagram is left, and the marker is at the time that it reached. The curves are drawn once more, when they are shown.
   await page.evaluate(() => {
-    window.changes = { curves: 0, marker: 0 };
-    new MutationObserver((list) => { for (const { target } of list) window.changes[target.classList.contains('marker') ? 'marker' : 'curves'] += target.matches('.marker, .curve') ? 1 : 0; })
-      .observe(document.getElementById('plots-list'), { subtree: true, attributes: true, attributeFilter: ['d', 'transform'] });
+    window.curves = 0;
+    new MutationObserver((list) => { for (const { target } of list) window.curves += target.matches('.curve') ? 1 : 0; })
+      .observe(document.getElementById('plots-list'), { subtree: true, attributes: true, attributeFilter: ['d'] });
   });
+  await show(page, 'Diagram');
   await page.getByRole('button', { name: 'Play the animation' }).click();
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Pause the animation' }).click();
-  const changes = await page.evaluate(() => window.changes);
-  assert.ok(changes.curves === 0 && changes.marker > 20, JSON.stringify(changes));
+  await show(page, 'Report');
+  const reached = await time();
+  assert.ok(reached > 1, `${reached}`);
+  await page.waitForTimeout(400);
+  assert.equal(await time(), reached);
+  assert.ok(await page.evaluate(() => window.curves) <= 4);
   assert.ok(await page.evaluate(() => {
     const [marker, seek] = [document.querySelector('.now').getBoundingClientRect(), document.getElementById('seek')];
     const box = document.querySelector('.grid .base').getBoundingClientRect();
     return Math.abs((marker.x - box.x) / box.width - seek.value / 10) < 0.01;
   }), 'the marker is not at the time');
-
-  // A drag holds the simulation, which then goes on; and a screen reader is not told each step of it
-  await page.getByRole('button', { name: 'Play the animation' }).click();
-  await page.waitForTimeout(300);
-  const told = await area.getAttribute('aria-valuetext');
-  await page.waitForTimeout(300);
-  assert.equal(await area.getAttribute('aria-valuetext'), told);
-  await page.mouse.move(at(0.2), box.y + 80);
-  await page.mouse.down();
-  await page.mouse.move(at(0.3), box.y + 80, { steps: 3 });
-  const held = await time();
-  await page.waitForTimeout(400);
-  assert.equal(await time(), held);
-  assert.equal(await area.getAttribute('aria-valuetext'), `${held.toFixed(2)} seconds`);
-  await page.mouse.up();
-  await page.waitForTimeout(400);
-  assert.ok((await time()) > held + 0.1, 'it did not go on');
-  await page.getByRole('button', { name: 'Pause the animation' }).click();
+  assert.equal(await area.getAttribute('aria-valuetext'), `${reached.toFixed(2)} seconds`);
   await page.mouse.move(at(0.5), box.y + 80);
   await page.mouse.down();
   await page.mouse.up();
   await page.waitForTimeout(200);
   assert.ok(Math.abs((await time()) - 5) < 0.15, 'it plays though it was paused');
+
+  // A drag of the slider holds the simulation, which then goes on
+  await show(page, 'Diagram');
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  const slider = await page.locator('#seek').boundingBox();
+  await page.mouse.move(slider.x + slider.width * 0.2, slider.y + slider.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(slider.x + slider.width * 0.3, slider.y + slider.height / 2, { steps: 3 });
+  const held = await time();
+  assert.ok(Math.abs(held - 3) < 0.3, `${held}`);
+  await page.waitForTimeout(400);
+  assert.equal(await time(), held);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  assert.ok((await time()) > held + 0.1, 'it did not go on');
+  await page.getByRole('button', { name: 'Pause the animation' }).click();
+  await show(page, 'Report');
 
   // A curve that is hidden leaves the axis to the others
   const lowest = (points) => Math.min(...points.map((p) => p[1]));
@@ -618,17 +682,18 @@ async function checkPlots() {
   assert.deepEqual(await range(), [0, 2]);
   assert.ok((await page.locator('.plot h3').allTextContents()).includes('Positions'));
   assert.equal(await page.locator('.plot').first().locator('.legend button').count(), 0); // one curve
-  // The box is in the view, and fills most of it, with and without the plots, and in a low window
+  // The box is in the part of the view that the controls leave free, and fills most of it, also in a low window
+  await show(page, 'Diagram');
   await choose(page, /Tumbling Box/);
   await step(page, 'done');
   // (at a time when it stands up, as the view has room for that)
   await page.evaluate(() => { const seek = document.getElementById('seek'); seek.value = 0.39; for (const type of ['input', 'change']) seek.dispatchEvent(new Event(type)); });
-  for (const [size, isShown] of [[{ width: 1280, height: 800 }, true], [{ width: 1280, height: 800 }, false], [{ width: 1280, height: 420 }, true], [{ width: 760, height: 390 }, true]]) {
+  for (const size of [{ width: 1280, height: 800 }, { width: 1280, height: 420 }, { width: 760, height: 390 }]) {
     await page.setViewportSize(size);
-    if ((await page.locator('#plots').isVisible()) !== isShown) await page.getByRole('button', { name: 'Plots', exact: true }).click();
     await page.waitForTimeout(300);
-    const [across, down, isCut] = await covered(page);
-    assert.ok(!isCut && Math.max(across, down) > 0.6, `${JSON.stringify(size)} ${isShown}: ${[across, down, isCut]}`);
+    const free = await page.evaluate(() => 1 - document.getElementById('controls').offsetHeight / document.getElementById('diagram').clientHeight);
+    const [across, down, isCut, bottom] = await covered(page);
+    assert.ok(!isCut && bottom <= free && Math.max(across, down / free) > 0.6, `${JSON.stringify(size)}: ${[across, down, isCut, bottom, free]}`);
   }
   assert.deepEqual(problems, []);
   await context.close();
@@ -640,14 +705,15 @@ async function checkTouch() {
   const { page, problems } = await open(context, await serve());
   await step(page, 'done');
   assert.equal(await page.locator('#plots').isVisible(), false);
-  await page.getByRole('button', { name: 'Plots', exact: true }).tap();
+  await page.getByRole('tab', { name: 'Report' }).tap();
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  const home = await page.evaluate(() => { document.querySelector('.plot-area').scrollIntoView(); document.getElementById('report').scrollTop -= 60; return document.getElementById('report').scrollTop; });
   const box = await page.locator('.plot-area').first().boundingBox();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  assert.ok((await page.locator('#diagram').boundingBox()).height > 200);
   const client = await context.newCDPSession(page);
   const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const time = async () => Number((await page.locator('#time').textContent()).split(' ')[0]);
-  const scrolled = () => page.evaluate(() => document.getElementById('plots').scrollTop);
+  const scrolled = () => page.evaluate(() => document.getElementById('report').scrollTop);
   const y = box.y + 90;
   const drag = async (starts, ends) => {
     await touch('touchStart', ...starts);
@@ -661,11 +727,11 @@ async function checkTouch() {
   await drag([[100, y]], [[280, y + 5]]);
   const chosen = await time();
   assert.ok(chosen > 5 && chosen < 9, `${chosen}`);
-  assert.equal(await scrolled(), 0);
+  assert.equal(await scrolled(), home);
   await drag([[200, y]], [[204, y - 110]]);
-  assert.ok(await scrolled() > 50, 'the plots did not scroll');
+  assert.ok(await scrolled() > home + 50, 'the plots did not scroll');
   assert.equal(await time(), chosen);
-  await page.evaluate(() => { document.getElementById('plots').scrollTop = 0; });
+  await page.evaluate((to) => { document.getElementById('report').scrollTop = to; }, home);
   await page.waitForTimeout(100);
   await drag([[170, y], [230, y]], [[90, y], [310, y]]);
   const [from, to] = (await page.locator('#plots-range').textContent()).match(/[\d.]+/g).map(Number);
@@ -678,12 +744,11 @@ async function checkTouch() {
 
 /** The equations show at once and are simplified one by one, which can be stopped, and does not hold up another model */
 async function checkEquations() {
-  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const context = await browser.newContext({ ...desktop, viewport: { width: 860, height: 800 }, colorScheme: 'light' });
   const { page, problems, workers } = await open(context, await serve({ entry: 700 }));
   const status = () => page.locator('#equations-status').textContent();
   const text = () => page.locator('#equations-content').innerText();
-  await page.getByRole('button', { name: 'Equations', exact: true }).click();
-  assert.equal(await page.locator('#plots').isVisible(), false);
+  await show(page, 'Report');
   await page.getByText('The equations come when they are derived.').waitFor();
   await step(page, 'done');
 
@@ -704,9 +769,11 @@ async function checkEquations() {
   await page.getByRole('button', { name: 'Simplify', exact: true }).click();
   // An entry that is replaced above does not move what is read
   const meaning = page.locator('#equations .symbols');
-  await page.evaluate(() => { const side = document.getElementById('equations'); side.scrollTop = side.scrollHeight; });
+  const where = () => meaning.evaluate((list) => list.getBoundingClientRect().top);
+  await meaning.evaluate((list) => list.scrollIntoView());
+  const placed = await where();
   await reaches('Simplified');
-  assert.ok(await page.evaluate(() => { const side = document.getElementById('equations'); return side.scrollHeight - side.scrollTop - side.clientHeight < 3; }), 'the page moved');
+  assert.ok(Math.abs(await where() - placed) < 2, `what was read moved from ${placed} to ${await where()}`);
   assert.notEqual(await text(), quick);
   assert.equal(await page.locator('.state').count(), 0);
   assert.equal(await page.locator('#equations-simplify').isVisible(), false);
@@ -735,7 +802,7 @@ async function checkEquations() {
   assert.match(symbols, /length of the cylinder Rod, 1/);
   if (shots) {
     await page.screenshot({ path: join(shots, 'desktop-symbols.png') });
-    await page.evaluate(() => { document.getElementById('equations').scrollTop = 0; });
+    await page.evaluate(() => { document.getElementById('report').scrollTop = 0; });
     await page.screenshot({ path: join(shots, 'desktop-equations.png') });
   }
 
@@ -750,15 +817,14 @@ async function checkEquations() {
   assert.equal(await page.locator('.matrix').first().locator('td').count(), 9);
   assert.equal(workers.length, 1);
   // Playing goes on meanwhile, and the page can be left
-  await page.getByRole('button', { name: 'Plots', exact: true }).click();
-  assert.equal(await page.locator('#equations').isVisible(), false);
+  await show(page, 'Diagram');
   await page.waitForTimeout(1500);
   const left = await status();
   await page.waitForTimeout(1500);
   assert.equal(await status(), left, 'it went on simplifying while no one looks');
 
   // Names from a file are text. A model that cannot be made has no equations.
-  await page.getByRole('button', { name: 'Equations', exact: true }).click();
+  await show(page, 'Report');
   const loose = wedgeModel();
   loose.components[1].args.parent = 'Nobody';
   await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
@@ -772,7 +838,7 @@ async function checkRefused() {
   const context = await browser.newContext(desktop);
   const { page, problems } = await open(context, await serve({ fails: true }));
   await step(page, 'done');
-  await page.getByRole('button', { name: 'Equations', exact: true }).click();
+  await show(page, 'Report');
   await choose(page, /Tumbling Box/);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   assert.deepEqual(await page.locator('.state').allTextContents(), ['could not be simplified']);
@@ -798,7 +864,7 @@ async function checkLong() {
   const context = await browser.newContext({ ...phone, colorScheme: 'light' });
   const { page, problems, workers } = await open(context, await serve({ entry: 8000 }));
   await step(page, 'done');
-  await page.getByRole('button', { name: 'Equations', exact: true }).tap();
+  await page.getByRole('tab', { name: 'Report' }).tap();
   const is = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
   await is('Simplifying, 1 of 5');
   await page.getByRole('button', { name: 'Stop', exact: true }).tap();
@@ -809,7 +875,7 @@ async function checkLong() {
   assert.equal(await page.evaluate(() => performance.getEntriesByName('simulated').length), 1, 'it was simulated again');
   assert.equal(await page.locator('.state').count(), 4);
   assert.equal(await page.locator('#play').isEnabled(), true);
-  assert.ok(await page.evaluate(() => document.getElementById('equations').scrollWidth <= document.getElementById('equations').clientWidth), 'too wide');
+  assert.ok(await page.evaluate(() => document.getElementById('report').scrollWidth <= document.getElementById('report').clientWidth), 'too wide');
   await page.getByRole('button', { name: 'Simplify', exact: true }).tap();
   await is('Simplifying, 2 of 5');
   assert.equal(workers.length, 2);
@@ -819,6 +885,29 @@ async function checkLong() {
   await choose(page, /Tumbling Box/);
   await page.waitForFunction(() => /1 box/.test(document.getElementById('diagram').getAttribute('aria-label')), null, { timeout: 7500 });
   await step(page, 'done');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** Each example runs, and says how long it takes from the choice to the simulation */
+async function checkExamples() {
+  const context = await browser.newContext(desktop);
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const took = [];
+  for (const [i, name] of (await page.locator('#examples button').allTextContents()).entries()) {
+    const button = page.locator('#examples button').nth(i);
+    const before = await simulations(page);
+    const began = Date.now();
+    await button.click();
+    await page.waitForFunction((n) => performance.getEntriesByName('simulated').length > n, before, { timeout: 25000 });
+    await step(page, 'done');
+    took.push(`${name} ${((Date.now() - began) / 1000).toFixed(1)} s`);
+    await page.waitForTimeout(300);
+    assert.ok(await colors(page) > 100, `${name} is not drawn`);
+    if (shots) await page.screenshot({ path: join(shots, `example-${i}.png`) });
+  }
+  console.log(`examples: ${took.join(', ')}`);
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -835,7 +924,7 @@ async function equationsOf(name) {
   return new Mechanism(readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8')).equations();
 }
 
-const checks = [checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkExamples, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
 const waiting = checks.entries();

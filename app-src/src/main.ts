@@ -17,13 +17,14 @@ import type { EngineState, RequestName, Requests } from './engine/protocol';
 import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
-import { examples, type Model } from './examples';
+import { examples, first, type Model } from './examples';
 import { readModel } from './files/modelFile';
 import { FileError } from './files/zip';
 import type { Plotted } from './plots/curves';
 import { PlotsPanel } from './plots/panel';
 import { setIcon } from './ui/icons';
-import { chooseTheme, chosenTheme, startTheme, type Theme } from './ui/themeChoice';
+import { Tabs } from './ui/tabs';
+import { followSystem } from './ui/theme';
 
 function $<T extends HTMLElement = HTMLElement>(id: string): T { return document.getElementById(id) as T; }
 const engine = new Engine(describeEngine);
@@ -35,6 +36,8 @@ const drawer = $<WaDrawer>('drawer');
 const menu = $<HTMLButtonElement>('menu');
 const models = $('models');
 
+document.querySelectorAll<HTMLElement>('[data-icon]').forEach((element) => setIcon(element, element.dataset.icon!));
+setIcon($('logo'), 'momdyn_logo');
 setIcon(menu, 'menu');
 setIcon(play, 'play_arrow');
 setIcon($('view').querySelector('button')!, 'view_in_ar');
@@ -57,34 +60,12 @@ try {
   // (`open` says so in its place)
 }
 
-// The theme
-startTheme(() => {
-  const dark = document.documentElement.classList.contains('wa-dark');
-  setIcon($('theme').querySelector('button')!, dark ? 'dark_mode' : 'light_mode');
-  viewer?.setBackground(getComputedStyle(document.documentElement).getPropertyValue('--diagram').trim());
-});
-const markTheme = () => $('theme').querySelectorAll<WaDropdownItem>('wa-dropdown-item').forEach((item) => { item.checked = item.value === chosenTheme(); });
-markTheme();
-$('theme').addEventListener('wa-select', (event) => {
-  chooseTheme((event as CustomEvent<{ item: WaDropdownItem }>).detail.item.value as Theme);
-  queueMicrotask(markTheme);
-});
+followSystem(() => viewer?.setBackground(getComputedStyle(document.documentElement).getPropertyValue('--diagram').trim()));
 
-// The panel beside the diagram: the plots, or the equations
+// The report
+const report = $('report');
 const plots = new PlotsPanel($('plots'), (time) => player.seek(time), (isHeld) => hold(isHeld));
-const equations = new EquationsPanel($('equations'), (name, given) => askBetween(name, given), () => { if (running) engine.restart(); });
-const sides = ['plots', 'equations'] as const;
-function showSide(shown: (typeof sides)[number] | null): void {
-  for (const side of sides) {
-    $(side).hidden = side !== shown;
-    $(`${side}-toggle`).setAttribute('aria-pressed', String(side === shown));
-  }
-  plots.show(player.time, player.isPlaying);
-  equations.show(shown === 'equations');
-}
-setIcon($('plots-toggle'), 'show_chart');
-setIcon($('equations-toggle'), 'functions');
-for (const side of sides) $(`${side}-toggle`).addEventListener('click', () => showSide($(side).hidden ? side : null));
+const equations = new EquationsPanel($('equations'), report, (name, given) => askBetween(name, given), () => { if (running) engine.restart(); });
 
 // Playing
 const player = new Player(
@@ -125,8 +106,30 @@ $('view').addEventListener('wa-select', (event) => {
   if (value === 'everything') viewer?.showEverything(); else viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
 });
 
+// The diagram and the report, of which one is shown. The other stays as it is: the time, the camera, and the place in the report.
+let place = 0;
+report.addEventListener('scroll', () => { if (!report.hidden) place = report.scrollTop; }, { passive: true });
+const tabs = new Tabs($('destinations'), (id) => {
+  const isReport = id === 'report-tab';
+  $('content').dataset.page = isReport ? 'report' : 'diagram';
+  if (isReport) {
+    player.pause(); // (what plays is not seen there)
+    report.scrollTop = place;
+  }
+  makeRoom();
+  plots.show(player.time, false);
+  equations.show(isReport);
+});
+/** Tells the diagram, and the messages, how much of the foot the controls and the bar cover */
+function makeRoom(): void {
+  const height = $('controls').offsetHeight;
+  $('content').style.setProperty('--covered', report.hidden && height ? `${height}px` : '');
+  if (height) viewer?.setInset(height);
+}
+new ResizeObserver(makeRoom).observe($('controls'));
+
 // The models
-let current = examples[0]!;
+let current = first;
 let generation = 0; // counts the models that were opened: what is calculated for an earlier one is dropped
 
 const buttons = new Map<Model, HTMLButtonElement>(); // in the list of models
@@ -138,7 +141,8 @@ function open(model: Model): void {
   isHalted = goesOn = false;
   if (engine.state.step !== 'ready') describeEngine(engine.state); // (it may have said that the model before was stopped)
   notice(null);
-  $('title').textContent = model.definition.settings.model_name ?? 'Model';
+  $('title').textContent = $('current-model').textContent = model.definition.settings.model_name ?? 'Model';
+  report.scrollTop = place = 0;
   buttons.forEach((button, of) => { if (of === model) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   player.load(null);
   equations.reset();
@@ -154,6 +158,7 @@ function open(model: Model): void {
     $('time').textContent = '';
   }
   tell();
+  working('Preparing the diagram'); // (it may have to wait for something of the model before)
   requestCalculation();
 }
 
@@ -286,23 +291,28 @@ $('stop').addEventListener('click', () => {
 });
 
 /** Adds a model to a list. Its texts can come from a file, so they are only ever text. */
-function list(model: Model, where: HTMLElement): void {
-  const { settings } = model.definition;
+function list(model: Model, where: HTMLElement, icon: string, name: string, description = ''): void {
   const button = document.createElement('button');
   button.type = 'button';
-  button.append(settings.model_name ?? 'Model');
-  if (settings.model_description) {
-    const about = document.createElement('span');
-    about.textContent = settings.model_description;
-    button.append(about);
+  button.className = 'row';
+  const picture = document.createElement('span');
+  picture.className = 'icon';
+  setIcon(picture, icon);
+  const text = document.createElement('span');
+  text.append(name);
+  if (description) {
+    const about = document.createElement('small');
+    about.textContent = description;
+    text.append(about);
   }
+  button.append(picture, text);
   button.addEventListener('click', () => { open(model); drawer.open = false; });
   buttons.set(model, button);
   const row = document.createElement('li');
   row.append(button);
   where.append(row);
 }
-examples.forEach((model) => list(model, $('examples')));
+examples.forEach(({ name, model }) => list(model, $('examples'), 'description', name));
 
 // Files
 function notice(text: string | null): void {
@@ -320,7 +330,8 @@ async function openFile(file: File): Promise<void> {
     if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
     const { rules } = await loadRules();
     const model = await readModel(file, (json) => rules.migrate(json));
-    list(model, $('opened'));
+    const { model_name: name, model_description: description } = model.definition.settings;
+    list(model, $('opened'), 'file_download', name ?? 'Model', description);
     $('opened-section').hidden = false;
     open(model);
   } catch (error) {
@@ -333,7 +344,6 @@ async function openFile(file: File): Promise<void> {
   }
 }
 const chooser = $<HTMLInputElement>('file');
-setIcon($('open-file').querySelector('.icon')!, 'folder_open');
 $('open-file').addEventListener('click', () => chooser.click());
 // (It takes any file: phones do not know what a .mbdz is, and would not let it be chosen)
 chooser.addEventListener('change', () => {
@@ -421,7 +431,7 @@ function describeEngine(state: EngineState): void {
       return requestCalculation();
     case 'failed': return pill('failed', 'Python could not be started', state.message);
     case 'unsupported':
-      pill('unsupported', `This browser is too old to calculate. It needs ${OLDEST}, or newer. The first example is a recording, and plays here too.`);
+      pill('unsupported', `This browser is too old to calculate. It needs ${OLDEST}, or newer. Cart and Pendulum is a recording, and plays here too.`);
       return tell();
   }
 }
@@ -444,8 +454,8 @@ async function keepFiles(): Promise<void> {
   }
 }
 
-showSide(innerWidth >= 1100 ? 'plots' : null);
-open(examples[0]!);
+tabs.choose('diagram-tab');
+open(first);
 requestAnimationFrame(() => {
   performance.mark('usable');
   setTimeout(() => void keepFiles().then(() => engine.start()));

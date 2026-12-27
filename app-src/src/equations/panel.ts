@@ -2,6 +2,7 @@
 // that the worker is free between two of them. Nothing is asked of the engine before the page is opened.
 import type { Requests } from '../engine/protocol';
 import { shortNumber } from '../plots/curves';
+import { inPlace } from '../report/place';
 import { setIcon } from '../ui/icons';
 import { type Entry, type Equations, fits, keyOf, lines, type Place, put, toSimplify } from './equations';
 import { formula, sentence, symbolsOf } from './formula';
@@ -33,6 +34,7 @@ export class EquationsPanel {
   private opened = 0; // counts the models: what comes for an earlier one is dropped
   private readonly whole = new Set<string>(); // the places whose long entries were asked for in full
   private readonly refused = new Set<string>(); // those that could not be simplified
+  private isStale = false; // something changed while the page was hidden, and is still to be drawn
   private arrangement = ''; // of what is drawn: when it is the same, an entry can be replaced alone
   private readonly content: HTMLElement;
   private readonly status: HTMLElement;
@@ -40,8 +42,8 @@ export class EquationsPanel {
   private readonly button: HTMLButtonElement;
   private readonly empty: HTMLElement;
 
-  /** [cancel]: ends what the engine does for this page, however long it would take */
-  constructor(private readonly element: HTMLElement, private readonly ask: Ask, private readonly cancel: () => void) {
+  /** [report]: what scrolls. [cancel]: ends what the engine does for this section, however long it would take. */
+  constructor(private readonly element: HTMLElement, private readonly report: HTMLElement, private readonly ask: Ask, private readonly cancel: () => void) {
     const part = <T extends HTMLElement>(id: string) => element.querySelector<T>(`#${id}`)!;
     this.content = part('equations-content');
     this.status = part('equations-status');
@@ -58,7 +60,7 @@ export class EquationsPanel {
     });
     let width = 0;
     new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
+      if (!element.clientWidth || (element.clientWidth === width && !this.isStale)) return;
       width = element.clientWidth;
       this.draw();
     }).observe(element);
@@ -73,7 +75,6 @@ export class EquationsPanel {
     this.total = 0;
     this.whole.clear();
     this.refused.clear();
-    this.element.scrollTop = 0;
     this.draw();
     this.describe();
   }
@@ -230,27 +231,15 @@ export class EquationsPanel {
     return result;
   }
 
-  /** Does something to the page that leaves what is being read at its place */
-  private inPlace(change: () => void): void {
-    const { element, content } = this;
-    const top = element.getBoundingClientRect().top + 48; // (below the bar)
-    const all = () => [...content.querySelectorAll<HTMLElement>('[data-key]')];
-    const first = element.scrollTop > 0 ? all().find((entry) => entry.getBoundingClientRect().bottom > top) : undefined;
-    const before = first?.getBoundingClientRect().top;
-    const key = first?.dataset.key;
-    change();
-    const after = key && all().find((entry) => entry.dataset.key === key)?.getBoundingClientRect().top;
-    if (typeof after === 'number' && before !== undefined) element.scrollTop += after - before;
-  }
-
   /** Draws one entry again, if the rest can stay as it is */
   private replace(key: string): void {
-    if (!this.equations || !this.element.clientWidth) return;
+    if (!this.equations) return;
+    if (!this.element.clientWidth) return void (this.isStale = true);
     if (this.arrange() !== this.arrangement) return this.draw();
     const { kindiffdict, mass_matrix, forcing } = this.equations;
     const [row = 0, column = 0] = key.slice(1).split(',').map(Number);
     const entry = key[0] === 'q' ? this.pair(kindiffdict[row]!) : key[0] === 'F' ? forcing[row]![0]! : mass_matrix[row]![column]!;
-    this.inPlace(() => {
+    inPlace(this.report, () => {
       for (const element of this.content.querySelectorAll<HTMLElement>(`[data-key="${key}"]`)) element.replaceChildren(...this.inside(entry, key));
     });
   }
@@ -270,7 +259,8 @@ export class EquationsPanel {
       this.content.replaceChildren();
       return;
     }
-    if (!element.clientWidth) return;
+    this.isStale = !element.clientWidth;
+    if (this.isStale) return;
     const section = (title: string, ...children: Node[]) => html('section', '', html('h3', '', title), ...children);
     const words = (...children: (Node | string)[]) => html('p', 'words', ...children);
     // The whole of it first: M s' = F
@@ -287,7 +277,7 @@ export class EquationsPanel {
     sections.push(section('Forcing', words('The right hand side of the equations is the forcing vector ', bold('F'), ', where'), ...this.matrix('F', equations.forcing, true, (i) => `F${i}`)));
     if (symbols) sections.push(this.meaning(symbols));
     this.arrangement = this.arrange();
-    this.inPlace(() => this.content.replaceChildren(...sections));
+    inPlace(this.report, () => this.content.replaceChildren(...sections));
   }
 
   /** The symbols that are in the equations, and those that are in what these are made of */
@@ -302,6 +292,7 @@ export class EquationsPanel {
   private meaning({ coordinates, speeds, constants, bodies }: Requests['symbols']['result']): HTMLElement {
     const used = this.used();
     const list = html('dl', 'symbols');
+    list.dataset.key = 'symbols';
     const add = (symbol: string, ...about: (Node | string)[]) => list.append(html('dt', 'math', formula(symbol)), html('dd', '', ...about));
     for (const { name, initial, description } of [...coordinates, ...speeds]) add(name, sentence(description), `, starts at ${shortNumber(initial)}`);
     for (const { name, value, description } of constants) if (used.has(name)) add(name, sentence(description), ', ', shortNumber(value));

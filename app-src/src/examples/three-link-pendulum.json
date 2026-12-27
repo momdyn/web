@@ -1,0 +1,181 @@
+{
+  "schema": 2,
+  "settings": {
+    "model_name": "ThreeLinkPendulum",
+    "model_description": "Triple pendulum defined using three angular degrees of freedom and three point masses",
+    "gravity_method": "Uniform",
+    "gravity_constant": 9.81,
+    "gravity_direction": "-Y",
+    "time_duration": 10.0,
+    "simulation_rate": 30.0,
+    "simplify_equations": "True",
+    "approximate_size": 1.5
+  },
+  "components": [
+    {
+      "type": "param",
+      "args": {
+        "name": "m",
+        "value": 1.0,
+        "description": "Mass of each bob"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "l",
+        "value": 1.0,
+        "description": "Length of each bob"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "θ_0",
+        "initial": -1,
+        "description": "first link angle"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "θ_1",
+        "initial": 0.5,
+        "description": "second link angle"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "θ_2",
+        "initial": 0.5,
+        "description": "third link angle"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω_0",
+        "equates_to": "θ_0'",
+        "initial": 3,
+        "description": "angular rate of the frame E"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω_1",
+        "equates_to": "θ_0' + θ_1'",
+        "description": "angular rate of the frame E1"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω_2",
+        "equates_to": "θ_0' + θ_1' + θ_2'",
+        "description": "angular rate of the frame E2"
+      }
+    },
+    {
+      "type": "frame",
+      "args": {
+        "name": "E",
+        "ref_point": "a",
+        "first_angle": "θ_0"
+      }
+    },
+    {
+      "type": "frame",
+      "args": {
+        "name": "E1",
+        "ref_point": "b",
+        "ref_frame": "E",
+        "first_angle": "θ_1"
+      }
+    },
+    {
+      "type": "frame",
+      "args": {
+        "name": "E2",
+        "ref_point": "c",
+        "ref_frame": "E1",
+        "first_angle": "θ_2"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "r_a",
+        "ref_frame": "E",
+        "x": "l"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "ρ_b",
+        "ref_point": "a",
+        "ref_frame": "E1",
+        "x": "l"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "ρ_c",
+        "ref_point": "b",
+        "ref_frame": "E2",
+        "x": "l"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "a",
+        "ref_point": "origin",
+        "vector": "r_a"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "b",
+        "ref_point": "a",
+        "vector": "ρ_b"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "c",
+        "ref_point": "b",
+        "vector": "ρ_c"
+      }
+    },
+    {
+      "type": "particle",
+      "args": {
+        "name": "Bob",
+        "point": "a",
+        "mass": "m"
+      }
+    },
+    {
+      "type": "particle",
+      "args": {
+        "name": "Bobby",
+        "point": "b",
+        "mass": "m"
+      }
+    },
+    {
+      "type": "particle",
+      "args": {
+        "name": "Bobbery",
+        "point": "c",
+        "mass": "m"
+      }
+    }
+  ]
+}

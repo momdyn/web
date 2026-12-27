@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "settings": {
+    "model_name": "Spinning Box",
+    "model_description": "Demonstration of a spinning box with three rotation degrees-of-freedom. Shows instability about the body y-axis.",
+    "time_duration": 10.0
+  },
+  "components": [
+    {
+      "type": "coord",
+      "args": {
+        "name": "φ",
+        "initial": 0.3,
+        "description": "roll angle"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "θ",
+        "initial": 0.5,
+        "description": "pitch angle"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "ψ",
+        "initial": 0.7,
+        "description": "yaw angle"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω_x",
+        "equates_to": "-sin(θ)*ψ' + φ'",
+        "initial": 0.2,
+        "description": "angular rate about body x-axis"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω_y",
+        "equates_to": "sin(φ)*cos(θ)*ψ' + cos(φ)*θ'",
+        "initial": 2.0,
+        "description": "angular rate about body y-axis"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω_z",
+        "equates_to": "-sin(φ)*θ' + cos(θ)*cos(φ)*ψ'",
+        "description": "angular rate about body z-axis"
+      }
+    },
+    {
+      "type": "frame",
+      "args": {
+        "name": "E",
+        "first_angle": "ψ",
+        "second_angle": "θ",
+        "third_angle": "φ"
+      }
+    },
+    {
+      "type": "body_box",
+      "args": {
+        "name": "B0",
+        "parent": "E",
+        "density": 2700.0,
+        "length": 0.2,
+        "width": 0.4,
+        "height": 1.0
+      }
+    }
+  ]
+}
