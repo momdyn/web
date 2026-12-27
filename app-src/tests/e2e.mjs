@@ -1,0 +1,277 @@
+// Opens the built app in Chromium, on a desktop and a phone size, and says how long it takes.
+//   npm run build && npm run e2e [folder for the screenshots]
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { createGzip } from 'node:zlib';
+import assert from 'node:assert/strict';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const site = fileURLToPath(new URL('../../', import.meta.url));
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+
+// As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. */
+async function serve(options = {}) {
+  const requests = [];
+  const server = createServer((request, response) => {
+    const path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
+    requests.push(path);
+    let file = join(site, path);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file) || (options.broken && path.includes(options.broken))) return response.writeHead(404).end();
+    const type = TYPES[extname(file)] ?? 'application/octet-stream';
+    const isSlow = options.speed && path.includes('/vendor/');
+    const isZipped = /text|json|wasm/.test(type) && !isSlow;
+    response.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=600', ...(isZipped && { 'content-encoding': 'gzip' }) });
+    let stream = createReadStream(file);
+    if (options.stuck && path.endsWith('/momdyn.mjs')) {
+      const solve = "solve() { this.#ask('solve'); }";
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.includes(solve));
+      stream = Readable.from([text.replace(solve, "solve() { if (this.keys.includes('Upper')) { const t = Date.now(); while (Date.now() - t < 30000); } this.#ask('solve'); }")]);
+    }
+    // (a module of a version that does not exist)
+    if (options.unreadable && path.endsWith('/momdyn-kotlin.wasm')) stream = Readable.from([Buffer.from([0, 97, 115, 109, 9, 0, 0, 0])]);
+    if (isSlow) stream = stream.pipe(new Transform({ transform(chunk, _, done) { setTimeout(done, (1000 * chunk.length) / options.speed, null, chunk); } }));
+    (isZipped ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(response);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { options, requests, url: `http://127.0.0.1:${server.address().port}/app/` };
+}
+
+const browser = await chromium.launch();
+const mark = (page, name) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime, name);
+const step = (page, name, timeout = 25000) => page.waitForFunction((n) => document.getElementById('engine').dataset.step === n, name, { timeout });
+
+async function open(context, { url }) {
+  const page = await context.newPage();
+  const workers = [];
+  page.on('worker', (worker) => workers.push(worker));
+  page.setDefaultTimeout(10000);
+  const problems = [];
+  page.on('console', (m) => { if (m.type() === 'error' || /Content.Security/.test(m.text())) problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(String(e)));
+  page.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(url.slice(0, -4))) problems.push(`asked another site: ${r.url()}`); });
+  await page.goto(url);
+  await page.waitForFunction(() => !document.getElementById('play').disabled && Number(document.getElementById('diagram').dataset.objects) > 0);
+  return { page, problems, workers };
+}
+
+/** How many colors the diagram has, as it is on the screen: an empty one has few */
+async function colors(page) {
+  const picture = (await page.locator('#diagram').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    // The middle, where no control is
+    const { data: pixels } = context.getImageData(0, image.height * 0.25, image.width, image.height * 0.5);
+    const seen = new Set();
+    for (let i = 0; i < pixels.length; i += 4) seen.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
+    return seen.size;
+  }, picture);
+}
+
+async function check(name, options) {
+  const server = await serve();
+  const context = await browser.newContext(options);
+  const { page, problems } = await open(context, server);
+  const wide = page.viewportSize().width >= 840;
+  assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
+  assert.equal(await page.getByRole('button', { name: /Cart and Pendulum/ }).isVisible(), wide);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page is wider than the window');
+
+  // It plays while Python starts
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.3);
+  if (shots) await page.screenshot({ path: join(shots, `${name}-starting.png`) });
+  await page.getByRole('button', { name: 'Pause the animation' }).click();
+  const paused = await page.locator('#time').textContent();
+  assert.match(paused, /^\d\.\d\d \/ 10\.00$/);
+
+  // The keyboard moves the camera and the time
+  await page.locator('#diagram').focus();
+  const before = await page.locator('#diagram').screenshot();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(300);
+  assert.ok(!before.equals(await page.locator('#diagram').screenshot()), 'the camera did not move');
+  await page.keyboard.press('0');
+  await page.locator('#diagram').blur();
+
+  // Python starts, and the engine takes over from the recording, without moving the time
+  await step(page, 'done');
+  assert.match(await page.locator('#engine').getAttribute('title'), /^The equations and \d+ time steps, in \d+\.\d s$/);
+  assert.equal(await page.locator('#time').textContent(), paused);
+  const times = { usable: await mark(page, 'usable'), python: await mark(page, 'engine-ready'), simulated: await mark(page, 'simulated') };
+  await page.waitForTimeout(200);
+  if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
+
+  if (!wide) {
+    await page.getByRole('button', { name: 'Open the list of models' }).click();
+    await page.getByRole('button', { name: /Cart and Pendulum/ }).waitFor();
+    await page.waitForTimeout(400);
+    if (shots) await page.screenshot({ path: join(shots, `${name}-models.png`) });
+    await page.getByRole('button', { name: /Cart and Pendulum/ }).click();
+    await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
+  }
+
+  // A model that has no recording
+  if (!wide) await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await page.getByRole('button', { name: /Tumbling Box/ }).click();
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Tumbling Box' && document.getElementById('play').disabled === false);
+  assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 20\.00$/);
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.8);
+  if (shots) await page.screenshot({ path: join(shots, `${name}-box.png`) });
+
+  // A second visit takes Python from the browser
+  server.requests.length = 0;
+  await page.close();
+  const again = await open(context, server);
+  await step(again.page, 'done');
+  assert.deepEqual(server.requests.filter((r) => r.includes('/vendor/')), [], 'Python was asked for again');
+  times.simulatedAgain = await mark(again.page, 'simulated');
+  assert.deepEqual([...problems, ...again.problems], []);
+  await context.close();
+  return times;
+}
+
+const desktop = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 };
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const seconds = (times) => Object.fromEntries(Object.entries(times).map(([k, v]) => [k, `${(v / 1000).toFixed(2)} s`]));
+// One after the other, so that the times are not those of two at once
+if (!process.env.ONLY) console.log('desktop, light', seconds(await check('desktop-light', { ...desktop, colorScheme: 'light' })));
+if (!process.env.ONLY) console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorScheme: 'dark' })));
+
+const simulations = (page) => page.evaluate(() => performance.getEntriesByName('simulated').length);
+const choose = (page, name) => page.getByRole('button', { name }).click();
+
+/** Python that cannot be loaded leaves the diagram as it is, says so, and can be tried again. The choice of theme is kept. */
+async function checkFailure() {
+  const server = await serve({ broken: 'packages.zip' });
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page } = await open(context, server);
+  await step(page, 'failed');
+  await page.getByText('Python could not be started').waitFor();
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  server.options.broken = null;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await step(page, 'done');
+  // Two models one right after the other: the last one stays
+  await choose(page, /Tumbling Box/);
+  await choose(page, /Double Pendulum/);
+  await page.waitForFunction(() => /2 cylinders/.test(document.getElementById('diagram').getAttribute('aria-label')));
+  await step(page, 'done');
+  assert.equal(await page.locator('h1').textContent(), 'Double Pendulum');
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.locator('wa-dropdown-item[value=dark]').click();
+  await page.waitForFunction(() => document.documentElement.classList.contains('wa-dark'));
+  assert.ok(await colors(page) > 100, 'the diagram is empty');
+  await page.waitForTimeout(300);
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-dark.png') });
+  await page.reload();
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('wa-dark')), true);
+  await context.close();
+}
+
+/** Choosing other models while Python is on its way does not start it again, and only the last one is calculated */
+async function checkSlow() {
+  const server = await serve({ speed: 1.5e6 });
+  const context = await browser.newContext(desktop);
+  const { page, problems, workers } = await open(context, server);
+  for (const name of [/Double Pendulum/, /Cart and Pendulum/, /Tumbling Box/]) {
+    await page.waitForTimeout(800);
+    await choose(page, name);
+  }
+  assert.equal(await mark(page, 'engine-ready'), undefined, 'Python was there too early for this check');
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  assert.equal(workers.length, 1, 'Python was started again');
+  assert.equal(await simulations(page), 1, 'more than the last model was simulated');
+  assert.equal(server.requests.filter((r) => r.endsWith('pyodide.asm.wasm')).length, 1);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A long calculation is stopped when another model is opened, and those that were opened between are left out */
+async function checkStuck() {
+  const context = await browser.newContext(desktop);
+  const { page, problems, workers } = await open(context, await serve({ stuck: true }));
+  await step(page, 'done');
+  await choose(page, /Double Pendulum/);
+  await page.waitForFunction(() => /2 cylinders/.test(document.getElementById('diagram').getAttribute('aria-label')));
+  await page.waitForTimeout(2000);
+  assert.equal(workers.length, 1, 'a calculation for the model that is open was stopped');
+  const began = Date.now();
+  await choose(page, /Cart and Pendulum/);
+  await choose(page, /Tumbling Box/);
+  await page.waitForFunction(() => /1 box/.test(document.getElementById('diagram').getAttribute('aria-label')), null, { timeout: 20000 });
+  await step(page, 'done');
+  assert.ok(Date.now() - began < 20000, 'it waited for the long calculation');
+  assert.equal(workers.length, 2);
+  assert.equal(await simulations(page), 2);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A browser without garbage collection in WebAssembly is told so before anything large is asked for, and still plays the recording */
+async function checkOld() {
+  const server = await serve();
+  const context = await browser.newContext(phone);
+  await context.addInitScript(() => {
+    const validate = WebAssembly.validate;
+    WebAssembly.validate = (bytes) => !(bytes.length === 15 && bytes[11] === 95) && validate(bytes);
+  });
+  const { page, problems, workers } = await open(context, server);
+  await step(page, 'unsupported');
+  await page.getByText(/too old to calculate.*Safari 18\.2/).waitFor();
+  assert.equal(await page.locator('#retry').isVisible(), false);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.3);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-old.png') });
+  const pick = async (name) => {
+    await page.getByRole('button', { name: 'Open the list of models' }).click();
+    await choose(page, name);
+  };
+  await pick(/Tumbling Box/);
+  await page.getByText('This example has to be calculated').waitFor();
+  assert.equal(await page.locator('#play').isEnabled(), false);
+  await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
+  await pick(/Cart and Pendulum/);
+  assert.equal(await page.locator('#message').isVisible(), false);
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  assert.equal(workers.length, 0);
+  assert.deepEqual(server.requests.filter((r) => r.includes('/vendor/')), []);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** One that passes that check, but cannot compile the library, is told the same, and Python is not downloaded */
+async function checkCompile() {
+  const server = await serve({ unreadable: true });
+  const context = await browser.newContext(desktop);
+  const { page } = await open(context, server);
+  await step(page, 'unsupported');
+  assert.deepEqual(server.requests.filter((r) => /pyodide|packages|stdlib/.test(r)), []);
+  await context.close();
+}
+
+const checks = [checkFailure, checkSlow, checkStuck, checkOld, checkCompile].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
+const results = await Promise.allSettled(checks.map((check) => check()));
+await browser.close();
+let failed = 0;
+results.forEach(({ status, reason }, i) => {
+  console.log(`${checks[i].name}: ${status === 'fulfilled' ? 'passed' : 'FAILED'}`);
+  if (status === 'rejected') { failed += 1; console.error(reason); }
+});
+process.exit(failed ? 1 : 0);

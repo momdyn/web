@@ -1,0 +1,6 @@
+{"schema":2,
+ "settings":{"model_name":"Tumbling Box","model_description":"A box without gravity that spins about its middle axis, and keeps turning over","time_duration":20.0,"approximate_size":0.8},
+ "components":[
+  {"type":"spherical_joint","args":{"name":"S","rotation_sequence":"ZYX","dof":[{"rate":0.02},{},{"rate":4.0}]}},
+  {"type":"body_box","args":{"name":"Box","parent":"S","density":100,"length":1.0,"width":0.2,"height":0.6,"color":"Amber"}}
+ ]}

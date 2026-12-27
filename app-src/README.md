@@ -1,0 +1,71 @@
+# MOMDYN in the browser
+
+The sources of https://momdyn.dc-engineer.com/app/. The built app is in `../app/`, which GitHub Pages serves as it is, so both are committed. Do not edit `../app/` by hand.
+
+The app is a preview. It is not linked from the website, not in the sitemap, and has a `noindex` tag, until it is ready to be found.
+
+## Build
+
+Needs Node 22.
+
+```
+npm ci
+npm run dev                    # while working on it
+npm test                       # the motion of the diagram, and playing
+npm run build                  # checks the types and writes ../app/
+npm run e2e [folder]           # opens the built app in Chromium, desktop and phone size; screenshots go to the folder. Needs Playwright.
+```
+
+`npm run vendor`, which the build runs, downloads the pinned sympy and mpmath from PyPI, checks them, and packs them with Pyodide in `public/vendor/` (not committed there, only in `../app/vendor/`). The folder is named after its content. It adds about 13 MB to the repository each time it changes, so change versions, or `scripts/vendor.mjs`, only with a reason.
+
+The compiled MOMDYN library is public, but its sources are not. `scripts/library.mjs` takes a new build from a checkout next to this repository, or else the one that is in `../app/` already.
+
+Commit a new `../app/` only at a milestone or when someone has to try it, because each build stays in the history of the repository.
+
+`scripts/record.mjs` records what the engine gives for the first example, to have something to play before Python has started. `scripts/solve_reference.py` solves the same model with Lagrange's equations and scipy, without MOMDYN. `npm test` compares the two.
+
+## Structure
+
+```
+page                                         web worker
+  src/main.ts      wires it together           src/engine/worker.ts
+  src/ui/          theme, icons                  Pyodide with sympy and mpmath
+  src/diagram/     three.js view, player         the shared MOMDYN library, as WebAssembly
+  src/engine/client.ts   <-- messages -->
+```
+
+- The page shows the 3D view first and starts Python afterwards. Nothing that is calculated holds up the page.
+- The engine describes the diagram once, as frames and points that follow the coordinates. The page moves it without Python (`src/diagram/kinematics.ts`). A simulation is a row of coordinates for each time.
+- GitHub Pages cannot send the headers that shared memory needs, so Python cannot be interrupted. Stopping a calculation ends the worker and starts another.
+- `public/sw.js` keeps the large files in the browser, because GitHub Pages lets them expire after ten minutes.
+
+Rules: text of a model is never run as code and never put in the page as HTML, because models can come from strangers. Nothing is loaded from or sent to another site. The page's content security policy enforces this for the page, not for the worker, and the browser test checks both. There are no accounts and no tracking, and models stay on the device.
+
+## Browsers
+
+To calculate, the app needs **Safari 18.2 (iOS 18.2), Chrome 119 or Firefox 120**, or newer. An older one is told so before the download, and still plays the recorded example (`src/engine/support.ts`).
+
+These versions are the first with [garbage collection in WebAssembly](https://caniuse.com/wf-wasm-garbage-collection), which the MOMDYN library needs. The library and Pyodide both use the first form of WebAssembly exceptions, which is older. The versions are from published tables, and have not been tried: the tests run only in the Chromium that is installed.
+
+## Choices
+
+| What | Why |
+|---|---|
+| TypeScript and HTML, without a framework | The page is a 3D view with panels around it. Text can be selected, and screen readers and keyboards work as in any page. |
+| [three.js](https://threejs.org) | The 3D view |
+| [Web Awesome](https://webawesome.com) | Sliders, menus, dialogs and form fields that work without a framework, are maintained, and take their colors from CSS. Google's own Material Web is in maintenance mode, MUI needs React, and Vuetify needs Vue. Its default icons come from another site, so `src/ui/icons.ts` replaces them. |
+| Material Design 3 colors (`src/ui/theme.css`) | The pink, indigo and green of the Android app, light and dark, as `--md-sys-color-*` tokens |
+| [Pyodide](https://pyodide.org) with sympy and mpmath only | Python in the browser, for the algebra |
+| sympy without its tests, and partly compiled in advance | In Node, the import took 0.5 s instead of 3.3 s, with a slightly smaller download |
+| [Vite](https://vite.dev) | The build |
+
+## Milestones
+
+1. **A thin slice** (done): the page opens an example, makes its equations of motion, simulates it and plays it in 3D, all in the browser.
+2. Opening `.mbdz` files and their JSON
+3. Plots
+4. Equations of motion and the report
+5. The editor
+6. Export as a Python script
+7. Saving models in the browser
+8. Help

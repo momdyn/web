@@ -1,0 +1,167 @@
+// The 3D view: it draws only when something has changed, so a still diagram costs nothing.
+import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Sphere, Spherical, Texture, Vector3, WebGLRenderer } from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
+import { put, shape } from './shapes';
+
+const VIEW = new Vector3(0.5, 0.35, 1).normalize(); // from the side and a little above, as in the phone apps
+const FIELD_OF_VIEW = 40;
+
+export class Viewer {
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
+  private readonly controls: OrbitControls;
+  private model = new Group();
+  private parts: [ObjectItem, Group][] = [];
+  private kinematics: Kinematics | null = null;
+  private pending = 0;
+  private follows = true;
+  private reach = new Box3(); // what the model takes up while it moves
+  /** How much of the foot of the view the controls cover, in pixels */
+  footer = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true });
+    const sun = new DirectionalLight('#ffffff', 2.2);
+    sun.position.set(2, 5, 4);
+    this.camera.add(sun);
+    this.scene.add(new HemisphereLight('#ffffff', '#9a9098', 2), this.camera, this.model);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.addEventListener('change', () => this.redraw());
+    this.controls.addEventListener('start', () => { this.follows = false; });
+    canvas.addEventListener('dblclick', () => this.showEverything());
+    canvas.addEventListener('keydown', (event) => this.key(event));
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
+    this.resize();
+  }
+
+  setBackground(color: string): void {
+    this.scene.background = new Color(color);
+    this.redraw();
+  }
+
+  /** Shows a model. [keepsView] leaves the camera where it is, for a model that was shown already. */
+  show(description: SceneDescription, approximateSize: number, gravity: string | undefined, keepsView = false): void {
+    const kinematics = new Kinematics(description);
+    const scale = approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
+    this.clear();
+    this.kinematics = kinematics;
+    this.parts = description.objects.map((item) => [item, shape(item, scale)]);
+    this.model.add(...this.parts.map(([, object]) => object));
+    this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
+    this.reach.makeEmpty();
+    this.move(description.initial);
+    if (!keepsView) this.showEverything();
+  }
+
+  /** Moves the model to the values of its coordinates */
+  move(q: ArrayLike<number>): void {
+    if (!this.kinematics) return;
+    const placement = this.kinematics.place(q);
+    for (const [item, object] of this.parts) put(object, item, this.kinematics, placement);
+    this.redraw();
+  }
+
+  /** Makes room for a motion, given as rows of coordinates. A camera that the user has moved stays where it is. */
+  makeRoom(rows: ArrayLike<number>[], now: ArrayLike<number>): void {
+    for (const row of rows) {
+      this.move(row);
+      this.model.updateMatrixWorld(true);
+      const box = new Box3().setFromObject(this.model);
+      if ([...box.min, ...box.max].every(Number.isFinite)) this.reach.union(box);
+    }
+    this.move(now);
+    if (this.follows) this.showEverything();
+  }
+
+  showEverything(): void {
+    this.scene.updateMatrixWorld(true);
+    const sphere = new Box3().setFromObject(this.model).union(this.reach).getBoundingSphere(new Sphere());
+    if (!(sphere.radius > 0)) return;
+    const vertical = (FIELD_OF_VIEW * Math.PI) / 360;
+    const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
+    const distance = sphere.radius / Math.sin(Math.min(vertical, horizontal));
+    this.controls.target.copy(sphere.center);
+    this.camera.position.copy(sphere.center).addScaledVector(VIEW, distance);
+    this.camera.near = distance / 100;
+    this.camera.far = distance * 100;
+    this.camera.updateProjectionMatrix();
+    this.controls.minDistance = sphere.radius / 20;
+    this.controls.maxDistance = distance * 20;
+    this.controls.update();
+    this.follows = true;
+    this.redraw();
+  }
+
+  /** Closer for a factor below one */
+  zoom(factor: number): void {
+    this.follows = false;
+    this.camera.position.sub(this.controls.target).multiplyScalar(factor).add(this.controls.target);
+    this.controls.update();
+    this.redraw();
+  }
+
+  private orbit(around: number, over: number): void {
+    this.follows = false;
+    const at = new Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
+    at.theta += around;
+    at.phi += over;
+    this.camera.position.setFromSpherical(at.makeSafe()).add(this.controls.target);
+    this.controls.update();
+    this.redraw();
+  }
+
+  private key(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const actions: Record<string, () => void> = {
+      ArrowLeft: () => this.orbit(-0.1, 0), ArrowRight: () => this.orbit(0.1, 0),
+      ArrowUp: () => this.orbit(0, -0.1), ArrowDown: () => this.orbit(0, 0.1),
+      '+': () => this.zoom(0.85), '=': () => this.zoom(0.85), '-': () => this.zoom(1 / 0.85), '0': () => this.showEverything(),
+    };
+    if (!Object.hasOwn(actions, event.key)) return;
+    event.preventDefault();
+    actions[event.key]!();
+  }
+
+  private resize(): void {
+    const { clientWidth: width, clientHeight: height } = this.canvas.parentElement!;
+    if (!width || !height) return;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setSize(width, height, false);
+    // The middle of the model is drawn in the middle of what the controls leave free
+    const free = Math.max(height - this.footer, 1);
+    this.camera.aspect = width / free;
+    this.camera.setViewOffset(width, free, 0, 0, width, height);
+    this.camera.updateProjectionMatrix();
+    if (this.kinematics && this.follows) this.showEverything();
+    this.draw(); // now, as a canvas is empty after its size has changed
+  }
+
+  private redraw(): void {
+    this.pending ||= requestAnimationFrame(() => {
+      this.pending = 0;
+      this.controls.update(); // (while the camera still glides, this asks for the next picture)
+      this.draw();
+    });
+  }
+
+  private draw(): void {
+    this.renderer.render(this.scene, this.camera);
+    this.canvas.dataset.objects = String(this.parts.length); // (says what is in the picture, for the tests)
+  }
+
+  clear(): void {
+    this.model.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      object.geometry.dispose();
+      if (object.material.map instanceof Texture) object.material.map.dispose();
+      object.material.dispose();
+    });
+    this.model.clear();
+    this.parts = [];
+    this.kinematics = null;
+    this.redraw();
+  }
+}

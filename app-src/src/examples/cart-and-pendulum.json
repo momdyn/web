@@ -1,0 +1,12 @@
+{"schema":2,
+ "settings":{"model_name":"Cart and Pendulum","model_description":"A cart on a spring, with a pendulum that swings from it","gravity_method":"Uniform","gravity_constant":9.81,"gravity_direction":"-Y","time_duration":10.0,"approximate_size":1.2},
+ "components":[
+  {"type":"rigid_translation","args":{"name":"Wall","x":-1.5}},
+  {"type":"prismatic_joint","args":{"name":"Cart","axis":"+X","dof":[{"initial":0.4}]}},
+  {"type":"body_box","args":{"name":"Car","parent":"Cart","density":25,"length":0.6,"width":0.3,"height":0.4,"color":"Indigo"}},
+  {"type":"revolute_joint","args":{"name":"Pin","parent":"Cart","axis":"+Z","dof":[{"initial":0.2}]}},
+  {"type":"body_cylinder","args":{"name":"Rod","parent":"Pin","attach_to":"aft","density":200,"length":1.0,"radius":0.03,"color":"Blue Gray"}},
+  {"type":"rigid_translation","args":{"name":"Tip","parent":"Pin","x":1.0}},
+  {"type":"particle","args":{"name":"Bob","parent":"Tip","mass":1.0,"color":"Pink"}},
+  {"type":"translational_spring_damper","args":{"name":"Spring","from_point":"wall","to_point":"cart","stiffness":40,"equilibrium":1.5}}
+ ]}

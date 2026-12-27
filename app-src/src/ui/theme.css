@@ -1,0 +1,91 @@
+/* The colors and shapes, as Material Design 3 tokens. The tones were made from the Android app's pink, indigo and green
+   with Google's material-color-utilities. Pink 500 itself is only for the brand: white text on it has a contrast of 4.35,
+   and 4.5 is needed. Everything else, the components of Web Awesome too, takes its colors from these tokens. */
+@layer wa-theme, wa-color-palette, wa-color-variant, app;
+
+@font-face {
+  font-family: Roboto; font-weight: 100 900; font-display: swap;
+  src: url('@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Roboto; font-weight: 100 900; font-display: swap;
+  src: url('@fontsource-variable/roboto/files/roboto-greek-wght-normal.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+:root {
+  color-scheme: light;
+  --brand-pink: #e91e63;
+  --md-sys-color-primary: #bc004b;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #ffd9de;
+  --md-sys-color-on-primary-container: #900038;
+  --md-sys-color-secondary: #4355b9;
+  --md-sys-color-secondary-container: #dee0ff;
+  --md-sys-color-on-secondary-container: #293ca0;
+  --md-sys-color-tertiary: #106d20;
+  --md-sys-color-tertiary-container: #9df898;
+  --md-sys-color-on-tertiary-container: #005312;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-surface: #fff8f7;
+  --md-sys-color-surface-container-low: #fff0f1;
+  --md-sys-color-surface-container: #fcedee;
+  --md-sys-color-surface-container-high: #f4e5e5;
+  --md-sys-color-surface-container-highest: #eedfe0;
+  --md-sys-color-on-surface: #211a1b;
+  --md-sys-color-on-surface-variant: #534345;
+  --md-sys-color-outline: #867274;
+  --md-sys-color-outline-variant: #d8c1c3;
+  --diagram: #f2f0f1;
+}
+:root.wa-dark {
+  color-scheme: dark;
+  --md-sys-color-primary: #ffb2be;
+  --md-sys-color-on-primary: #660025;
+  --md-sys-color-primary-container: #900038;
+  --md-sys-color-on-primary-container: #ffd9de;
+  --md-sys-color-secondary: #bac3ff;
+  --md-sys-color-secondary-container: #293ca0;
+  --md-sys-color-on-secondary-container: #dee0ff;
+  --md-sys-color-tertiary: #82db7e;
+  --md-sys-color-tertiary-container: #005312;
+  --md-sys-color-on-tertiary-container: #9df898;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-surface: #191212;
+  --md-sys-color-surface-container-low: #211a1b;
+  --md-sys-color-surface-container: #251e1f;
+  --md-sys-color-surface-container-high: #302829;
+  --md-sys-color-surface-container-highest: #3b3334;
+  --md-sys-color-on-surface: #eedfe0;
+  --md-sys-color-on-surface-variant: #d8c1c3;
+  --md-sys-color-outline: #a08c8e;
+  --md-sys-color-outline-variant: #534345;
+  --diagram: #100c0d;
+}
+
+/* The components, in the same colors */
+:root, :root.wa-dark {
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 16px;
+  --md-sys-shape-corner-large: 24px;
+  --wa-font-family-body: Roboto, system-ui, sans-serif;
+  --wa-border-radius-s: var(--md-sys-shape-corner-small);
+  --wa-border-radius-m: var(--md-sys-shape-corner-small);
+  --wa-border-radius-l: var(--md-sys-shape-corner-medium);
+  --wa-color-surface-raised: var(--md-sys-color-surface-container);
+  --wa-color-surface-default: var(--md-sys-color-surface);
+  --wa-color-surface-lowered: var(--md-sys-color-surface-container-low);
+  --wa-color-surface-border: var(--md-sys-color-outline-variant);
+  --wa-color-text-normal: var(--md-sys-color-on-surface);
+  --wa-color-text-quiet: var(--md-sys-color-on-surface-variant);
+  --wa-color-text-link: var(--md-sys-color-primary);
+  --wa-color-focus: var(--md-sys-color-secondary);
+  --wa-color-brand-fill-loud: var(--md-sys-color-primary);
+  --wa-color-brand-on-loud: var(--md-sys-color-on-primary);
+  --wa-color-brand-fill-normal: var(--md-sys-color-primary-container);
+  --wa-color-brand-on-normal: var(--md-sys-color-on-primary-container);
+  --wa-color-neutral-fill-normal: var(--md-sys-color-surface-container-highest);
+  --wa-color-neutral-fill-quiet: var(--md-sys-color-surface-container-high);
+  --wa-color-neutral-on-quiet: var(--md-sys-color-on-surface-variant);
+}
