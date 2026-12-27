@@ -16,7 +16,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
-/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. */
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. */
 async function serve(options = {}) {
   const requests = [];
   const server = createServer((request, response) => {
@@ -36,6 +36,8 @@ async function serve(options = {}) {
       assert.ok(text.includes(solve));
       stream = Readable.from([text.replace(solve, "solve() { if (this.keys.includes('Upper')) { const t = Date.now(); while (Date.now() - t < 30000); } this.#ask('solve'); }")]);
     }
+    // (a module of a version that does not exist)
+    if (options.unreadable && path.endsWith('/momdyn-kotlin.wasm')) stream = Readable.from([Buffer.from([0, 97, 115, 109, 9, 0, 0, 0])]);
     if (isSlow) stream = stream.pipe(new Transform({ transform(chunk, _, done) { setTimeout(done, (1000 * chunk.length) / options.speed, null, chunk); } }));
     (isZipped ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(response);
   });
@@ -222,7 +224,49 @@ async function checkStuck() {
   await context.close();
 }
 
-const checks = [checkFailure, checkSlow, checkStuck].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
+/** A browser without garbage collection in WebAssembly is told so before anything large is asked for, and still plays the recording */
+async function checkOld() {
+  const server = await serve();
+  const context = await browser.newContext(phone);
+  await context.addInitScript(() => {
+    const validate = WebAssembly.validate;
+    WebAssembly.validate = (bytes) => !(bytes.length === 15 && bytes[11] === 95) && validate(bytes);
+  });
+  const { page, problems, workers } = await open(context, server);
+  await step(page, 'unsupported');
+  await page.getByText(/too old to calculate.*Safari 18\.2/).waitFor();
+  assert.equal(await page.locator('#retry').isVisible(), false);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.3);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-old.png') });
+  const pick = async (name) => {
+    await page.getByRole('button', { name: 'Open the list of models' }).click();
+    await choose(page, name);
+  };
+  await pick(/Tumbling Box/);
+  await page.getByText('This example has to be calculated').waitFor();
+  assert.equal(await page.locator('#play').isEnabled(), false);
+  await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
+  await pick(/Cart and Pendulum/);
+  assert.equal(await page.locator('#message').isVisible(), false);
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  assert.equal(workers.length, 0);
+  assert.deepEqual(server.requests.filter((r) => r.includes('/vendor/')), []);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** One that passes that check, but cannot compile the library, is told the same, and Python is not downloaded */
+async function checkCompile() {
+  const server = await serve({ unreadable: true });
+  const context = await browser.newContext(desktop);
+  const { page } = await open(context, server);
+  await step(page, 'unsupported');
+  assert.deepEqual(server.requests.filter((r) => /pyodide|packages|stdlib/.test(r)), []);
+  await context.close();
+}
+
+const checks = [checkFailure, checkSlow, checkStuck, checkOld, checkCompile].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
 const results = await Promise.allSettled(checks.map((check) => check()));
 await browser.close();
 let failed = 0;

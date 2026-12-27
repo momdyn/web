@@ -41,6 +41,12 @@ page                                         web worker
 
 Rules: text of a model is never run as code and never put in the page as HTML, because models can come from strangers. Nothing is loaded from or sent to another site. The page's content security policy enforces this for the page, not for the worker, and the browser test checks both. There are no accounts and no tracking, and models stay on the device.
 
+## Browsers
+
+To calculate, the app needs **Safari 18.2 (iOS 18.2), Chrome 119 or Firefox 120**, or newer. An older one is told so before the download, and still plays the recorded example (`src/engine/support.ts`).
+
+These versions are the first with [garbage collection in WebAssembly](https://caniuse.com/wf-wasm-garbage-collection), which the MOMDYN library needs. The library and Pyodide both use the first form of WebAssembly exceptions, which is older. The versions are from published tables, and have not been tried: the tests run only in the Chromium that is installed.
+
 ## Choices
 
 | What | Why |

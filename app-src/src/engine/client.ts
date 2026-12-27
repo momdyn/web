@@ -1,4 +1,5 @@
 // The page's side of the engine: starts the worker, passes on how far it is, and asks it for things.
+import { canCalculate } from './support';
 import type { EngineState, FromWorker, RequestName, Requests } from './protocol';
 
 export class EngineError extends Error {
@@ -17,6 +18,7 @@ export class Engine {
 
   start(): void {
     if (this.worker) return;
+    if (!canCalculate()) return this.set({ step: 'unsupported' });
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: new URL('vendor/', document.baseURI).href });
     this.worker = worker;
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {

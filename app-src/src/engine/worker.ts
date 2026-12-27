@@ -33,6 +33,7 @@ self.fetch = async (input, init) => {
 async function start(): Promise<typeof import('./momdyn')> {
   const began = performance.now();
   state({ step: 'downloading', part: 0 });
+  const momdyn = await loadLibrary; // first, as it is small and says whether the browser is new enough
   const packages = fetch(new URL('packages.zip', base)).then((response) => {
     if (!response.ok) throw new Error(`packages.zip: ${response.status}`);
     return response.arrayBuffer();
@@ -46,7 +47,6 @@ async function start(): Promise<typeof import('./momdyn')> {
   python.unpackArchive(archive, 'zip', { extractDir: site });
   // Fixed text of ours. No text of a model is ever run as Python.
   const versions: string = python.runPython('import platform, sympy, sympy.physics.mechanics; platform.python_version() + " " + sympy.__version__');
-  const momdyn = await loadLibrary;
   momdyn.usePyodide(python);
   const [pythonVersion = '', sympy = ''] = versions.split(' ');
   state({ step: 'ready', python: pythonVersion, sympy, seconds: (performance.now() - began) / 1000 });
@@ -56,7 +56,7 @@ async function start(): Promise<typeof import('./momdyn')> {
 const loadLibrary = import(/* @vite-ignore */ new URL(`${library.folder}/momdyn.mjs`, vendor).href) as Promise<typeof import('./momdyn')>;
 loadLibrary.catch(() => {}); // (`start` awaits it, and says so)
 const started = start();
-started.catch((error: unknown) => state({ step: 'failed', message: error instanceof Error ? error.message : String(error) }));
+started.catch((error: unknown) => state(error instanceof WebAssembly.CompileError || error instanceof WebAssembly.LinkError ? { step: 'unsupported' } : { step: 'failed', message: error instanceof Error ? error.message : String(error) }));
 
 let model: Mechanism | null = null;
 const opened = () => {

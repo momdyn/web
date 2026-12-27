@@ -14,6 +14,7 @@ import { inWords } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState } from './engine/protocol';
+import { canCalculate, OLDEST } from './engine/support';
 import { type Example, examples } from './examples';
 import { setIcon } from './ui/icons';
 import { chooseTheme, chosenTheme, startTheme, type Theme } from './ui/themeChoice';
@@ -32,6 +33,15 @@ setIcon(menu, 'menu');
 setIcon(play, 'play_arrow');
 setIcon($('view').querySelector('button')!, 'view_in_ar');
 
+/** Says why there is no diagram, in its place */
+function tell(): void {
+  let text = '';
+  if (!viewer) text = 'The 3D view needs WebGL, which this browser does not offer.';
+  else if (engine.state.step === 'unsupported' && !current.recording) text = 'This example has to be calculated, which this browser is too old for.';
+  $('message').textContent = text;
+  $('message').hidden = !text;
+}
+
 // The diagram
 let viewer: Viewer | null = null;
 try {
@@ -39,8 +49,7 @@ try {
   viewer.footer = $('controls').offsetHeight;
 } catch (error) {
   console.error(error);
-  $('message').textContent = 'The 3D view needs WebGL, which this browser does not offer.';
-  $('message').hidden = false;
+  // (`open` says so in its place)
 }
 
 // The theme
@@ -105,6 +114,7 @@ function open(example: Example): void {
     seek.disabled = play.disabled = true;
     $('time').textContent = '';
   }
+  tell();
   requestCalculation();
 }
 
@@ -207,7 +217,7 @@ placeModels();
 // What the engine is doing: the start of Python, and then the model that is open
 function pill(step: string, text: string, title = '', part?: number): void {
   const bar = $<WaProgressBar>('engine-bar');
-  const isOver = ['done', 'refused', 'failed'].includes(step);
+  const isOver = ['done', 'refused', 'failed', 'unsupported'].includes(step);
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
   $('engine').title = title;
@@ -230,12 +240,16 @@ function describeEngine(state: EngineState): void {
       pill('working', 'Preparing the diagram', `Python ${state.python}, sympy ${state.sympy}, in ${state.seconds.toFixed(1)} s`);
       return requestCalculation();
     case 'failed': return pill('failed', 'Python could not be started', state.message);
+    case 'unsupported':
+      pill('unsupported', `This browser is too old to calculate. It needs ${OLDEST}, or newer. The first example is a recording, and plays here too.`);
+      return tell();
   }
 }
 $('retry').addEventListener('click', () => engine.restart());
 
 /** Keeps the files of Python in the browser, as GitHub Pages lets them expire after ten minutes */
 async function keepFiles(): Promise<void> {
+  if (!canCalculate()) return;
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   try {
     await navigator.serviceWorker.register('sw.js');

@@ -8,7 +8,9 @@ export type EngineState =
   | { step: 'downloading'; part: number }
   | { step: 'loading' }
   | { step: 'ready'; python: string; sympy: string; seconds: number }
-  | { step: 'failed'; message: string };
+  | { step: 'failed'; message: string }
+  /** The browser is too old, which another try does not change */
+  | { step: 'unsupported' };
 
 /** What can be asked of the worker: the arguments, and what comes back. It keeps one model open. */
 export interface Requests {
