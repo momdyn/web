@@ -1,10 +1,13 @@
-// The worker in which Python runs, and later the shared library beside it. The page never waits for it.
+// The worker in which Python and the shared MOMDYN library run. The page never waits for it.
+import library from './library-files.json';
+import type { Mechanism } from './momdyn';
+import type { Call, EngineState, FromWorker, RequestName, Requests } from './protocol';
 import files from './python-files.json';
-import type { Call, EngineState, FromWorker } from './protocol';
 
-const send = (message: FromWorker) => self.postMessage(message);
+const send = (message: FromWorker, moved: Transferable[] = []) => self.postMessage(message, { transfer: moved });
 const state = (value: EngineState) => send({ type: 'state', state: value });
-const base = new URL(self.name); // the folder of Python, which the page gives as the worker's name
+const vendor = new URL(self.name); // the folder of what is not bundled, which the page gives as the worker's name
+const base = new URL(`${files.folder}/`, vendor);
 const sizes = new Map(Object.entries(files.sizes));
 
 // Count what arrives, whoever asks for it
@@ -27,7 +30,7 @@ self.fetch = async (input, init) => {
   return new Response(counted, { status: response.status, headers: response.headers });
 };
 
-async function start(): Promise<void> {
+async function start(): Promise<typeof import('./momdyn')> {
   const began = performance.now();
   state({ step: 'downloading', part: 0 });
   const packages = fetch(new URL('packages.zip', base)).then((response) => {
@@ -43,15 +46,54 @@ async function start(): Promise<void> {
   python.unpackArchive(archive, 'zip', { extractDir: site });
   // Fixed text of ours. No text of a model is ever run as Python.
   const versions: string = python.runPython('import platform, sympy, sympy.physics.mechanics; platform.python_version() + " " + sympy.__version__');
+  const momdyn = await loadLibrary;
+  momdyn.usePyodide(python);
   const [pythonVersion = '', sympy = ''] = versions.split(' ');
   state({ step: 'ready', python: pythonVersion, sympy, seconds: (performance.now() - began) / 1000 });
+  return momdyn;
 }
 
+const loadLibrary = import(/* @vite-ignore */ new URL(`${library.folder}/momdyn.mjs`, vendor).href) as Promise<typeof import('./momdyn')>;
+loadLibrary.catch(() => {}); // (`start` awaits it, and says so)
 const started = start();
 started.catch((error: unknown) => state({ step: 'failed', message: error instanceof Error ? error.message : String(error) }));
 
-self.onmessage = (event: MessageEvent<Call>) => {
-  const { id } = event.data;
-  // The shared library answers here once it is built for the browser
-  send({ type: 'result', id, result: JSON.stringify({ error: { kind: 'badRequest', message: 'The engine is not part of this version yet' } }) });
+let model: Mechanism | null = null;
+const opened = () => {
+  if (!model) throw new Error('No model is open');
+  return model;
+};
+
+type Answers = { [N in RequestName]: (given: Requests[N]['arguments'], momdyn: typeof import('./momdyn'), id: number) => Requests[N]['result'] };
+const answers: Answers = {
+  open({ definition }, momdyn) {
+    model?.close();
+    model = null;
+    model = new momdyn.Mechanism(definition);
+    return { scene: model.scene() as Requests['open']['result']['scene'] };
+  },
+  solve() {
+    opened().solve();
+    return null;
+  },
+  simulate(_, __, id) {
+    let told = 0;
+    return opened().simulate((part) => {
+      if (part - told < 0.02) return;
+      send({ type: 'progress', id, part: (told = part) });
+    });
+  },
+};
+
+self.onmessage = async ({ data: { id, name, arguments: given } }: MessageEvent<Call>) => {
+  try {
+    const momdyn = await started;
+    const result = (answers[name] as (given: object, library: typeof momdyn, id: number) => unknown)(given, momdyn, id);
+    // The numbers of a simulation are moved to the page, not copied
+    const moved = result && typeof result === 'object' ? Object.values(result).filter((v) => v instanceof Float64Array).map((v) => v.buffer) : [];
+    send({ type: 'result', id, result }, moved);
+  } catch (error) {
+    const kind = (error as { kind?: unknown } | null)?.kind;
+    send({ type: 'refused', id, error: { kind: typeof kind === 'string' ? kind : 'badRequest', message: error instanceof Error ? error.message : String(error) } });
+  }
 };

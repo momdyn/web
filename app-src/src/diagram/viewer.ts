@@ -15,9 +15,9 @@ export class Viewer {
   private model = new Group();
   private parts: [ObjectItem, Group][] = [];
   private kinematics: Kinematics | null = null;
-  private radius = 1;
   private pending = 0;
   private follows = true;
+  private reach = new Box3(); // what the model takes up while it moves
   /** How much of the foot of the view the controls cover, in pixels */
   footer = 0;
 
@@ -42,7 +42,8 @@ export class Viewer {
     this.redraw();
   }
 
-  show(description: SceneDescription, approximateSize: number, gravity: string | null): void {
+  /** Shows a model. [keepsView] leaves the camera where it is, for a model that was shown already. */
+  show(description: SceneDescription, approximateSize: number, gravity: string | undefined, keepsView = false): void {
     const kinematics = new Kinematics(description);
     const scale = approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
     this.clear();
@@ -50,8 +51,9 @@ export class Viewer {
     this.parts = description.objects.map((item) => [item, shape(item, scale)]);
     this.model.add(...this.parts.map(([, object]) => object));
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
+    this.reach.makeEmpty();
     this.move(description.initial);
-    this.showEverything();
+    if (!keepsView) this.showEverything();
   }
 
   /** Moves the model to the values of its coordinates */
@@ -62,11 +64,22 @@ export class Viewer {
     this.redraw();
   }
 
+  /** Makes room for a motion, given as rows of coordinates. A camera that the user has moved stays where it is. */
+  makeRoom(rows: ArrayLike<number>[], now: ArrayLike<number>): void {
+    for (const row of rows) {
+      this.move(row);
+      this.model.updateMatrixWorld(true);
+      const box = new Box3().setFromObject(this.model);
+      if ([...box.min, ...box.max].every(Number.isFinite)) this.reach.union(box);
+    }
+    this.move(now);
+    if (this.follows) this.showEverything();
+  }
+
   showEverything(): void {
     this.scene.updateMatrixWorld(true);
-    const sphere = new Box3().setFromObject(this.model).getBoundingSphere(new Sphere());
+    const sphere = new Box3().setFromObject(this.model).union(this.reach).getBoundingSphere(new Sphere());
     if (!(sphere.radius > 0)) return;
-    this.radius = sphere.radius;
     const vertical = (FIELD_OF_VIEW * Math.PI) / 360;
     const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
     const distance = sphere.radius / Math.sin(Math.min(vertical, horizontal));
@@ -136,10 +149,10 @@ export class Viewer {
 
   private draw(): void {
     this.renderer.render(this.scene, this.camera);
-    this.canvas.dataset.radius = String(this.radius); // (says that there is a picture, for the tests)
+    this.canvas.dataset.objects = String(this.parts.length); // (says what is in the picture, for the tests)
   }
 
-  private clear(): void {
+  clear(): void {
     this.model.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.geometry.dispose();
@@ -147,5 +160,8 @@ export class Viewer {
       object.material.dispose();
     });
     this.model.clear();
+    this.parts = [];
+    this.kinematics = null;
+    this.redraw();
   }
 }

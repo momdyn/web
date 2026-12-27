@@ -44,24 +44,25 @@ async function open(context) {
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(url.slice(0, -4))) problems.push(`asked another site: ${r.url()}`); });
   await page.goto(url);
-  await page.waitForFunction(() => !document.getElementById('play').disabled && document.getElementById('diagram').dataset.radius);
+  await page.waitForFunction(() => !document.getElementById('play').disabled && Number(document.getElementById('diagram').dataset.objects) > 0);
   return { page, problems };
 }
 
-/** How many colors the diagram has: an empty one has one */
-const colors = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => {
-  const source = document.getElementById('diagram');
-  dispatchEvent(new Event('resize'));
-  const canvas = Object.assign(document.createElement('canvas'), { width: 80, height: 80 });
-  const context = canvas.getContext('2d');
-  createImageBitmap(source).then((image) => {
-    context.drawImage(image, 0, 0, 80, 80);
-    const { data } = context.getImageData(0, 0, 80, 80);
+/** How many colors the diagram has, as it is on the screen: an empty one has few */
+async function colors(page) {
+  const picture = (await page.locator('#diagram').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    // The middle, where no control is
+    const { data: pixels } = context.getImageData(0, image.height * 0.25, image.width, image.height * 0.5);
     const seen = new Set();
-    for (let i = 0; i < data.length; i += 4) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-    resolve(seen.size);
-  });
-})));
+    for (let i = 0; i < pixels.length; i += 4) seen.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
+    return seen.size;
+  }, picture);
+}
 
 async function check(name, options) {
   const context = await browser.newContext(options);
@@ -87,11 +88,13 @@ async function check(name, options) {
   await page.waitForTimeout(300);
   assert.ok(!before.equals(await page.locator('#diagram').screenshot()), 'the camera did not move');
   await page.keyboard.press('0');
+  await page.locator('#diagram').blur();
 
-  await step(page, 'ready');
-  const title = await page.locator('#engine').getAttribute('title');
-  assert.match(title, /^Python 3\.14\.\d+, sympy 1\.14\.0, in /);
-  const times = { usable: await mark(page, 'usable'), ready: await mark(page, 'engine-ready') };
+  // Python starts, and the engine takes over from the recording, without moving the time
+  await step(page, 'done');
+  assert.match(await page.locator('#engine').getAttribute('title'), /^The equations and \d+ time steps, in \d+\.\d s$/);
+  assert.equal(await page.locator('#time').textContent(), paused);
+  const times = { usable: await mark(page, 'usable'), python: await mark(page, 'engine-ready'), simulated: await mark(page, 'simulated') };
   await page.waitForTimeout(200);
   if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
 
@@ -104,13 +107,24 @@ async function check(name, options) {
     await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
   }
 
+  // A model that has no recording
+  if (!wide) await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await page.getByRole('button', { name: /Tumbling Box/ }).click();
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Tumbling Box' && document.getElementById('play').disabled === false);
+  assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 20\.00$/);
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.8);
+  if (shots) await page.screenshot({ path: join(shots, `${name}-box.png`) });
+
   // A second visit takes Python from the browser
   requests = [];
   await page.close();
   const again = await open(context);
-  await step(again.page, 'ready');
+  await step(again.page, 'done');
   assert.deepEqual(requests.filter((r) => r.includes('/vendor/')), [], 'Python was asked for again');
-  times.readyAgain = await mark(again.page, 'engine-ready');
+  times.simulatedAgain = await mark(again.page, 'simulated');
   assert.deepEqual([...problems, ...again.problems], []);
   await context.close();
   return times;
@@ -133,11 +147,17 @@ console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorSc
   assert.equal(await page.locator('#play').isEnabled(), true);
   broken = null;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await step(page, 'ready');
+  await step(page, 'done');
+  // Two models one right after the other: the last one stays
+  await page.getByRole('button', { name: /Tumbling Box/ }).click();
+  await page.getByRole('button', { name: /Double Pendulum/ }).click();
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /2 cylinders/);
+  assert.equal(await page.locator('h1').textContent(), 'Double Pendulum');
   await page.getByRole('button', { name: 'Theme' }).click();
   await page.locator('wa-dropdown-item[value=dark]').click();
   await page.waitForFunction(() => document.documentElement.classList.contains('wa-dark'));
-  assert.ok(await colors(page) > 20, 'the diagram is empty');
+  assert.ok(await colors(page) > 100, 'the diagram is empty');
   await page.waitForTimeout(300);
   if (shots) await page.screenshot({ path: join(shots, 'desktop-dark.png') });
   await page.reload();

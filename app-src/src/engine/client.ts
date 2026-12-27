@@ -1,40 +1,50 @@
-// The page's side of the engine: starts the worker, passes on how far it is, and calls the shared library's functions.
-import files from './python-files.json';
-import type { EngineState, FromWorker } from './protocol';
+// The page's side of the engine: starts the worker, passes on how far it is, and asks it for things.
+import type { EngineState, FromWorker, RequestName, Requests } from './protocol';
 
 export class EngineError extends Error {
   constructor(readonly kind: string, message: string) { super(message); }
 }
 
+interface Waiting { resolve: (value: never) => void; reject: (error: EngineError) => void; onProgress?: (part: number) => void }
+
 export class Engine {
   private worker: Worker | null = null;
-  private waiting = new Map<number, { resolve: (value: never) => void; reject: (error: EngineError) => void }>();
+  private waiting = new Map<number, Waiting>();
   private next = 1;
   state: EngineState = { step: 'idle' };
 
-  constructor(private readonly onState: (state: EngineState) => void, private readonly onProgress: (part: number) => void = () => {}) {}
+  constructor(private readonly onState: (state: EngineState) => void) {}
+
+  /** Whether something was asked that has not been answered */
+  get isBusy(): boolean { return this.waiting.size > 0; }
 
   start(): void {
     if (this.worker) return;
-    const folder = new URL(`vendor/${files.folder}/`, document.baseURI).href;
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: folder });
+    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: new URL('vendor/', document.baseURI).href });
     this.worker = worker;
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (worker !== this.worker) return;
-      if (data.type === 'state') this.set(data.state);
-      else if (data.type === 'progress') this.onProgress(data.part);
-      else this.answer(data.id, data.result);
+      if (data.type === 'state') return this.set(data.state);
+      const call = this.waiting.get(data.id);
+      if (data.type === 'progress') return call?.onProgress?.(data.part);
+      this.waiting.delete(data.id);
+      if (data.type === 'result') call?.resolve(data.result as never);
+      else call?.reject(new EngineError(data.error.kind, data.error.message));
     };
-    worker.onerror = (event) => { if (worker === this.worker) this.set({ step: 'failed', message: event.message || 'The worker did not start' }); };
+    worker.onerror = (event) => {
+      if (worker !== this.worker) return;
+      this.set({ step: 'failed', message: event.message || 'The worker did not start' });
+      this.refuse('python', 'Python could not be started');
+    };
   }
 
-  /** Calls a function of the shared library. What it refuses is thrown as an [EngineError]. */
-  call<T>(name: string, args: object): Promise<T> {
+  /** Asks the worker for something. What it refuses is thrown as an [EngineError], with a message for the user. */
+  ask<N extends RequestName>(name: N, given: Requests[N]['arguments'], onProgress?: (part: number) => void): Promise<Requests[N]['result']> {
     const id = this.next++;
-    return new Promise<T>((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       if (!this.worker) return reject(new EngineError('stopped', 'The engine is not running'));
-      this.waiting.set(id, { resolve: resolve as (value: never) => void, reject });
-      this.worker.postMessage({ id, function: name, arguments: JSON.stringify(args) });
+      this.waiting.set(id, { resolve: resolve as (value: never) => void, reject, onProgress });
+      this.worker.postMessage({ id, name, arguments: given });
     });
   }
 
@@ -42,17 +52,14 @@ export class Engine {
   restart(): void {
     this.worker?.terminate();
     this.worker = null;
-    this.waiting.forEach(({ reject }) => reject(new EngineError('stopped', 'The calculation was stopped')));
-    this.waiting.clear();
+    this.refuse('stopped', 'The calculation was stopped');
     this.start();
   }
 
-  private answer(id: number, text: string): void {
-    const call = this.waiting.get(id);
-    this.waiting.delete(id);
-    const result = JSON.parse(text) as { error?: { kind: string; message: string } };
-    if (result.error) call?.reject(new EngineError(result.error.kind, result.error.message));
-    else call?.resolve(result as never);
+  private refuse(kind: string, message: string): void {
+    const calls = [...this.waiting.values()];
+    this.waiting.clear();
+    calls.forEach(({ reject }) => reject(new EngineError(kind, message)));
   }
 
   private set(state: EngineState): void {

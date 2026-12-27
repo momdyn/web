@@ -8,16 +8,18 @@ import type WaDrawer from '@awesome.me/webawesome/dist/components/drawer/drawer.
 import type WaDropdownItem from '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
 import type WaProgressBar from '@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js';
 import type WaSlider from '@awesome.me/webawesome/dist/components/slider/slider.js';
-import { Player } from './diagram/player';
+import type { SceneDescription } from './diagram/kinematics';
+import { coordinatesAt, type Motion, Player } from './diagram/player';
 import { inWords } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
-import { Engine } from './engine/client';
+import { Engine, EngineError } from './engine/client';
 import type { EngineState } from './engine/protocol';
-import { type Recording, recordings } from './examples';
+import { type Example, examples } from './examples';
 import { setIcon } from './ui/icons';
 import { chooseTheme, chosenTheme, startTheme, type Theme } from './ui/themeChoice';
 
 function $<T extends HTMLElement = HTMLElement>(id: string): T { return document.getElementById(id) as T; }
+const engine = new Engine(describeEngine);
 const app = $('app');
 const canvas = $<HTMLCanvasElement>('diagram');
 const play = $<HTMLButtonElement>('play');
@@ -80,25 +82,96 @@ $('view').addEventListener('wa-select', (event) => {
 });
 
 // The models
-function open(recording: Recording): void {
-  $('title').textContent = recording.name;
-  canvas.setAttribute('aria-label', inWords(recording.scene.objects));
-  viewer?.show(recording.scene, recording.settings.approximate_size, recording.settings.gravity_direction);
-  seek.max = recording.simulation.times.at(-1) ?? 1;
-  player.load(recording.simulation);
+let current = examples[0]!;
+let generation = 0; // counts the models that were opened: what is calculated for an earlier one is dropped
+
+function open(example: Example): void {
+  const { settings } = example.definition;
+  const { recording } = example;
+  current = example;
+  generation += 1;
+  $('title').textContent = settings.model_name ?? 'Model';
+  for (const [i, button] of $('examples').querySelectorAll('button').entries()) {
+    if (examples[i] === example) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
+  }
+  player.load(null);
+  if (recording) {
+    showScene(recording.scene);
+    playable(recording.simulation);
+  } else {
+    viewer?.clear();
+    canvas.setAttribute('aria-label', '3D diagram of the model, not ready yet');
+    seek.value = 0;
+    seek.disabled = play.disabled = true;
+    $('time').textContent = '';
+  }
+  if (engine.state.step === 'idle') return; // it is calculated when the engine starts
+  // A short calculation that still runs is waited for. A long one is stopped, which costs a new start of Python.
+  if (engine.isBusy) {
+    const mine = generation;
+    setTimeout(() => {
+      if (mine !== generation || !isWaiting) return;
+      engine.restart();
+      void calculate();
+    }, 1500);
+  }
+  void calculate();
+}
+
+function showScene(scene: SceneDescription, keepsView = false): void {
+  const { settings } = current.definition;
+  canvas.setAttribute('aria-label', inWords(scene.objects));
+  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, keepsView);
+}
+
+function playable(simulation: Motion, goesOn = false): void {
+  seek.max = simulation.times[simulation.times.length - 1] ?? 1;
+  if (goesOn) player.exchange(simulation); else player.load(simulation);
+  const length = simulation.times[simulation.times.length - 1] ?? 0;
+  viewer?.makeRoom(Array.from({ length: 60 }, (_, i) => coordinatesAt(simulation, (i / 59) * length)), coordinatesAt(simulation, player.time));
   seek.disabled = play.disabled = false;
-  for (const button of $('examples').querySelectorAll('button')) {
-    if (button.dataset.name === recording.name) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
+}
+
+let isWaiting = false; // for the worker to come to the model that is open
+/** The diagram, the equations, and the simulation of the model that is open. A recording is shown until they are there. */
+async function calculate(): Promise<void> {
+  const mine = generation;
+  const isRecorded = current.recording !== undefined;
+  const isStale = () => mine !== generation;
+  try {
+    isWaiting = true;
+    working('Preparing the diagram');
+    const { scene } = await engine.ask('open', { definition: current.definition });
+    if (isStale()) return;
+    isWaiting = false;
+    showScene(scene, isRecorded);
+    if (isRecorded) player.seek(player.time);
+    working('Generating the equations of motion');
+    const began = performance.now();
+    await engine.ask('solve', {});
+    if (isStale()) return;
+    working('Simulating');
+    const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
+    if (isStale()) return;
+    playable(simulation, isRecorded);
+    const took = ((performance.now() - began) / 1000).toFixed(1);
+    pill('done', 'Simulated in your browser', `The equations and ${simulation.times.length} time steps, in ${took} s`);
+    performance.mark('simulated');
+  } catch (error) {
+    if (isStale() || engine.state.step === 'failed' || (error instanceof EngineError && error.kind === 'stopped')) return;
+    isWaiting = false;
+    const message = error instanceof Error ? error.message : String(error);
+    pill('refused', message, message);
   }
 }
-$('examples').append(...recordings.map((recording) => {
+$('examples').append(...examples.map((example) => {
+  const { settings } = example.definition;
   const button = document.createElement('button');
   const about = document.createElement('span');
-  about.textContent = recording.description;
+  about.textContent = settings.model_description ?? '';
   button.type = 'button';
-  button.dataset.name = recording.name;
-  button.append(recording.name, about);
-  button.addEventListener('click', () => { open(recording); drawer.open = false; });
+  button.append(settings.model_name ?? 'Model', about);
+  button.addEventListener('click', () => { open(example); drawer.open = false; });
   const row = document.createElement('li');
   row.append(button);
   return row;
@@ -124,29 +197,36 @@ drawer.addEventListener('wa-after-hide', describeMenu);
 wide.addEventListener('change', placeModels);
 placeModels();
 
-// The engine starts once there is something to see
-function show(state: EngineState): void {
+// What the engine is doing: the start of Python, and then the model that is open
+function pill(step: string, text: string, title = '', part?: number): void {
   const bar = $<WaProgressBar>('engine-bar');
-  const texts: Record<EngineState['step'], string> = {
-    idle: 'Waiting to start Python',
-    downloading: 'Loading Python',
-    starting: 'Starting Python',
-    loading: 'Loading the symbolic math',
-    ready: 'Python is ready',
-    failed: 'Python could not be started',
-  };
-  $('engine').dataset.step = state.step;
-  $('engine-text').textContent = texts[state.step];
-  $('engine').title = state.step === 'ready' ? `Python ${state.python}, sympy ${state.sympy}, in ${state.seconds.toFixed(1)} s` : state.step === 'failed' ? state.message : '';
-  setIcon($('engine-icon'), state.step === 'ready' ? 'check_circle' : state.step === 'failed' ? 'error' : 'hourglass_top');
-  bar.hidden = state.step === 'ready' || state.step === 'failed';
-  bar.indeterminate = state.step !== 'downloading' || state.part >= 1;
-  if (state.step === 'downloading') bar.value = Math.round(state.part * 100);
-  $('retry').hidden = state.step !== 'failed';
-  performance.mark(`engine-${state.step}`);
+  const isOver = ['done', 'refused', 'failed'].includes(step);
+  $('engine').dataset.step = step;
+  if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
+  $('engine').title = title;
+  setIcon($('engine-icon'), step === 'done' ? 'check_circle' : isOver ? 'error' : 'hourglass_top');
+  bar.hidden = isOver;
+  bar.indeterminate = part === undefined || part >= 1;
+  if (part !== undefined) bar.value = Math.round(part * 100);
+  $('retry').hidden = step !== 'failed';
 }
-const engine = new Engine(show);
-$('retry').addEventListener('click', () => engine.restart());
+function working(text: string, part?: number): void {
+  if (engine.state.step === 'ready') pill('working', text, '', part);
+}
+function describeEngine(state: EngineState): void {
+  performance.mark(`engine-${state.step}`);
+  switch (state.step) {
+    case 'idle': return pill('working', 'Waiting to start Python');
+    case 'downloading': return pill('working', 'Loading Python', '', state.part);
+    case 'loading': return pill('working', 'Loading the symbolic math');
+    case 'ready': return pill('working', 'Preparing the diagram', `Python ${state.python}, sympy ${state.sympy}, in ${state.seconds.toFixed(1)} s`);
+    case 'failed': return pill('failed', 'Python could not be started', state.message);
+  }
+}
+$('retry').addEventListener('click', () => {
+  engine.restart();
+  void calculate();
+});
 
 /** Keeps the files of Python in the browser, as GitHub Pages lets them expire after ten minutes */
 async function keepFiles(): Promise<void> {
@@ -159,9 +239,12 @@ async function keepFiles(): Promise<void> {
   }
 }
 
-show(engine.state);
-open(recordings[0]!);
+describeEngine(engine.state);
+open(examples[0]!);
 requestAnimationFrame(() => {
   performance.mark('usable');
-  setTimeout(() => void keepFiles().then(() => engine.start()));
+  setTimeout(() => void keepFiles().then(() => {
+    engine.start();
+    void calculate();
+  }));
 });

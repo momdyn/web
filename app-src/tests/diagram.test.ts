@@ -2,7 +2,8 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { type FrameItem, Kinematics, type SceneDescription, upward } from '../src/diagram/kinematics';
 import { coordinatesAt } from '../src/diagram/player';
-import { recordings } from '../src/examples';
+import { examples } from '../src/examples';
+import reference from './cart-and-pendulum.reference.json';
 
 const empty: SceneDescription = { schema: 1, coordinates: [], initial: [], frames: [], points: [], vectors: [], objects: [], warnings: [] };
 const near = (v: Vector3, x: number, y: number, z: number) => expect(v.distanceTo(new Vector3(x, y, z))).toBeLessThan(1e-9);
@@ -62,7 +63,7 @@ describe('kinematics', () => {
 });
 
 describe('playing', () => {
-  const simulation = { times: [0, 1, 3], states: [[0, 9], [10, 9], [30, 9]], names: ['a', 'b'], coordinateCount: 1 };
+  const simulation = { times: [0, 1, 3], states: [0, 9, 10, 9, 30, 9], names: ['a', 'b'], coordinateCount: 1 };
   it('gives the coordinates between two steps', () => {
     expect([-1, 0, 0.5, 1, 2, 3, 4].map((t) => coordinatesAt(simulation, t)[0])).toEqual([0, 0, 5, 10, 20, 30, 30]);
     expect(coordinatesAt({ ...simulation, times: [], states: [] }, 0)).toEqual([]);
@@ -70,12 +71,19 @@ describe('playing', () => {
 });
 
 describe('the recorded example', () => {
-  const { scene, simulation } = recordings[0]!;
+  const { scene, simulation } = examples[0]!.recording!;
+  it('agrees with a solution that was made without MOMDYN', () => {
+    expect(reference).toHaveLength(simulation.times.length);
+    const width = simulation.names.length;
+    const errors = reference.flatMap((row, i) => row.map((value, j) => Math.abs(simulation.states[i * width + j]! - value)));
+    expect(Math.max(...errors)).toBeLessThan(1e-3);
+  });
+
   it('can be placed at every time, with the bob one length from the cart', () => {
     const kinematics = new Kinematics(scene);
-    for (const row of simulation.states) {
-      const placed = kinematics.place(row as number[]);
-      expect(placed.position('bob').distanceTo(placed.position('cart'))).toBeCloseTo(1, 9);
+    for (const time of simulation.times) {
+      const placed = kinematics.place(coordinatesAt(simulation, time));
+      expect(placed.position('tip').distanceTo(placed.position('cart'))).toBeCloseTo(1, 9);
     }
   });
 });

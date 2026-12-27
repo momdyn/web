@@ -5,7 +5,7 @@
   "description": "MOMDYN in the browser: the sources of https://momdyn.dc-engineer.com/app/",
   "scripts": {
     "dev": "npm run vendor && vite",
-    "vendor": "node scripts/vendor.mjs",
+    "vendor": "node scripts/vendor.mjs && node scripts/library.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run",
     "build": "npm run check && npm run vendor && vite build && node scripts/finish.mjs",

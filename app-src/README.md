@@ -18,7 +18,11 @@ npm run e2e [folder]           # opens the built app in Chromium, desktop and ph
 
 `npm run vendor`, which the build runs, downloads the pinned sympy and mpmath from PyPI, checks them, and packs them with Pyodide in `public/vendor/` (not committed there, only in `../app/vendor/`). The folder is named after its content. It adds about 13 MB to the repository each time it changes, so change versions, or `scripts/vendor.mjs`, only with a reason.
 
-`scripts/record_example.py` makes the recorded example, with Lagrange's equations and scipy.
+The compiled MOMDYN library is public, but its sources are not. `scripts/library.mjs` takes a new build from a checkout next to this repository, or else the one that is in `../app/` already.
+
+Commit a new `../app/` only at a milestone or when someone has to try it, because each build stays in the history of the repository.
+
+`scripts/record.mjs` records what the engine gives for the first example, to have something to play before Python has started. `scripts/solve_reference.py` solves the same model with Lagrange's equations and scipy, without MOMDYN. `npm test` compares the two.
 
 ## Structure
 
@@ -26,8 +30,8 @@ npm run e2e [folder]           # opens the built app in Chromium, desktop and ph
 page                                         web worker
   src/main.ts      wires it together           src/engine/worker.ts
   src/ui/          theme, icons                  Pyodide with sympy and mpmath
-  src/diagram/     three.js view, player         the shared MOMDYN library, as WebAssembly (next)
-  src/engine/client.ts   <-- JSON -->
+  src/diagram/     three.js view, player         the shared MOMDYN library, as WebAssembly
+  src/engine/client.ts   <-- messages -->
 ```
 
 - The page shows the 3D view first and starts Python afterwards. Nothing that is calculated holds up the page.
@@ -51,7 +55,7 @@ Rules: text of a model is never run as code and never put in the page as HTML, b
 
 ## Milestones
 
-1. **A thin slice** (now): the page, theme, 3D view and the start of Python are done, with a recorded example. Next: open an example, make its equations, simulate it, and play it, all in the browser.
+1. **A thin slice** (done): the page opens an example, makes its equations of motion, simulates it and plays it in 3D, all in the browser.
 2. Opening `.mbdz` files and their JSON
 3. Plots
 4. Equations of motion and the report

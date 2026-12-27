@@ -1,10 +1,10 @@
 // Plays a simulation: which row of coordinates belongs to a time, and the clock.
 
-/** As the engine's `simulate` gives it: a row of coordinates, then speeds, for each time */
-export interface Simulation { times: number[]; states: (number | null)[][]; names: string[]; coordinateCount: number }
+/** What is played of the engine's `simulate`: state `j` at time `i` is `states[i * names.length + j]`, and the coordinates come first */
+export interface Motion { times: ArrayLike<number>; states: ArrayLike<number>; names: string[]; coordinateCount: number }
 
 /** The coordinates at a time, between those of the two steps around it */
-export function coordinatesAt({ times, states, coordinateCount }: Simulation, time: number): number[] {
+export function coordinatesAt({ times, states, names, coordinateCount }: Motion, time: number): number[] {
   let low = 0;
   let high = times.length - 1;
   if (high < 0) return [];
@@ -15,26 +15,32 @@ export function coordinatesAt({ times, states, coordinateCount }: Simulation, ti
   const span = times[high]! - times[low]!;
   const part = span > 0 ? Math.min(Math.max((time - times[low]!) / span, 0), 1) : 0;
   return Array.from({ length: coordinateCount }, (_, i) => {
-    const before = states[low]![i] ?? NaN;
-    return before + part * ((states[high]![i] ?? NaN) - before);
+    const before = states[low * names.length + i] ?? NaN;
+    return before + part * ((states[high * names.length + i] ?? NaN) - before);
   });
 }
 
 export class Player {
-  private simulation: Simulation | null = null;
+  private simulation: Motion | null = null;
   private request = 0;
   private last = 0;
   time = 0;
 
   constructor(private readonly onTime: (time: number, coordinates: number[]) => void, private readonly onState: (isPlaying: boolean) => void) {}
 
-  get duration(): number { return this.simulation?.times.at(-1) ?? 0; }
+  get duration(): number { return this.simulation?.times[this.simulation.times.length - 1] ?? 0; }
   get isPlaying(): boolean { return this.request !== 0; }
 
-  load(simulation: Simulation | null): void {
+  load(simulation: Motion | null): void {
     this.pause();
     this.simulation = simulation;
     this.seek(0);
+  }
+
+  /** Goes on with another simulation of the same model, from the time where it is */
+  exchange(simulation: Motion): void {
+    this.simulation = simulation;
+    this.seek(this.time);
   }
 
   seek(time: number): void {
