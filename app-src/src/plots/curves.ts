@@ -151,9 +151,9 @@ export function axis(low: number, high: number, about: number): Axis {
 }
 
 /** A number for a table or a legend, with four digits */
-export function shortNumber(value: number): string {
+export function shortNumber(value: number, isExact = false): string {
   if (!Number.isFinite(value)) return 'not a number';
-  if (Math.abs(value) < 1e-12) return '0';
+  if (value === 0 || (!isExact && Math.abs(value) < 1e-12)) return '0';
   const size = Math.abs(value);
   const text = size >= 1e5 || size < 1e-3 ? value.toExponential(2).replace(/\.?0+e/, 'e').replace('e+', 'e') : String(Number(value.toPrecision(4)));
   return text.replaceAll('-', '−');

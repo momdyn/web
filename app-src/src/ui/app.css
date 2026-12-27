@@ -132,7 +132,8 @@ h1 { flex: 1; min-width: 0; margin: 0 4px; font-size: 1.375rem; font-weight: 400
 .math :is(sub, sup) { font-size: .7em; line-height: 0; }
 .math .symbol { font-style: italic; }
 /* The buttons for the sections, in a strip at the right that the content leaves free */
-#plots { min-height: calc(100% - var(--bar) - 16px); }
+/* (so that the title of the last section can reach the top; the padding of the report is not in the 100%) */
+#plots { min-height: 100%; }
 .has-buttons { --strip: 56px; }
 .has-buttons > section > :not(.section-title, .hidden) { margin-inline-end: var(--strip); }
 .has-buttons .section-title { padding-inline-end: var(--strip); }

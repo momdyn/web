@@ -899,6 +899,7 @@ async function checkExamples() {
     const before = await simulations(page);
     const began = Date.now();
     await button.click();
+    assert.deepEqual([await page.locator('h1').textContent(), await page.locator('#current-model').textContent()], [name, name]);
     await page.waitForFunction((n) => performance.getEntriesByName('simulated').length > n, before, { timeout: 25000 });
     await step(page, 'done');
     took.push(`${name} ${((Date.now() - began) / 1000).toFixed(1)} s`);
@@ -938,6 +939,7 @@ async function checkReport() {
     assert.equal(Object.keys(read).filter((key) => /^(frames|points):/.test(key)).length, frames.length + points.length);
     const { coordinates, speeds } = mechanism.states();
     assert.equal(await page.locator('#symbols .words').count(), mechanism.constants().length + mechanism.bodyConstants().length + coordinates.length + speeds.length);
+    for (const line of await page.locator('#symbols .words').allTextContents()) assert.match(line, /[^.]\.$/);
     if (!loads.user_loads.length) assert.equal(await page.locator('#loads-note').textContent(), 'The model has no loads.');
     assert.equal(await page.locator('#loads-note').isVisible(), !loads.user_loads.length);
     mechanism.close();
@@ -1029,12 +1031,25 @@ async function checkSections() {
   assert.equal(await page.locator('#section-list button').count(), 7);
   assert.equal(await page.locator('#section-list').isVisible(), true);
 
+  // In a high window too, the last title reaches the top, and the button of its section is marked
+  for (const [width, height] of [[820, 1180], [1920, 1000]]) {
+    await page.setViewportSize({ width, height });
+    await go('Plots');
+    assert.equal(await current(), 'Go to Plots');
+    await page.evaluate(() => { document.getElementById('report').scrollTop = 1e6; });
+    await settled();
+    assert.equal(await current(), 'Go to Plots');
+  }
+  await page.setViewportSize(phone.viewport);
+
   // A model that can be made, but not simulated, has all but the equations and plots. Its texts are text.
   await page.locator('#file').setInputFiles(jsonFile('still.json', { schema: 2, settings: { model_name: 'Still' }, components: [
-    { type: 'param', args: { name: 'k', value: 7, description: 'a <b>length</b>' } }, { type: 'rigid_translation', args: { name: 'T', x: 'k' } }, { type: 'particle', args: { name: 'P', point: 't', mass: 1 } }] }));
+    { type: 'param', args: { name: 'k', value: 7, description: 'a <b>length</b>' } }, { type: 'rigid_translation', args: { name: 'T', x: 'k' } }, { type: 'particle', args: { name: 'P', point: 't', mass: 5.98e-13 } }] }));
   await step(page, 'refused');
   await page.waitForFunction(() => document.querySelectorAll('#points .block').length === 2, null, { timeout: 10000 });
   assert.ok((await page.locator('#symbols-content').textContent()).includes('k = 7 is the a <b>length</b>.'));
+  // (a very small number is not nothing)
+  assert.match(await page.locator('#symbols-content').textContent(), /= 5\.98e−13 is the mass/);
   assert.match(await page.locator('#points-content').textContent(), /located at the vector k i relative to the origin/);
   await page.locator('#bodies-content').getByText('The particle P is located at the point t').waitFor();
   await page.getByText(/^There are no equations, as /).waitFor();

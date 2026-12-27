@@ -159,6 +159,7 @@ let generation = 0; // counts the models that were opened: what is calculated fo
 
 const buttons = new Map<Model, HTMLButtonElement>(); // in the list of models
 
+const nameOf = ({ name, definition }: Model) => name ?? definition.settings.model_name ?? 'Model';
 function open(model: Model): void {
   const { recording } = model;
   current = model;
@@ -166,7 +167,7 @@ function open(model: Model): void {
   isHalted = goesOn = false;
   if (engine.state.step !== 'ready') describeEngine(engine.state); // (it may have said that the model before was stopped)
   notice(null);
-  $('title').textContent = $('current-model').textContent = model.definition.settings.model_name ?? 'Model';
+  $('title').textContent = $('current-model').textContent = nameOf(model);
   report.scrollTop = place = 0;
   buttons.forEach((button, of) => { if (of === model) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   player.load(null);
@@ -324,7 +325,7 @@ $('stop').addEventListener('click', () => {
 });
 
 /** Adds a model to a list. Its texts can come from a file, so they are only ever text. */
-function list(model: Model, where: HTMLElement, icon: string, name: string, description = ''): void {
+function list(model: Model, where: HTMLElement, icon: string, description = ''): void {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'row';
@@ -332,7 +333,7 @@ function list(model: Model, where: HTMLElement, icon: string, name: string, desc
   picture.className = 'icon';
   setIcon(picture, icon);
   const text = document.createElement('span');
-  text.append(name);
+  text.append(nameOf(model));
   if (description) {
     const about = document.createElement('small');
     about.textContent = description;
@@ -345,7 +346,7 @@ function list(model: Model, where: HTMLElement, icon: string, name: string, desc
   row.append(button);
   where.append(row);
 }
-examples.forEach(({ name, model }) => list(model, $('examples'), 'description', name));
+examples.forEach((model) => list(model, $('examples'), 'description'));
 
 // Files
 function notice(text: string | null): void {
@@ -363,8 +364,7 @@ async function openFile(file: File): Promise<void> {
     if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
     const { rules } = await loadRules();
     const model = await readModel(file, (json) => rules.migrate(json));
-    const { model_name: name, model_description: description } = model.definition.settings;
-    list(model, $('opened'), 'file_download', name ?? 'Model', description);
+    list(model, $('opened'), 'file_download', model.definition.settings.model_description);
     $('opened-section').hidden = false;
     open(model);
   } catch (error) {

@@ -111,6 +111,8 @@ describe('the names and numbers', () => {
     expect(nameParts('<b>_')).toEqual([{ text: '<b>_', place: 'line' }]);
   });
   it('are short', () => {
-    expect([0, 1e-15, 1.23456, -3001.4, 123456, 1.5e-7, NaN].map(shortNumber)).toEqual(['0', '0', '1.235', '−3001', '1.23e5', '1.5e−7', 'not a number']);
+    expect([0, 1e-15, 1.23456, -3001.4, 123456, 1.5e-7, NaN].map((value) => shortNumber(value))).toEqual(['0', '0', '1.235', '−3001', '1.23e5', '1.5e−7', 'not a number']);
+    // In the report only nothing is 0, as an inertia can be very small
+    expect([0, -5.98e-13, 1e-15].map((value) => shortNumber(value, true))).toEqual(['0', '−5.98e−13', '1e−15']);
   });
 });
