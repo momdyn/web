@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { helpBlocks } from '../src/editor/help';
-import { mechanics } from '../src/editor/settings';
+import { endsEarly, mechanics, settingProblem } from '../src/editor/settings';
 import { readModel } from '../src/files/modelFile';
 import { fileName, writeModel } from '../src/files/writeModel';
 import { mbdz, sha256, wedge, wedgeModel } from './archives.mjs';
@@ -61,6 +61,21 @@ it('reads the help of a component', () => {
   expect(helpBlocks('A **joint**.\n\n**Keyword Arguments**\n\n:param str name: Its name: any\n:param angle: An angle\n:type angle: str or numeric\n- one\n:return str: Message')).toEqual([
     { kind: 'paragraph', text: 'A joint.' }, { kind: 'heading', text: 'Keyword Arguments' }, { kind: 'argument', name: 'name', type: 'str', text: 'Its name: any' },
     { kind: 'argument', name: 'angle', type: 'str or numeric', text: 'An angle' }, { kind: 'paragraph', text: '- one' }]);
+});
+
+it('refuses settings that mean nothing at zero or below, and leaves the rest to the library', () => {
+  for (const key of ['time_duration', 'simulation_rate', 'approximate_size', 'playback_speed']) {
+    for (const text of ['0', '-1', ' -0.5 ', '0.0']) expect(settingProblem({ [key]: text })).toMatch(/ must be greater than zero\.$/);
+    for (const text of ['', '1e-3', 'abc']) expect(settingProblem({ [key]: text })).toBeNull();
+  }
+  expect(settingProblem({ time_duration: '-1' })).toBe('Duration must be greater than zero.');
+  expect(settingProblem({ gravity_constant: '-9.81', model_name: '0' })).toBeNull();
+});
+
+it('says when a simulation ends before its time', () => {
+  expect(endsEarly(4.3891, 1e9)).toBe('The simulation stopped at 4.39 s of 1000000000 s.');
+  expect([endsEarly(10, 10), endsEarly(9.9999999999, 10), endsEarly(1, undefined), endsEarly(2, '2.0')]).toEqual([null, null, null, null]);
+  expect(endsEarly(0.5, undefined)).toBe('The simulation stopped at 0.5 s of 1 s.');
 });
 
 it('knows which settings need no calculation', () => {

@@ -5,18 +5,18 @@ import { currentSection } from '../src/report/sections';
 
 const marked = (parts: { text: string; place: string }[]) => parts.map(({ text, place }) => (place === 'line' ? text : `<${place}>${text}</${place}>`)).join('');
 const words = wordsOf({ schema: 2, settings: {}, components: [
-  { type: 'revolute_joint', args: { name: 'Gyro_frame' } }, { type: 'body_box', args: { name: 'box_1' } }, { type: 'param', args: { name: 'm_1' } }, { type: 'fixed_joint', args: { name: 'W_1' } }] });
+  { type: 'revolute_joint', args: { name: 'Spin_frame' } }, { type: 'body_box', args: { name: 'box_1' } }, { type: 'param', args: { name: 'm_1' } }, { type: 'fixed_joint', args: { name: 'W_1' } }] });
 
 describe('a sentence of the library', () => {
   it('has the symbols and unit vectors below the line, and the names as they are', () => {
     const write = (text: string) => marked(sentencePieces(text, words));
     expect(write('The box box_1 at the point O has mass m_1.')).toBe('The box box_1 at the point O has mass m<sub>1</sub>.');
-    expect(write('about the gyro_frame_z axis of the Gyro_frame frame')).toBe('about the gyro_frame<sub>z</sub> axis of the Gyro_frame frame');
+    expect(write('about the spin_frame_z axis of the Spin_frame frame')).toBe('about the spin_frame<sub>z</sub> axis of the Spin_frame frame');
     expect(write('at 2*x_{T.a}(t)*ê_x + l**2*ê_{lbowy}, and pin_x, or o_w_1')).toBe('at 2\u00a0x<sub>T.a</sub>(t)\u00a0ê<sub>x</sub> + l<sup>2</sup>\u00a0ê<sub>lbowy</sub>, and pin<sub>x</sub>, or o_w_1');
     expect(write('<b>a_x</b> b_Mesh')).toBe('<b>a<sub>x</sub></b> b_Mesh'); // (the page puts it in as text)
   });
   it('has the unit vectors of a frame with an underscore in an expression too', () => {
-    expect(marked(pieces('ω_{y.G}*gyro_frame_y + m_1', false, words))).toBe('ω<sub>y.G</sub> gyro_frame<sub>y</sub> +\u00a0m<sub>1</sub>');
+    expect(marked(pieces('ω_{y.G}*spin_frame_y + m_1', false, words))).toBe('ω<sub>y.G</sub> spin_frame<sub>y</sub> +\u00a0m<sub>1</sub>');
   });
 });
 

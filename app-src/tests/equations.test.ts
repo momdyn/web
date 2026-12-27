@@ -31,9 +31,9 @@ describe('a formula', () => {
     expect(written('x**1.5e-3 + x**cos(')).toBe('«x»|^1.5e−3| +~|«x»|^cos(');
   });
   it('keeps what is in braces together, with underscores and braces in it', () => {
-    expect(written('m_{gyro_frame}*x')).toBe('«m»|_gyro_frame| |«x»');
-    expect(written('m_{a_{b}}**2 + I_{zz.gyro_frame}')).toBe('«m»|_a_b|^2| +~|«I»|_zz.gyro_frame');
-    expect([...symbolsOf('m_{gyro_frame}*m_{a_{b}} + k_1')]).toEqual(['m_{gyro_frame}', 'm_{a_{b}}', 'k_1']);
+    expect(written('m_{spin_frame}*x')).toBe('«m»|_spin_frame| |«x»');
+    expect(written('m_{a_{b}}**2 + I_{zz.spin_frame}')).toBe('«m»|_a_b|^2| +~|«I»|_zz.spin_frame');
+    expect([...symbolsOf('m_{spin_frame}*m_{a_{b}} + k_1')]).toEqual(['m_{spin_frame}', 'm_{a_{b}}', 'k_1']);
   });
   it('leaves nothing out, whatever it is', () => {
     const odd = '<b>&"[x], {y} ∞ 𝑥 é_{ü}';

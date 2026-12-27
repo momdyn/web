@@ -10,6 +10,7 @@ import { readSTL } from '../src/files/stl';
 import { pieces, sentencePieces, symbolsOf } from '../src/equations/formula';
 import { type Equations, type Place, put as replace, toSimplify } from '../src/equations/equations';
 import { bodyBlocks, type Block, frameBlocks, loadBlocks, type Parts, pointBlocks, symbolBlocks, wordsOf } from '../src/report/describe';
+import { endsEarly } from '../src/editor/settings';
 import { sha256, wedge, wedgeModel } from './archives.mjs';
 
 const vendor = new URL('../../app/vendor/', import.meta.url);
@@ -102,6 +103,12 @@ describe('the equations of the examples', () => {
   });
   const simplified = (mechanism: InstanceType<typeof momdyn.Mechanism>, place: Place) =>
     place.part === 'kindiffdict' ? mechanism.simplifiedEntry(place.part, place.row) : mechanism.simplifiedEntry(place.part, place.row, place.part === 'mass_matrix' ? place.column : undefined);
+});
+
+it('a model without a duration is simulated for the time that the page takes as the default', () => {
+  const { time_duration: duration } = new momdyn.Editor({ schema: 2, settings: {}, components: [] }).settings;
+  expect(endsEarly(duration, undefined)).toBeNull();
+  expect(endsEarly(duration * 0.99, undefined)).not.toBeNull();
 });
 
 describe('the report of the examples', () => {

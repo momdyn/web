@@ -160,7 +160,7 @@ export function shortNumber(value: number, isExact = false): string {
 }
 
 export interface Part { text: string; place: 'line' | 'sub' | 'sup' }
-/** The parts of a name such as `θ_{Pin}`: what is on the line, below, and above. What is in braces is one part: `m_{gyro_frame}` has one below. */
+/** The parts of a name such as `θ_{Pin}`: what is on the line, below, and above. What is in braces is one part: `m_{spin_frame}` has one below. */
 export function nameParts(name: string): Part[] {
   const parts: Part[] = [];
   let rest = name;

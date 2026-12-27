@@ -22,6 +22,7 @@ export interface Host {
   settings(done: () => void): FormPage;
   /** The page with what can be downloaded */
   exports(): HTMLElement;
+  hasHelp(kind: string): boolean;
   help(kind: string): void;
   /** What is probably not meant in the model */
   warnings(): string[];
@@ -205,6 +206,6 @@ export class EditorPanel {
     }
     toggle();
     const heading = html('h3', '', title);
-    return html('section', 'card kind', html('div', 'card-head', heading, ...(kind === MESH ? [] : [add, help])), list);
+    return html('section', 'card kind', html('div', 'card-head', heading, ...(kind === MESH ? [] : [add, ...(this.host.hasHelp(kind) ? [help] : [])])), list);
   }
 }

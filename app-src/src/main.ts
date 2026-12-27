@@ -17,7 +17,7 @@ import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { MESH } from './editor/pages';
-import { mechanics, settingFields, settingSections } from './editor/settings';
+import { endsEarly, mechanics, settingFields, settingProblem, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState, RequestName, Requests } from './engine/protocol';
@@ -301,6 +301,8 @@ async function calculate(): Promise<void> {
     const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
     if (isStale()) return;
     playable(simulation, isRecorded);
+    const stopped = endsEarly(simulation.times[simulation.times.length - 1] ?? 0, live.settings.time_duration);
+    if (stopped) notice([$('notice-text').textContent, stopped].filter(Boolean).join(' '));
     const took = ((performance.now() - began) / 1000).toFixed(1);
     pill('done', 'Simulated in your browser', `The equations and ${simulation.times.length} time steps, in ${took} s`);
     performance.mark('simulated');
@@ -573,7 +575,7 @@ function settingsForm(done: () => void): ComponentForm {
   return new ComponentForm('Settings', undefined, {
     fields, waits: true, sections: settingSections, names: () => [], speedChoices: () => Promise.resolve([]), colors: () => [],
     optionTitle: (_, value) => value,
-    apply: (values) => (Object.keys(values).length ? change(() => editor.applySettings(values)) : null),
+    apply: (values) => settingProblem(values) ?? (Object.keys(values).length ? change(() => editor.applySettings(values)) : null),
     checked: checkedChange, commit: () => {}, cancel: () => {},
   }, done);
 }
@@ -644,12 +646,10 @@ const isUnsaved = () => [...edits.values()].some(({ editor, saved }) => editor.d
 addEventListener('beforeunload', (event) => { if (isUnsaved()) event.preventDefault(); });
 
 function showHelp(kind: string): void {
-  const text = library!.rules.help(kind);
-  const blocks = text ? helpBlocks(text) : [];
-  $('help-content').replaceChildren(...(blocks.length ? blocks.map((block) => {
+  $('help-content').replaceChildren(...helpBlocks(library!.rules.help(kind) ?? '').map((block) => {
     if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
     return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
-  }) : [html('p', '', 'There is no help for this component yet.')]));
+  }));
   $<WaDialog>('help').label = kind;
   $<WaDialog>('help').open = true;
 }
@@ -667,6 +667,7 @@ const editorPanel = new EditorPanel($('editor'), {
   },
   settings: settingsForm,
   exports: exportPage,
+  hasHelp: (kind) => library!.rules.help(kind) !== null,
   help: showHelp,
   warnings: () => library!.rules.warnings(live),
   onChange: describeEditor,

@@ -851,16 +851,16 @@ async function checkRefused() {
   assert.match(await page.locator('[data-key="F0"]').textContent(), /could not be simplified$/);
   assert.match(await page.locator('[data-key="F1"]').textContent(), /^\(−Ixx\.Box/);
   // The axes of a frame have a subscript, and the name of a body stays whole
-  await page.locator('#file').setInputFiles(jsonFile('gyro.json', { schema: 2, settings: { model_name: 'Gyro', time_duration: 0.5 }, components: [
+  await page.locator('#file').setInputFiles(jsonFile('spin.json', { schema: 2, settings: { model_name: 'Spin', time_duration: 0.5 }, components: [
     { type: 'spherical_joint', args: { name: 'S', dof: [{ rate: 1 }, { rate: 2 }, { rate: 3 }] } },
-    { type: 'general_rigid_body', args: { name: 'gyro_frame', parent: 'S', mass: 1, ixx: 1, iyy: 2, izz: 3 } },
+    { type: 'general_rigid_body', args: { name: 'spin_frame', parent: 'S', mass: 1, ixx: 1, iyy: 2, izz: 3 } },
     { type: 'revolute_joint', args: { name: 'the_pin', parent: 'S' } }, { type: 'body_box', args: { name: 'my_box', parent: 'the_pin', density: 1, length: 1, width: 1, height: 2 } }] }));
-  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Gyro' && document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Spin' && document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   const about = page.locator('#symbols .words').filter({ hasText: 'moment of inertia' }).first();
-  assert.match(await about.innerHTML(), /about the s<sub>x<\/sub> axis for the body gyro_frame/);
+  assert.match(await about.innerHTML(), /about the s<sub>x<\/sub> axis for the body spin_frame/);
   // (the library leaves the underscore out for a body with a given inertia)
   const names = await page.locator('#symbols .words .math:first-child').evaluateAll((all) => all.map((name) => name.innerHTML.replace(/<\/?i>/g, '')));
-  for (const name of ['θ<sub>the_pin</sub>', 'I<sub>xx.gyroframe</sub>', 'I<sub>xx.my_box</sub>']) assert.ok(names.includes(name), `${name} is not in ${names}`);
+  for (const name of ['θ<sub>the_pin</sub>', 'I<sub>xx.spinframe</sub>', 'I<sub>xx.my_box</sub>']) assert.ok(names.includes(name), `${name} is not in ${names}`);
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -1353,6 +1353,9 @@ async function checkDownloads() {
   await page.getByLabel('Duration (s)').fill('long');
   await press(page, 'Done');
   await page.locator('.refusal').getByText(/Not a number: long/).waitFor();
+  await page.getByLabel('Duration (s)').fill('0');
+  await press(page, 'Done');
+  await page.locator('.refusal').getByText('Duration must be greater than zero.').waitFor();
   await press(page, 'Cancel');
   assert.equal(await asks(), false);
   // A name and the speed of playing need no calculation
@@ -1378,6 +1381,21 @@ async function checkDownloads() {
   await press(page, 'Done');
   await page.waitForFunction((n) => performance.getEntriesByName('simulated').length > n, before);
   assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00/);
+
+  // One that ends before its time says so, and an empty field is the default
+  await press(page, 'Settings');
+  await page.getByLabel('Duration (s)').fill('1e9');
+  await press(page, 'Done');
+  await page.getByText(/^The simulation stopped at \d\.\d+ s of 1000000000 s\.$/).waitFor({ timeout: 25000 });
+  await press(page, 'Settings');
+  await page.getByLabel('Duration (s)').fill('');
+  await press(page, 'Done');
+  await page.waitForFunction(() => /\/ 1\.00/.test(document.getElementById('time').textContent), null, { timeout: 25000 });
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  await press(page, 'Undo Changed settings');
+  await page.waitForFunction(() => !document.getElementById('undo').disabled);
+  await press(page, 'Undo Changed settings');
+  await page.waitForFunction(() => /\/ 4\.00/.test(document.getElementById('time').textContent), null, { timeout: 25000 });
 
   // The downloads
   await press(page, 'Export');
@@ -1414,6 +1432,12 @@ async function checkDownloads() {
   assert.equal(await page.locator('#notice').isVisible(), false); // (no box in its place)
 
   // Help, a warning, and what sympy itself refuses
+  await page.locator('#editor-back').click();
+  await press(page, 'Classic');
+  assert.equal(await page.getByRole('button', { name: /^Help on/ }).count(), 8);
+  await page.locator('#editor-back').click();
+  await press(page, 'Sensors');
+  assert.deepEqual(await page.getByRole('button', { name: /^Help on/ }).evaluateAll((all) => all.map((b) => b.title)), ['Help on Position Sensor']);
   await page.locator('#editor-back').click();
   await press(page, 'Classic');
   await press(page, 'Help on Frame');
