@@ -295,7 +295,7 @@ async function checkFiles() {
     [{ ...wedgeFile, buffer: wedgeFile.buffer.subarray(0, 700) }, /incomplete or damaged/],
     [{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from([1, 2, 3]) }, /not a MOMDYN model/],
     [{ name: 'model.py', mimeType: 'text/plain', buffer: Buffer.from('import mechanism') }, /Python script/],
-    [jsonFile('new.json', { ...wedgeModel(), schema: 3 }), /newer version of MOMDYN \(model format 3\)/],
+    [jsonFile('new.json', { ...wedgeModel(), schema: 3 }), /newer version of MOMDYN \(model format 3\), which this page cannot open yet/],
     [jsonFile('odd.json', { schema: 2, components: [{ type: 'rocket', args: {} }] }), /could not be read/],
   ]) {
     await page.locator('#file').setInputFiles(file);
@@ -313,6 +313,20 @@ async function checkFiles() {
   await step(page, 'done');
   await page.getByRole('button', { name: 'Close the message' }).click();
   assert.ok(!withShape.equals(await page.locator('#diagram').screenshot()), 'the shape was drawn as a box');
+
+  // A shape saved as text is a box too, and one in binary that begins like text is drawn
+  const text = Buffer.from('solid part\nfacet normal 0 0 1\nouter loop\nendloop\nendfacet\nendsolid part');
+  const solid = wedge();
+  solid.write('solid part');
+  for (const [name, shape, isBox] of [['text', text, true], ['solid', solid, false]]) {
+    const asset = `${sha256(shape)}.stl`;
+    const model = wedgeModel(asset);
+    model.settings.model_name = name;
+    await page.locator('#file').setInputFiles({ name: `${name}.mbdz`, mimeType: '', buffer: mbdz(model, { [`assets/${asset}`]: shape }) });
+    await page.waitForFunction((n) => document.querySelector('h1').textContent === n, name);
+    await step(page, 'done');
+    assert.equal(await page.getByText('does not have a shape that can be drawn for Part').isVisible(), isBox, name);
+  }
 
   // The older schema, dropped on the page
   const old = { schema: 1, settings: { model_name: 'Old', time_duration: 1, gravity_method: 'Uniform', gravity_constant: 9.81, gravity_direction: '-Y' }, components: [

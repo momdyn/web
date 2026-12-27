@@ -241,6 +241,9 @@ async function openFile(file: File): Promise<void> {
   } catch (error) {
     console.warn(error);
     const isOurs = error instanceof FileError || (error instanceof Error && error.name === 'MomdynError');
+    // (the library's own words are for the apps, which can be updated)
+    const schema = (error as { kind?: string; schema?: number } | null)?.kind === 'newerThanApp' ? (error as { schema?: number }).schema : null;
+    if (schema) return notice(`This model was made with a newer version of MOMDYN (model format ${schema}), which this page cannot open yet.`);
     notice(isOurs ? (error as Error).message : 'The file could not be read.');
   }
 }
