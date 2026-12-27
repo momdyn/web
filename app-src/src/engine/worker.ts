@@ -77,7 +77,17 @@ const answers: Answers = {
       refusal = error;
       throw error;
     }
+    model.check();
     return { scene: model.scene() as Requests['open']['result']['scene'] };
+  },
+  speedChoices: () => opened().speedChoices(),
+  script({ definition }, momdyn) {
+    const given = new momdyn.Mechanism(definition);
+    try {
+      return given.script();
+    } finally {
+      given.close();
+    }
   },
   solve() {
     opened().solve();

@@ -1,9 +1,11 @@
 import '@awesome.me/webawesome/dist/styles/themes/default.css';
+import '@awesome.me/webawesome/dist/components/dialog/dialog.js';
 import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
 import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
 import '@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js';
 import '@awesome.me/webawesome/dist/components/slider/slider.js';
+import type WaDialog from '@awesome.me/webawesome/dist/components/dialog/dialog.js';
 import type WaDrawer from '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import type WaDropdownItem from '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
 import type WaProgressBar from '@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js';
@@ -12,14 +14,22 @@ import type { SceneDescription } from './diagram/kinematics';
 import { coordinatesAt, Player } from './diagram/player';
 import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
+import { ComponentForm } from './editor/form';
+import { helpBlocks } from './editor/help';
+import { MESH } from './editor/pages';
+import { endsEarly, mechanics, settingFields, settingProblem, settingSections } from './editor/settings';
+import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState, RequestName, Requests } from './engine/protocol';
+import type { Change, Editor } from './engine/momdyn';
 import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
-import { examples, first, type Model } from './examples';
+import { type Definition, examples, first, type Model } from './examples';
 import { readModel } from './files/modelFile';
+import { fileName, writeModel } from './files/writeModel';
 import { FileError } from './files/zip';
+import { html } from './report/writing';
 import type { Plotted } from './plots/curves';
 import { PlotsPanel } from './plots/panel';
 import { PartsPanel, SECTIONS } from './report/panel';
@@ -116,6 +126,7 @@ report.addEventListener('scroll', () => { if (!report.hidden) place = report.scr
 const tabs = new Tabs($('destinations'), (id) => {
   const isReport = id === 'report-tab';
   $('content').dataset.page = isReport ? 'report' : 'diagram';
+  if (!isBeside.matches) editorPanel.close(); // (it is in the place of what was asked for)
   if (isReport) {
     player.pause(); // (what plays is not seen there)
     report.scrollTop = place;
@@ -155,14 +166,22 @@ new ResizeObserver(makeRoom).observe($('controls'));
 
 // The models
 let current = first;
+/** The model as it is shown: that of `current`, or what an open form has made of it */
+let live = first.definition;
 let generation = 0; // counts the models that were opened: what is calculated for an earlier one is dropped
 
 const buttons = new Map<Model, HTMLButtonElement>(); // in the list of models
+const rows = new Map<Model, () => void>(); // which write their names and descriptions again
 
 const nameOf = ({ name, definition }: Model) => name ?? definition.settings.model_name ?? 'Model';
 function open(model: Model): void {
+  editorPanel.leaveForm(); // (which keeps what was changed in the model before)
   const { recording } = model;
   current = model;
+  live = model.definition;
+  isHeld = hasEquations = false;
+  isNew = true;
+  showsRecording = recording !== undefined;
   generation += 1;
   isHalted = goesOn = false;
   if (engine.state.step !== 'ready') describeEngine(engine.state); // (it may have said that the model before was stopped)
@@ -173,20 +192,28 @@ function open(model: Model): void {
   player.load(null);
   equations.reset();
   parts.reset(model.definition);
+  editorPanel.refresh(true);
+  describeHistory();
   if (recording) {
     showScene(recording.scene);
     playable(recording.simulation);
   } else {
     viewer?.clear();
-    plots.load(null);
     canvas.setAttribute('aria-label', '3D diagram of the model, not ready yet');
-    seek.value = 0;
-    seek.disabled = play.disabled = true;
-    $('time').textContent = '';
+    unload();
   }
   tell();
   working('Preparing the diagram'); // (it may have to wait for something of the model before)
   requestCalculation();
+}
+
+/** There is no simulation of the model as it is now */
+function unload(): void {
+  player.load(null);
+  plots.load(null);
+  seek.value = 0;
+  seek.disabled = play.disabled = true;
+  $('time').textContent = '';
 }
 
 /** The calculation that runs: for which opening of a model, and since when */
@@ -197,16 +224,23 @@ const PATIENCE = 1500;
 /** The opening whose results are on the page already: after a new start of the worker it is not calculated again by itself */
 let finished = -1;
 /** The opening whose model the worker has. Null after a new start. */
+let prepared: number | null = null;
+/** The opening whose equations the worker has too */
 let solved: number | null = null;
 /** Whether the equations of the model that is open could be derived */
 let hasEquations = false;
+/** Whether a form is open that has changed the model: only the diagram follows it then, until the form is closed */
+let isHeld = false;
+/** Whether the model that was opened has not been drawn yet: the camera is put where it sees all of it */
+let isNew = true;
+let showsRecording = true;
 
 /**
  * Calculates the model that is open, once Python is there: until then nothing is asked, and `describeEngine` calls this again.
  * A calculation for an earlier model is waited for if it is short. A long one is stopped, which costs a new start of Python.
  */
 function requestCalculation(): void {
-  if (engine.state.step !== 'ready' || isHalted || finished === generation) return;
+  if (engine.state.step !== 'ready' || isHalted || finished === generation || (isHeld && prepared === generation)) return;
   if (!running) return void calculate();
   const earlier = running;
   setTimeout(() => {
@@ -215,7 +249,7 @@ function requestCalculation(): void {
 }
 
 function showScene(scene: SceneDescription, keepsView = false): void {
-  const { settings } = current.definition;
+  const { settings } = live;
   canvas.setAttribute('aria-label', inWords(scene.objects));
   viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, current.meshes, keepsView);
   const boxes = withoutShape(scene.objects, current.meshes);
@@ -223,7 +257,7 @@ function showScene(scene: SceneDescription, keepsView = false): void {
 }
 
 function playable(simulation: Plotted, goesOn = false): void {
-  const speed = current.definition.settings.playback_speed;
+  const speed = live.settings.playback_speed;
   seek.max = simulation.times[simulation.times.length - 1] ?? 1;
   plots.load(simulation);
   if (goesOn) player.exchange(simulation); else player.load(simulation, speed);
@@ -237,18 +271,26 @@ async function calculate(): Promise<void> {
   const mine = generation;
   running = { generation: mine, since: performance.now() };
   equations.reset();
-  parts.reset(current.definition);
-  const isRecorded = current.recording !== undefined;
+  parts.reset(live);
+  const isRecorded = showsRecording;
   const isStale = () => mine !== generation;
   const isLong = setTimeout(() => { $('stop').hidden = isStale(); }, 1000);
   try {
-    working('Preparing the diagram');
-    solved = null;
-    hasEquations = false;
-    const { scene } = await engine.ask('open', { definition: current.definition });
-    if (isStale()) return;
-    showScene(scene, isRecorded);
-    if (isRecorded) player.seek(player.time);
+    if (prepared !== mine) {
+      working('Preparing the diagram');
+      prepared = solved = null;
+      const { scene } = await engine.ask('open', { definition: live }).catch((error: EngineError) => {
+        if (!isStale() && error.kind !== 'stopped' && error.kind !== 'gone') takeBack(error.message);
+        throw error;
+      });
+      if (isStale()) return;
+      prepared = mine;
+      showScene(scene, !isNew || isRecorded);
+      isNew = false;
+      if (isRecorded) player.seek(player.time);
+      settle(null);
+    }
+    if (isHeld) return pill('held', 'Waiting until the form is closed');
     working('Generating the equations of motion');
     const began = performance.now();
     await engine.ask('solve', {});
@@ -259,6 +301,8 @@ async function calculate(): Promise<void> {
     const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
     if (isStale()) return;
     playable(simulation, isRecorded);
+    const stopped = endsEarly(simulation.times[simulation.times.length - 1] ?? 0, live.settings.time_duration);
+    if (stopped) notice([$('notice-text').textContent, stopped].filter(Boolean).join(' '));
     const took = ((performance.now() - began) / 1000).toFixed(1);
     pill('done', 'Simulated in your browser', `The equations and ${simulation.times.length} time steps, in ${took} s`);
     performance.mark('simulated');
@@ -272,7 +316,9 @@ async function calculate(): Promise<void> {
     running = null;
     if (isStale()) requestCalculation(); // for the last model that was opened meanwhile, and none before it
     else if (engine.state.step === 'ready' && !isHalted) { // (a model that cannot be simulated has a report too, as far as it can be written)
-      finished = solved = mine;
+      prepared = mine; // (one that was refused is not opened again)
+      if (isHeld) return;
+      finished = mine;
       void fillReport();
     }
   }
@@ -306,9 +352,12 @@ async function askBetween<N extends RequestName>(name: N, given: Requests[N]['ar
   const goOn = (error: EngineError) => { if (hasEquations || error.kind === 'stopped' || error.kind === 'gone') throw error; };
   running = mine;
   try {
-    if (solved !== of) {
-      await engine.ask('open', { definition: current.definition }).catch(goOn);
-      if (hasEquations) await engine.ask('solve', {});
+    if (prepared !== of) {
+      await engine.ask('open', { definition: live }).catch(goOn);
+      prepared = of;
+    }
+    if (hasEquations && solved !== of) {
+      await engine.ask('solve', {});
       solved = of;
     }
     return await engine.ask(name, given);
@@ -325,7 +374,7 @@ $('stop').addEventListener('click', () => {
 });
 
 /** Adds a model to a list. Its texts can come from a file, so they are only ever text. */
-function list(model: Model, where: HTMLElement, icon: string, description = ''): void {
+function list(model: Model, where: HTMLElement, icon: string, hasDescription = false): void {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'row';
@@ -333,12 +382,16 @@ function list(model: Model, where: HTMLElement, icon: string, description = ''):
   picture.className = 'icon';
   setIcon(picture, icon);
   const text = document.createElement('span');
-  text.append(nameOf(model));
-  if (description) {
+  const describe = () => {
+    const { model_description: description } = model.definition.settings;
+    text.replaceChildren(nameOf(model));
+    if (!hasDescription || !description) return;
     const about = document.createElement('small');
     about.textContent = description;
     text.append(about);
-  }
+  };
+  describe();
+  rows.set(model, describe);
   button.append(picture, text);
   button.addEventListener('click', () => { open(model); drawer.open = false; });
   buttons.set(model, button);
@@ -348,11 +401,338 @@ function list(model: Model, where: HTMLElement, icon: string, description = ''):
 }
 examples.forEach((model) => list(model, $('examples'), 'description'));
 
+// Editing. The rules are those of the shared library, and run on the page. A change is made at once, and taken back if the engine cannot make
+// the model of it.
+type Library = typeof import('./engine/momdyn');
+let library: Library | null = null; // there when the editor is open
+/** The editor of a model, with its history, the changes that the engine could make, and the definition that the model has, as the editor writes it */
+interface Edits { editor: Editor; made: Set<number>; kept: string; /** as it was opened or downloaded last */ saved: string; /** as it is shown */ shown: string }
+const edits = new Map<Model, Edits>();
+
+function edit(): Edits {
+  let mine = edits.get(current);
+  if (!mine) {
+    const editor = new library!.Editor(current.definition);
+    mine = { editor, made: new Set([editor.change]), kept: editor.definition, saved: editor.definition, shown: editor.definition }; // (the model as it was opened is never taken back)
+    edits.set(current, mine);
+  }
+  return mine;
+}
+
+/** The model is another one after a change, an undo, or a change that was taken back */
+function follow({ definition }: Change): void {
+  const mine = edit();
+  const { editor } = mine;
+  const before = JSON.parse(mine.shown) as Definition; // (as the editor writes it, which can differ from the file)
+  mine.shown = definition;
+  live = JSON.parse(definition) as Definition;
+  // Another name, or speed of playing, leaves the equations and the motion as they are
+  if (!editor.isEditing && !isHeld && finished === generation && mechanics(live) === mechanics(before)) {
+    mine.made.add(editor.change);
+    player.setSpeed(live.settings.playback_speed);
+    keep();
+    describeHistory();
+    describeEditor();
+    return editorPanel.refresh();
+  }
+  generation += 1;
+  if (live.settings.gravity_direction !== before.settings.gravity_direction) isNew = true; // (which way is up)
+  isHeld = editor.isEditing;
+  isHalted = goesOn = showsRecording = hasEquations = false;
+  unload();
+  equations.reset();
+  parts.reset(live);
+  if (!isHeld) keep();
+  describeHistory();
+  editorPanel.refresh();
+  working('Preparing the diagram');
+  requestCalculation();
+}
+
+/** Makes a change. Gives why it was refused. */
+function change(make: () => Change | null): string | null {
+  let outcome: Change | null;
+  try {
+    outcome = make();
+  } catch (error) {
+    console.warn(error); // (a mistake of ours: the model is as it was)
+    return 'Something went wrong, and the change was not made.';
+  }
+  if (!outcome) return null;
+  if (!outcome.applied) return outcome.reason ?? 'The change could not be made.';
+  notice(null);
+  follow(outcome);
+  return null;
+}
+
+/** The changes are the model's from now on. Those of an example make a copy of it, and the example stays as it was. */
+function keep(): void {
+  const mine = edit();
+  if (mine.editor.definition === mine.kept) return;
+  mine.kept = mine.editor.definition;
+  if (examples.includes(current)) {
+    const { name } = current;
+    const isRenamed = live.settings.model_name !== current.definition.settings.model_name;
+    const copy: Model = { definition: live, ...(name !== undefined && !isRenamed && { name }) };
+    edits.set(copy, mine);
+    edits.delete(current);
+    current = copy;
+    list(copy, $('opened'), 'account_box', true);
+    $('opened-section').hidden = false;
+    buttons.forEach((button, of) => { if (of === copy) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
+  } else {
+    if (live.settings.model_name !== current.definition.settings.model_name) delete current.name;
+    current.definition = live;
+  }
+  $('current-model').textContent = nameOf(current);
+  describeEditor();
+  rows.get(current)?.();
+}
+
+/** The engine cannot make the model of the last change: the model goes back to the one before, and the reason is said */
+function takeBack(reason: string): void {
+  const mine = edits.get(current);
+  if (!mine || mine.made.has(mine.editor.change)) return;
+  const outcome = mine.editor.refuse(mine.editor.change, reason);
+  if (!outcome) return;
+  const why = outcome.reason ?? reason;
+  const isSaid = editorPanel.refuse(why);
+  follow(outcome);
+  if (!isSaid) notice(why);
+  settle(why);
+}
+
+/** Those who wait for what the engine says of the last change */
+let waitingForCheck: ((reason: string | null) => void)[] = [];
+function settle(reason: string | null): void {
+  if (reason === null && engine.state.step === 'ready') edits.get(current)?.made.add(edits.get(current)!.editor.change);
+  const waiting = waitingForCheck;
+  waitingForCheck = [];
+  waiting.forEach((tell) => tell(reason));
+}
+
+const checkedChange = (): Promise<string | null> =>
+  (engine.state.step === 'ready' && prepared !== generation ? new Promise((resolve) => waitingForCheck.push(resolve)) : Promise.resolve(null));
+
+function describeHistory(): void {
+  const editor = edits.get(current)?.editor;
+  for (const [id, words, label] of [['undo', 'Undo', editor?.undoLabel], ['redo', 'Redo', editor?.redoLabel]] as const) {
+    const button = $<HTMLButtonElement>(id);
+    button.disabled = !label;
+    button.title = label ? `${words} ${label}` : words;
+    button.setAttribute('aria-label', button.title);
+  }
+}
+function step(name: 'undo' | 'redo'): void {
+  const editor = edits.get(current)?.editor;
+  if (!editor || editor.isEditing) return;
+  const reason = change(() => editor[name]());
+  if (reason) notice(reason);
+}
+setIcon($('undo'), 'undo');
+setIcon($('redo'), 'redo');
+$('undo').addEventListener('click', () => step('undo'));
+$('redo').addEventListener('click', () => step('redo'));
+document.addEventListener('keydown', (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key = event.key.toLowerCase();
+  const name = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' && event.ctrlKey && !event.shiftKey ? 'redo' : null;
+  // (in a text field these are the field's own)
+  if (!name || (event.target as Element).closest?.('input:not([type=checkbox]), textarea, wa-dialog') || $<HTMLButtonElement>(name).disabled) return;
+  event.preventDefault();
+  step(name);
+});
+
+const typeOf = (kind: string) => kind === MESH ? 'body_mesh' : library!.rules.forms().find(({ form }) => form === kind)!.type;
+
+/** The form for a new component, or for the one with a name. What it says is always made to the model as it was when it opened. */
+function componentForm(kind: string, name: string | null, done: () => void): ComponentForm {
+  const { rules } = library!;
+  const { editor } = edit();
+  const { definition, keys } = editor;
+  const type = typeOf(kind);
+  const fields = (name === null ? rules.newFormFields(kind, kind === 'Frame' ? 'Body' : undefined) : rules.formFields(definition, kind, name, keys)) ?? [];
+  editor.beginSession();
+  describeHistory();
+  return new ComponentForm(kind, name, {
+    fields,
+    sections: (texts) => rules.formSections(kind, texts),
+    names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
+    speedChoices,
+    colors: () => rules.bodyColors(),
+    optionTitle: (key, value) => rules.optionTitle(kind, key, value),
+    apply: (values) => change(() => name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
+    checked: checkedChange,
+    commit: () => endForm(() => editor.commitSession()),
+    cancel: () => endForm(() => { change(() => editor.cancelSession()); }),
+  }, done);
+}
+/** The settings are changed when their form is closed, as one change */
+function settingsForm(done: () => void): ComponentForm {
+  const { rules } = library!;
+  const { editor } = edit();
+  const fields = settingFields(editor.settings, rules.settingChoices());
+  return new ComponentForm('Settings', undefined, {
+    fields, waits: true, sections: settingSections, names: () => [], speedChoices: () => Promise.resolve([]), colors: () => [],
+    optionTitle: (_, value) => value,
+    apply: (values) => settingProblem(values) ?? (Object.keys(values).length ? change(() => editor.applySettings(values)) : null),
+    checked: checkedChange, commit: () => {}, cancel: () => {},
+  }, done);
+}
+
+/** The form is closed: what waited for it is calculated now */
+function endForm(end: () => void): void {
+  end();
+  if (isHeld) {
+    isHeld = false;
+    keep();
+    requestCalculation();
+  }
+  describeHistory();
+}
+
+const speedChoices = () => whenFree('speedChoices', {});
+/** Asks for something when no calculation runs, and waits for that as long as it takes */
+async function whenFree<N extends 'speedChoices' | 'script'>(name: N, given: Requests[N]['arguments']): Promise<Requests[N]['result']> {
+  const of = generation;
+  while (engine.state.step !== 'ready' || running) {
+    if (engine.state.step === 'failed' || engine.state.step === 'unsupported') throw new EngineError('gone', 'Python could not be started.');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (of !== generation) throw new EngineError('stopped', 'The model was changed meanwhile.');
+  }
+  return askBetween(name, given);
+}
+
+// Downloads. They are made in the browser, and nothing is sent.
+function download(file: Blob, name: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+function exportPage(): HTMLElement {
+  const said = html('p', 'words');
+  said.setAttribute('role', 'status');
+  const choice = (title: string, about: string, make: () => Promise<string>): HTMLElement => {
+    const button = html('button', 'filled-button', title);
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      said.textContent = 'Preparing the file';
+      said.textContent = await make().catch((error: Error) => `The file could not be made. ${error.message}`);
+      button.disabled = false;
+    });
+    return html('section', 'export', html('p', '', about), button);
+  };
+  return html('div', '',
+    choice('Save File', `The model as a .mbdz file, which this page and the MOMDYN apps open.${live.components.some(({ type }) => type === 'body_mesh') ? ' The files of its meshes are in it.' : ''}`, async () => {
+      const mine = edit();
+      const { definition } = mine.editor;
+      const { file, missing } = await writeModel(definition, current.archive);
+      download(file, fileName(nameOf(current), 'mbdz'));
+      mine.saved = definition;
+      return `The file was downloaded.${missing.length ? ` It is without ${missing.join(', ')}, which was not in the file that the model came from.` : ''}`;
+    }),
+    choice('Python File', 'A script that simulates the model without MOMDYN. It needs Python with sympy, scipy and matplotlib.', async () => {
+      if (engine.state.step !== 'ready') said.textContent = 'Waiting for Python';
+      const name = fileName(nameOf(current), 'py');
+      download(new Blob([await whenFree('script', { definition: edit().editor.definition })], { type: 'text/x-python' }), name);
+      return 'The file was downloaded.';
+    }), said);
+}
+/** Whether something was changed since it was opened or downloaded */
+const isUnsaved = () => [...edits.values()].some(({ editor, saved }) => editor.definition !== saved);
+addEventListener('beforeunload', (event) => { if (isUnsaved()) event.preventDefault(); });
+
+function showHelp(kind: string): void {
+  $('help-content').replaceChildren(...helpBlocks(library!.rules.help(kind) ?? '').map((block) => {
+    if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
+    return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
+  }));
+  $<WaDialog>('help').label = kind;
+  $<WaDialog>('help').open = true;
+}
+
+// The panel of the editor: beside the content on a very wide window, otherwise in its place
+const isBeside = matchMedia('(min-width: 1200px)');
+const editorPanel = new EditorPanel($('editor'), {
+  model: () => ({ definition: live, keys: edit().editor.keys }),
+  rows: (definition, kind, keys) => library!.rules.rows(definition, kind, keys),
+  say: notice,
+  form: componentForm,
+  remove: async (kind, name) => {
+    const reason = change(() => edit().editor.delete(typeOf(kind), name));
+    if (reason) notice(reason);
+  },
+  settings: settingsForm,
+  exports: exportPage,
+  hasHelp: (kind) => library!.rules.help(kind) !== null,
+  help: showHelp,
+  warnings: () => library!.rules.warnings(live),
+  onChange: describeEditor,
+  focusTitle: () => $(isInPlace() ? 'title' : 'editor-title').focus({ preventScroll: true }),
+}, askToDelete);
+function isInPlace(): boolean { return editorPanel.isOpen && !isBeside.matches; }
+
+function describeEditor(): void {
+  const { title, subtitle, isOpen, hasBack } = editorPanel;
+  const inPlace = isInPlace();
+  if (inPlace) player.pause();
+  $('title').textContent = inPlace ? title : nameOf(current);
+  $('subtitle').textContent = $('editor-subtitle').textContent = subtitle;
+  $('subtitle').hidden = !inPlace || !subtitle;
+  $('editor-title').textContent = title;
+  $('editor-subtitle').hidden = !subtitle;
+  $('editor-back').hidden = !hasBack;
+  $('undo').hidden = $('redo').hidden = inPlace && editorPanel.hasForm; // (they wait for the form, and its title needs the room)
+  $('editor-toggle').setAttribute('aria-expanded', String(isOpen));
+  const label = isOpen ? 'Close the editor' : 'Edit the model';
+  $('editor-toggle').setAttribute('aria-label', label);
+  $('editor-toggle').title = label;
+  describeMenu();
+}
+function placeEditor(): void {
+  $('editor').classList.toggle('in-place', !isBeside.matches);
+  (isBeside.matches ? app : $('content')).append($('editor'));
+  describeEditor();
+}
+isBeside.addEventListener('change', placeEditor);
+for (const [id, icon] of [['editor-toggle', 'panel_right'], ['editor-back', 'arrow_back'], ['editor-close', 'close']] as const) setIcon($(id), icon);
+$('editor-back').addEventListener('click', () => editorPanel.back());
+$('editor-close').addEventListener('click', () => { editorPanel.close(); $('editor-toggle').focus(); });
+$('editor-toggle').addEventListener('click', async () => {
+  if (editorPanel.isOpen) return editorPanel.close();
+  if (!canCalculate()) return notice(`This browser is too old to edit models. It needs ${OLDEST}, or newer.`);
+  try {
+    library = await loadRules();
+    editorPanel.open();
+  } catch (error) {
+    console.warn(error);
+    notice('The editor could not be loaded.');
+  }
+});
+
+function askToDelete(name: string): Promise<boolean> {
+  const dialog = $<WaDialog>('delete');
+  $('delete-title').textContent = `Delete ${name}?`;
+  dialog.label = `Delete ${name}?`;
+  dialog.open = true;
+  return new Promise((resolve) => {
+    let isSure = false;
+    $('delete-yes').onclick = () => { isSure = true; dialog.open = false; };
+    $('delete-no').onclick = () => { dialog.open = false; };
+    dialog.addEventListener('wa-after-hide', () => resolve(isSure), { once: true });
+  });
+}
+
 // Files
 function notice(text: string | null): void {
   $('notice-text').textContent = text;
   $('notice').hidden = text === null;
 }
+// (the editor ends above the message, where it is in the place of the content)
+new ResizeObserver(() => $('content').style.setProperty('--notice', `${$('notice').offsetHeight ? $('notice').offsetHeight + 12 : 0}px`)).observe($('notice'));
 setIcon($('notice-close'), 'close');
 $('notice-close').addEventListener('click', () => notice(null));
 
@@ -364,7 +744,7 @@ async function openFile(file: File): Promise<void> {
     if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
     const { rules } = await loadRules();
     const model = await readModel(file, (json) => rules.migrate(json));
-    list(model, $('opened'), 'file_download', model.definition.settings.model_description);
+    list(model, $('opened'), 'file_download', true);
     $('opened-section').hidden = false;
     open(model);
   } catch (error) {
@@ -408,17 +788,25 @@ function placeModels(): void {
   describeMenu();
 }
 function describeMenu(): void {
+  if (isInPlace()) {
+    setIcon(menu, 'arrow_back');
+    menu.removeAttribute('aria-expanded');
+    return menu.setAttribute('aria-label', editorPanel.hasBack ? 'Back' : 'Close the editor');
+  }
+  setIcon(menu, 'menu');
   const isShown = wide.matches ? !app.classList.contains('no-sidebar') : drawer.open;
   menu.setAttribute('aria-expanded', String(isShown));
   menu.setAttribute('aria-label', isShown ? 'Hide the list of models' : 'Open the list of models');
 }
 menu.addEventListener('click', () => {
+  if (isInPlace()) return editorPanel.back();
   if (wide.matches) app.classList.toggle('no-sidebar'); else drawer.open = !drawer.open;
   describeMenu();
 });
 drawer.addEventListener('wa-after-hide', describeMenu);
 wide.addEventListener('change', placeModels);
 placeModels();
+placeEditor();
 
 // What the engine is doing: the start of Python, and then the model that is open
 function pill(step: string, text: string, title = '', part?: number): void {
@@ -435,11 +823,11 @@ function pill(step: string, text: string, title = '', part?: number): void {
     halted: 'There are no equations, as the calculation was stopped.', refused: 'There are no equations, as this model could not be made.',
     failed: 'There are no equations, as Python could not be started.', unsupported: 'There are no equations, as this browser is too old to derive them.',
   }[step] ?? 'The equations come when they are derived.');
-  const isOver = ['done', 'refused', 'failed', 'halted', 'unsupported'].includes(step);
+  const isOver = ['done', 'refused', 'failed', 'halted', 'held', 'unsupported'].includes(step);
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
   $('engine').title = title;
-  setIcon($('engine-icon'), step === 'done' ? 'check_circle' : isOver ? 'error' : 'hourglass_top');
+  setIcon($('engine-icon'), step === 'done' ? 'check_circle' : isOver && step !== 'held' ? 'error' : 'hourglass_top');
   bar.hidden = isOver;
   bar.indeterminate = part === undefined || part >= 1;
   if (part !== undefined) bar.value = Math.round(part * 100);
@@ -451,7 +839,8 @@ function working(text: string, part?: number): void {
 }
 function describeEngine(state: EngineState): void {
   performance.mark(`engine-${state.step}`);
-  if (state.step === 'idle') solved = null;
+  if (state.step === 'idle') prepared = solved = null;
+  if (state.step === 'failed') settle(null);
   const waiting = waitingForPython;
   waitingForPython = [];
   waiting.forEach((look) => look());

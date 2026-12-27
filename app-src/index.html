@@ -41,7 +41,10 @@
     <main>
       <header>
         <button id="menu" class="icon-button" type="button" aria-label="Open the list of models" aria-expanded="false"></button>
-        <h1 id="title">MOMDYN</h1>
+        <div class="titles"><h1 id="title" tabindex="-1">MOMDYN</h1><p id="subtitle" hidden></p></div>
+        <button id="undo" class="icon-button" type="button" aria-label="Undo" title="Undo" disabled></button>
+        <button id="redo" class="icon-button" type="button" aria-label="Redo" title="Redo" disabled></button>
+        <button id="editor-toggle" class="icon-button" type="button" aria-label="Edit the model" title="Edit the model" aria-expanded="false" aria-controls="editor"></button>
       </header>
       <div id="content">
         <section id="diagram-page" role="tabpanel" aria-labelledby="diagram-tab">
@@ -128,7 +131,21 @@
         </div>
       </div>
     </main>
+    <aside id="editor" aria-labelledby="editor-title" hidden>
+      <div class="editor-bar">
+        <button id="editor-back" class="icon-button" type="button" aria-label="Back" title="Back"></button>
+        <div class="titles"><h2 id="editor-title" tabindex="-1">Edit model</h2><p id="editor-subtitle" hidden></p></div>
+        <button id="editor-close" class="icon-button" type="button" aria-label="Close the editor" title="Close the editor"></button>
+      </div>
+      <div id="editor-page"></div>
+    </aside>
   </div>
+  <wa-dialog id="delete" without-header light-dismiss label="Delete">
+    <h2 id="delete-title"></h2>
+    <p>This removes it from the model. Undo brings it back.</p>
+    <div class="dialog-buttons"><button id="delete-no" class="text-button" type="button">Cancel</button><button id="delete-yes" class="text-button" type="button">Delete</button></div>
+  </wa-dialog>
+  <wa-dialog id="help" light-dismiss label="Help"><div id="help-content"></div></wa-dialog>
   <div id="drop" aria-hidden="true" hidden><p>Drop a .mbdz or .json file to open it</p></div>
   <noscript>MOMDYN needs JavaScript.</noscript>
   <script type="module" src="./src/main.ts"></script>

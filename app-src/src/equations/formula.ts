@@ -36,7 +36,7 @@ function operandEnd(text: string, start: number): number {
   return text[end] === '(' ? Math.min(groupEnd(text, end) + 1, text.length) : end;
 }
 
-/** The parts of a unit vector of a frame that has an underscore in its name, as in gyro_frame_x. [words]: the names of the model. */
+/** The parts of a unit vector of a frame that has an underscore in its name, as in spin_frame_x. [words]: the names of the model. */
 function unitVector(name: string, words?: Set<string>): Part[] | null {
   const [, frame, axis] = /^([^{}]*_[^{}]*)_([xyz])$/.exec(name) ?? [];
   return frame && words?.has(frame) ? [{ text: frame, place: 'line' }, { text: axis!, place: 'sub' }] : null;
