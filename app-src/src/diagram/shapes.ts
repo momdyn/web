@@ -16,7 +16,7 @@ const COLORS = new Map(Object.entries({
 const colorOf = (name: string | null | undefined) => COLORS.get(name ?? '') ?? COLORS.get('Green')!;
 const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.4, metalness: 0 });
 /** A size that can be drawn: a model may have one that is zero, negative, or not a number */
-const size = (value: number | null | undefined) => (typeof value === 'number' && value > 1e-4 && value < Infinity ? value : 1e-4);
+const size = (value: number | null | undefined) => (typeof value === 'number' && value > 1e-6 && value < Infinity ? value : 1e-6);
 
 const X = new Vector3(1, 0, 0);
 const ALONG_X = new Matrix4().makeRotationZ(-Math.PI / 2); // three.js makes cylinders and cones along y
@@ -94,7 +94,7 @@ export function shape(item: ObjectItem, scale: number, meshes?: Map<string, Tria
       break;
     }
     case 'mesh': {
-      const unit = item.scale ?? 1;
+      const unit = typeof item.scale === 'number' && item.scale > 0 && item.scale < Infinity ? item.scale : 1;
       const triangles = meshes?.get(plainName(item) ?? '');
       if (triangles) {
         const geometry = new BufferGeometry();
@@ -102,7 +102,7 @@ export function shape(item: ObjectItem, scale: number, meshes?: Map<string, Tria
         geometry.setAttribute('normal', new BufferAttribute(triangles.normals, 3));
         const paint = material(color);
         paint.side = DoubleSide; // (some files have triangles that face inward)
-        add(geometry, paint).children[0]!.scale.setScalar(size(unit));
+        add(geometry, paint).children[0]!.scale.setScalar(unit);
         break;
       }
       // The shape is not known: the box around it

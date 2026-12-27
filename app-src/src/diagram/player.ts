@@ -25,14 +25,17 @@ export class Player {
   private request = 0;
   private last = 0;
   time = 0;
+  /** Seconds of the simulation for each second that is played */
+  speed = 1;
 
   constructor(private readonly onTime: (time: number, coordinates: number[]) => void, private readonly onState: (isPlaying: boolean) => void) {}
 
   get duration(): number { return this.simulation?.times[this.simulation.times.length - 1] ?? 0; }
   get isPlaying(): boolean { return this.request !== 0; }
 
-  load(simulation: Motion | null): void {
+  load(simulation: Motion | null, speed: unknown = 1): void {
     this.pause();
+    this.speed = typeof speed === 'number' && speed > 0 && speed < Infinity ? speed : 1;
     this.simulation = simulation;
     this.seek(0);
   }
@@ -70,7 +73,7 @@ export class Player {
     const elapsed = Math.min(Math.max(now - this.last, 0), 100) / 1000;
     this.last = now;
     this.request = requestAnimationFrame(this.step);
-    this.seek(this.time + elapsed);
+    this.seek(this.time + elapsed * this.speed);
     if (this.time >= this.duration) this.pause();
   };
 }

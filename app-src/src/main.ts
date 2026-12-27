@@ -73,7 +73,7 @@ const player = new Player(
   (time, coordinates) => {
     viewer?.move(coordinates);
     seek.value = time;
-    $('time').textContent = `${time.toFixed(2)} / ${player.duration.toFixed(2)}`;
+    $('time').textContent = `${time.toFixed(2)} / ${player.duration.toFixed(2)}${player.speed === 1 ? '' : ` at ${Number(player.speed.toPrecision(3))}× speed`}`;
   },
   (isPlaying) => {
     setIcon(play, isPlaying ? 'pause' : 'play_arrow');
@@ -151,8 +151,9 @@ function showScene(scene: SceneDescription, keepsView = false): void {
 }
 
 function playable(simulation: Motion, goesOn = false): void {
+  const speed = current.definition.settings.playback_speed;
   seek.max = simulation.times[simulation.times.length - 1] ?? 1;
-  if (goesOn) player.exchange(simulation); else player.load(simulation);
+  if (goesOn) player.exchange(simulation); else player.load(simulation, speed);
   const length = simulation.times[simulation.times.length - 1] ?? 0;
   viewer?.makeRoom(Array.from({ length: 60 }, (_, i) => coordinatesAt(simulation, (i / 59) * length)), coordinatesAt(simulation, player.time));
   seek.disabled = play.disabled = false;

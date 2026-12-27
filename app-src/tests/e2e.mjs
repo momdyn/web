@@ -370,7 +370,57 @@ async function checkStop() {
   await context.close();
 }
 
-const checks = [checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
+/** The share of the pixels in the middle of two pictures that are nearly the same */
+const alike = (page, pictures) => page.evaluate(async (data) => {
+  const [a, b] = await Promise.all(data.map(async (text) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob());
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, image.height * 0.2, image.width, image.height * 0.55).data;
+  }));
+  let same = 0;
+  for (let i = 0; i < a.length; i += 4) if ([0, 1, 2].every((k) => Math.abs(a[i + k] - b[i + k]) < 8)) same += 1;
+  return same / (a.length / 4);
+}, pictures.map((picture) => picture.toString('base64')));
+
+/** A model of a centimeter and one of a kilometer look the same, before and after zooming; and the speed of playing is followed */
+async function checkSizes() {
+  const context = await browser.newContext(desktop);
+  const { page, problems } = await open(context, await serve());
+  const pictures = [];
+  for (const size of [0.01, 1, 1000]) {
+    await page.locator('#file').setInputFiles(jsonFile(`${size}.json`, {
+      schema: 2, settings: { model_name: `Size ${size}`, time_duration: 4, approximate_size: size, playback_speed: 0.1 },
+      components: [{ type: 'revolute_joint', args: { name: 'A', axis: '+Z', dof: [{ initial: 0.4, rate: 1 }] } },
+        { type: 'body_box', args: { name: 'B', parent: 'A', density: 1000, length: size, width: size / 2, height: size / 3 } },
+        { type: 'rigid_translation', args: { name: 'T', parent: 'A', x: size } }],
+    }));
+    await page.waitForFunction((name) => document.querySelector('h1').textContent === name, `Size ${size}`);
+    await step(page, 'done');
+    const picture = [await page.locator('#diagram').screenshot()];
+    await page.mouse.move(800, 400);
+    for (let i = 0; i < 15; i++) await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(1200);
+    picture.push(await page.locator('#diagram').screenshot());
+    if (shots) await page.screenshot({ path: join(shots, `size-${size}.png`) });
+    assert.ok(await alike(page, picture) < 0.9, `zooming did nothing at ${size}`);
+    pictures.push(picture);
+  }
+  for (const other of [0, 2]) for (const i of [0, 1]) {
+    const share = await alike(page, [pictures[other][i], pictures[1][i]]);
+    assert.ok(share > 0.99, `sizes look different (${other}, ${i}): ${share}`);
+  }
+  const time = async () => Number((await page.locator('#time').textContent()).split(' ')[0]);
+  assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00 at 0\.1× speed$/);
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForTimeout(3000);
+  const played = await time();
+  assert.ok(played > 0.15 && played < 0.45, `3 s at a tenth of the speed gave ${played}`);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
 const results = await Promise.allSettled(checks.map((check) => check()));
 await browser.close();
 let failed = 0;

@@ -8,7 +8,7 @@ import tumblingBox from './tumbling-box.json';
 /** What the page itself reads of a model. The rest is for the engine. */
 export interface Definition {
   schema: number;
-  settings: { model_name?: string; model_description?: string; gravity_direction?: string; approximate_size?: number };
+  settings: { model_name?: string; model_description?: string; gravity_direction?: string; approximate_size?: number; playback_speed?: number };
   components: { type: string; args: object }[];
 }
 

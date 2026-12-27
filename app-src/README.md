@@ -11,7 +11,7 @@ Needs Node 22.
 ```
 npm ci
 npm run dev                    # while working on it
-npm test                       # the motion of the diagram, playing, and reading files
+npm test                       # the motion of the diagram, playing, and reading files. Uses the Python and library in ../app/.
 npm run build                  # checks the types and writes ../app/
 npm run e2e [folder]           # opens the built app in Chromium, desktop and phone size; screenshots go to the folder. Needs Playwright.
 ```
