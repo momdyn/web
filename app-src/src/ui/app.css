@@ -100,6 +100,8 @@ h1 { flex: 1; min-width: 0; margin: 0 4px; font-size: 1.375rem; font-weight: 400
 .legend button[aria-pressed=false] :is(svg, .reading) { opacity: .35; }
 .legend button[aria-pressed=false] .name { text-decoration: line-through; }
 .legend :is(sub, sup), .plot table :is(sub, sup) { font-size: .75em; line-height: 0; }
+.legend .single { display: flex; gap: 6px; padding: 4px; font-size: .875rem; }
+.legend .single .reading { min-width: 0; }
 .legend .reading { min-width: 4.5em; text-align: end; font-variant-numeric: tabular-nums; color: var(--md-sys-color-on-surface-variant); }
 .plot details { margin: 4px; font-size: .875rem; }
 .plot summary { padding: 6px 0; cursor: pointer; color: var(--md-sys-color-on-surface-variant); }

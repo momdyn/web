@@ -167,7 +167,7 @@ async function checkFailure() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
   const { page } = await open(context, server);
   await step(page, 'failed');
-  await page.getByText('Python could not be started').waitFor();
+  await page.getByText('Python could not be started', { exact: true }).waitFor();
   assert.equal(await page.locator('#play').isEnabled(), true);
   server.options.broken = null;
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -244,12 +244,16 @@ async function checkOld() {
   await page.getByRole('button', { name: 'Play the animation' }).click();
   await page.waitForFunction(() => Number(document.getElementById('seek').value) > 0.3);
   if (shots) await page.screenshot({ path: join(shots, 'phone-old.png') });
+  await page.getByRole('button', { name: 'Plots', exact: true }).click();
+  assert.equal(await page.locator('.plot').count(), 2);
   const pick = async (name) => {
     await page.getByRole('button', { name: 'Open the list of models' }).click();
     await choose(page, name);
   };
   await pick(/Tumbling Box/);
   await page.getByText('This example has to be calculated').waitFor();
+  assert.equal(await page.locator('.plot').count(), 0);
+  await page.getByText('no plots, as this browser is too old').waitFor();
   assert.equal(await page.locator('#play').isEnabled(), false);
   await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
   await pick(/Cart and Pendulum/);
@@ -362,6 +366,8 @@ async function checkFiles() {
   await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
   await step(page, 'refused');
   assert.match(await page.locator('#engine-text').textContent(), /Nobody <b>/);
+  assert.equal(await page.locator('.plot').count(), 0);
+  await page.getByText('no plots, as this model could not be simulated').waitFor();
   assert.equal(await page.locator('#play').isEnabled(), false);
 
   await page.getByRole('button', { name: /^Wedge/ }).first().click();
@@ -462,6 +468,25 @@ const drawn = (page, plot) => page.evaluate((n) => {
   return [...picture.querySelectorAll('.curve')].map((path) => [...path.getAttribute('d').matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map(([, x, y]) => [time(Number(x)), value(Number(y))]));
 }, plot);
 
+/** The part of the width and height of the diagram that the yellow of the Tumbling Box covers, and whether it is cut off */
+async function covered(page) {
+  const picture = (await page.locator('#diagram').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const { width, height } = image;
+    const context = new OffscreenCanvas(width, height).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height).data;
+    let [left, right, top, bottom] = [width, 0, height, 0];
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] - pixels[i + 2] < 100 || pixels[i + 1] - pixels[i + 2] < 60) continue;
+      const [x, y] = [(i / 4) % width, Math.floor(i / 4 / width)];
+      [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+    }
+    return [(right - left) / width, (bottom - top) / height, left < 2 || top < 2 || right > width - 3 || bottom > height - 3];
+  }, picture);
+}
+
 /** The curves are those of the simulation, the marker and the diagram go together, and the plots can be zoomed and moved */
 async function checkPlots() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
@@ -546,6 +571,29 @@ async function checkPlots() {
     return Math.abs((marker.x - box.x) / box.width - seek.value / 10) < 0.01;
   }), 'the marker is not at the time');
 
+  // A drag holds the simulation, which then goes on; and a screen reader is not told each step of it
+  await page.getByRole('button', { name: 'Play the animation' }).click();
+  await page.waitForTimeout(300);
+  const told = await area.getAttribute('aria-valuetext');
+  await page.waitForTimeout(300);
+  assert.equal(await area.getAttribute('aria-valuetext'), told);
+  await page.mouse.move(at(0.2), box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(at(0.3), box.y + 80, { steps: 3 });
+  const held = await time();
+  await page.waitForTimeout(400);
+  assert.equal(await time(), held);
+  assert.equal(await area.getAttribute('aria-valuetext'), `${held.toFixed(2)} seconds`);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  assert.ok((await time()) > held + 0.1, 'it did not go on');
+  await page.getByRole('button', { name: 'Pause the animation' }).click();
+  await page.mouse.move(at(0.5), box.y + 80);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  assert.ok(Math.abs((await time()) - 5) < 0.15, 'it plays though it was paused');
+
   // A curve that is hidden leaves the axis to the others
   const lowest = (points) => Math.min(...points.map((p) => p[1]));
   await page.locator('.legend button').nth(1).click();
@@ -561,8 +609,19 @@ async function checkPlots() {
   await step(page, 'done');
   assert.deepEqual(await range(), [0, 2]);
   assert.ok((await page.locator('.plot h3').allTextContents()).includes('Positions'));
-  await page.getByRole('button', { name: 'Plots', exact: true }).click();
-  assert.equal(await page.locator('#plots').isVisible(), false);
+  assert.equal(await page.locator('.plot').first().locator('.legend button').count(), 0); // one curve
+  // The box is in the view, and fills most of it, with and without the plots, and in a low window
+  await choose(page, /Tumbling Box/);
+  await step(page, 'done');
+  // (at a time when it stands up, as the view has room for that)
+  await page.evaluate(() => { const seek = document.getElementById('seek'); seek.value = 0.39; for (const type of ['input', 'change']) seek.dispatchEvent(new Event(type)); });
+  for (const [size, isShown] of [[{ width: 1280, height: 800 }, true], [{ width: 1280, height: 800 }, false], [{ width: 1280, height: 420 }, true], [{ width: 760, height: 390 }, true]]) {
+    await page.setViewportSize(size);
+    if ((await page.locator('#plots').isVisible()) !== isShown) await page.getByRole('button', { name: 'Plots', exact: true }).click();
+    await page.waitForTimeout(300);
+    const [across, down, isCut] = await covered(page);
+    assert.ok(!isCut && Math.max(across, down) > 0.6, `${JSON.stringify(size)} ${isShown}: ${[across, down, isCut]}`);
+  }
   assert.deepEqual(problems, []);
   await context.close();
 }

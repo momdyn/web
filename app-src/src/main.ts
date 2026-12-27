@@ -72,7 +72,7 @@ $('theme').addEventListener('wa-select', (event) => {
 // The plots
 const plotsToggle = $<HTMLButtonElement>('plots-toggle');
 setIcon(plotsToggle, 'show_chart');
-const plots = new PlotsPanel($('plots'), (time) => player.seek(time));
+const plots = new PlotsPanel($('plots'), (time) => player.seek(time), (isHeld) => hold(isHeld));
 function showPlots(isShown: boolean): void {
   $('plots').hidden = !isShown;
   plotsToggle.setAttribute('aria-pressed', String(isShown));
@@ -91,10 +91,23 @@ const player = new Player(
   (isPlaying) => {
     setIcon(play, isPlaying ? 'pause' : 'play_arrow');
     play.setAttribute('aria-label', isPlaying ? 'Pause the animation' : 'Play the animation');
+    if (!isPlaying) plots.show(player.time, false);
   },
 );
 play.addEventListener('click', () => player.toggle());
-seek.addEventListener('input', () => player.seek(Number(seek.value)));
+/** The simulation waits while a time is chosen, and goes on afterwards if it was playing */
+let goesOn = false;
+function hold(isHeld: boolean): void {
+  if (isHeld) {
+    goesOn ||= player.isPlaying;
+    player.pause();
+  } else if (goesOn) {
+    goesOn = false;
+    if (player.time < player.duration) player.play();
+  }
+}
+seek.addEventListener('input', () => { hold(true); player.seek(Number(seek.value)); });
+seek.addEventListener('change', () => hold(false));
 seek.valueFormatter = (value: number) => `${value.toFixed(2)} seconds`;
 canvas.addEventListener('keydown', (event) => {
   if (event.key !== ' ') return;
@@ -116,7 +129,7 @@ function open(model: Model): void {
   const { recording } = model;
   current = model;
   generation += 1;
-  isHalted = false;
+  isHalted = goesOn = false;
   if (engine.state.step !== 'ready') describeEngine(engine.state); // (it may have said that the model before was stopped)
   notice(null);
   $('title').textContent = model.definition.settings.model_name ?? 'Model';
@@ -310,6 +323,10 @@ placeModels();
 // What the engine is doing: the start of Python, and then the model that is open
 function pill(step: string, text: string, title = '', part?: number): void {
   const bar = $<WaProgressBar>('engine-bar');
+  plots.explain({
+    halted: 'There are no plots, as the calculation was stopped.', refused: 'There are no plots, as this model could not be simulated.',
+    failed: 'There are no plots, as Python could not be started.', unsupported: 'There are no plots, as this browser is too old to simulate the model.',
+  }[step] ?? 'The plots come with the simulation.');
   const isOver = ['done', 'refused', 'failed', 'halted', 'unsupported'].includes(step);
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)

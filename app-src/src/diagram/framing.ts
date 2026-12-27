@@ -32,8 +32,9 @@ export function framing(points: Vector3[], toward: Vector3, halfAngle: number, a
   const y = fit(up, slopeY);
   const camera = Math.max(x.reach, y.reach);
   // It turns around a point in the middle of the depth of the model
-  const depths = points.map((point) => point.dot(toward));
-  const middle = (Math.max(...depths) + Math.min(...depths)) / 2;
+  let [near, far] = [-Infinity, Infinity];
+  for (const point of points) [near, far] = [Math.max(near, point.dot(toward)), Math.min(far, point.dot(toward))];
+  const middle = (near + far) / 2;
   const target = right.multiplyScalar(x.middle).addScaledVector(up, y.middle).addScaledVector(toward, middle);
   return { target, distance: camera - middle };
 }

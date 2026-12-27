@@ -11,8 +11,8 @@ export class PlotsPanel {
   private pending = 0;
   private time = 0;
 
-  /** [onTime]: the user chose a time in a plot */
-  constructor(private readonly element: HTMLElement, private readonly onTime: (time: number) => void) {
+  /** [onTime]: the user chose a time in a plot. [onHold]: a drag through the time begins, or ends. */
+  constructor(private readonly element: HTMLElement, private readonly onTime: (time: number) => void, private readonly onHold: (isHeld: boolean) => void) {
     const zoom = (factor: number) => () => this.zoom(factor, this.time);
     for (const [id, icon, action] of [['plots-in', 'add', zoom(2)], ['plots-out', 'remove', zoom(0.5)], ['plots-all', 'zoom_out_map', () => this.showAll()]] as const) {
       const button = this.part(id);
@@ -41,7 +41,7 @@ export class PlotsPanel {
     } else {
       this.shared = {
         times: simulation.times, range, onTime: (time) => this.onTime(Math.min(Math.max(time, 0), this.duration)),
-        onZoom: (factor, center) => this.zoom(factor, center), onMove: (start) => this.move(start), onShowAll: () => this.showAll(),
+        onHold: this.onHold, onZoom: (factor, center) => this.zoom(factor, center), onMove: (start) => this.move(start), onShowAll: () => this.showAll(),
       };
       this.plots = curveSets(simulation).map((set, i) => new Plot(set, this.shared!, hidden[i]));
       list.replaceChildren(...this.plots.map((plot) => plot.element));
@@ -50,13 +50,16 @@ export class PlotsPanel {
     this.describe();
   }
 
+  /** Says why there are no plots, for when there are none */
+  explain(text: string): void { this.part('plots-empty').textContent = text; }
+
   /** Moves the marker. While the simulation plays, the part that is shown goes along with it. */
   show(time: number, isPlaying: boolean): void {
     this.time = time;
     if (!this.element.clientWidth || !this.shared) return;
     const { from, to } = this.shared.range;
     if (isPlaying && (time > to || time < from)) this.move(time);
-    for (const plot of this.plots) plot.show(time);
+    for (const plot of this.plots) plot.show(time, isPlaying);
   }
 
   private zoom(factor: number, center: number): void { this.change(this.shared && zoomed(this.shared.range, factor, center, this.duration)); }

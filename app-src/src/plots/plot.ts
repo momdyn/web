@@ -32,6 +32,8 @@ export interface Shared {
   times: ArrayLike<number>;
   range: Range;
   onTime(time: number): void;
+  /** A drag through the time begins, or ends */
+  onHold(isHeld: boolean): void;
   onZoom(factor: number, center: number): void;
   onMove(start: number): void;
   onShowAll(): void;
@@ -78,6 +80,13 @@ export class Plot {
 
   private legend(): HTMLElement {
     const list = html('ul', 'legend');
+    if (this.set.curves.length === 1) {
+      // Nothing to tell apart, or to hide
+      const reading = html('span', 'reading');
+      this.readings.push(reading);
+      list.append(html('li', 'single', html('span', 'name', ...nameNodes(this.set.curves[0]!.name)), reading));
+      return list;
+    }
     this.set.curves.forEach((curve, i) => {
       const swatch = svg('svg', { width: 28, height: 10, 'aria-hidden': 'true' }, svg('path', { ...styleOf(i), d: 'M0 5H28' }));
       const reading = html('span', 'reading');
@@ -183,8 +192,8 @@ export class Plot {
     this.show(this.time);
   }
 
-  /** Moves the marker to a time. No curve is drawn. */
-  show(time: number): void {
+  /** Moves the marker to a time. No curve is drawn. A screen reader is told the time when it stands still, not for each picture. */
+  show(time: number, isPlaying = false): void {
     this.time = time;
     const { times, range } = this.shared;
     const isInside = time >= range.from - 1e-9 && time <= range.to + 1e-9;
@@ -198,6 +207,7 @@ export class Plot {
       this.dots[i]!.style.display = isShown ? '' : 'none';
       if (isShown && this.width) this.dots[i]!.setAttribute('cy', this.y(value).toFixed(1));
     });
+    if (isPlaying) return;
     this.area.setAttribute('aria-valuemax', String(times[times.length - 1] ?? 0));
     this.area.setAttribute('aria-valuenow', time.toFixed(3));
     this.area.setAttribute('aria-valuetext', `${time.toFixed(2)} seconds`);
@@ -212,19 +222,23 @@ export class Plot {
       const box = area.getBoundingClientRect();
       return { x: event.clientX - box.left, y: event.clientY - box.top };
     };
+    const start = (what: typeof doing) => {
+      if ((what === 'time') !== (doing === 'time')) shared.onHold(what === 'time');
+      doing = what;
+    };
     const perPixel = () => (shared.range.to - shared.range.from) / Math.max(this.width - this.left - RIGHT, 1);
 
     area.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       const place = at(event);
       pointers.set(event.pointerId, place);
-      if (pointers.size === 2) { doing = 'pinching'; return; }
+      if (pointers.size === 2) { start('pinching'); return; }
       if (pointers.size > 2) return;
       began = { ...place, from: shared.range.from };
       // A finger may be about to scroll the page: it has to move sideways first, or be a tap
-      if (event.pointerType === 'touch') { doing = 'nothing'; return; }
+      if (event.pointerType === 'touch') { start('nothing'); return; }
       area.setPointerCapture(event.pointerId);
-      doing = event.shiftKey ? 'moving' : 'time';
+      start(event.shiftKey ? 'moving' : 'time');
       if (doing === 'time') shared.onTime(this.timeAt(place.x));
     });
     area.addEventListener('pointermove', (event) => {
@@ -239,7 +253,7 @@ export class Plot {
         shared.onZoom(spread(place.x) / spread(before.x), center);
         shared.onMove(shared.range.from + shift);
       } else if (doing === 'nothing' && Math.abs(place.x - began.x) > 6 && Math.abs(place.x - began.x) > Math.abs(place.y - began.y)) {
-        doing = 'time';
+        start('time');
         area.setPointerCapture(event.pointerId);
       }
       if (doing === 'time') shared.onTime(this.timeAt(place.x));
@@ -249,7 +263,7 @@ export class Plot {
     const end = (event: PointerEvent) => {
       if (!pointers.delete(event.pointerId)) return;
       if (event.type === 'pointerup' && event.pointerType === 'touch' && doing === 'nothing') shared.onTime(this.timeAt(at(event).x));
-      if (pointers.size === 0 || doing !== 'pinching') doing = 'nothing';
+      if (pointers.size === 0 || doing !== 'pinching') start('nothing');
     };
     area.addEventListener('pointerup', end);
     area.addEventListener('pointercancel', end);
