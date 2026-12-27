@@ -32,9 +32,49 @@ export const rules = {
     formFields: (definition, component, name, keys) => ask('formFields', { definition: text(definition), component, name, keys }).fields,
     formSections: (component, values) => ask('formSections', { component, values }).sections,
     help: (component) => ask('help', { component }).text,
+    bodyColors: () => ask('bodyColors').colors,
+    settingChoices: () => ask('settingChoices').choices,
     schemaVersion: () => ask('schemaVersion').schemaVersion,
     warnings: (definition) => ask('warnings', { definition: text(definition) }).warnings,
 };
+
+export class Editor {
+    #editor;
+    #now;
+    constructor(definition) {
+        const { editor, ...now } = ask('editorOpen', { definition: text(definition) });
+        this.#editor = editor;
+        this.#now = now;
+    }
+    #ask(name, values = {}) {
+        const { outcome, order, ...now } = ask(name, { editor: this.#editor, ...values });
+        this.#now = now;
+        const { definition, change, keys } = now;
+        return { ...(outcome ?? { applied: false, label: null, reason: null }), change, definition, order, keys: [...keys] };
+    }
+    #orNull(result) { return result.label === null && result.reason === null ? null : result; }
+    get definition() { return this.#now.definition; }
+    get change() { return this.#now.change; }
+    get keys() { return [...this.#now.keys]; }
+    get isEditing() { return this.#now.isEditing; }
+    get undoLabel() { return this.#now.undoLabel; }
+    get redoLabel() { return this.#now.redoLabel; }
+    get settings() { return { ...this.#now.settings }; }
+    reset(definition) { this.#ask('editorReset', { definition: text(definition) }); }
+    create(type, values) { return this.#ask('editorApply', { verb: 'create', type, arguments: values }); }
+    edit(type, name, values) { return this.#ask('editorApply', { verb: 'edit', type, name, arguments: values }); }
+    delete(type, name) { return this.#ask('editorApply', { verb: 'delete', type, name }); }
+    beginSession() { this.#ask('editorBegin'); }
+    createInSession(type, values) { return this.#ask('editorApplyInSession', { verb: 'create', type, arguments: values }); }
+    editInSession(type, name, values) { return this.#ask('editorApplyInSession', { verb: 'edit', type, name, arguments: values }); }
+    commitSession() { this.#ask('editorCommit'); }
+    cancelSession() { return this.#orNull(this.#ask('editorCancel')); }
+    undo() { return this.#orNull(this.#ask('editorUndo')); }
+    redo() { return this.#orNull(this.#ask('editorRedo')); }
+    applySettings(values) { return this.#ask('editorSettings', { arguments: values }); }
+    refuse(change, reason) { return this.#orNull(this.#ask('editorRefuse', { change, reason })); }
+    close() { ask('editorClose', { editor: this.#editor }); }
+}
 
 export function usePyodide(pyodide) { kotlin.usePyodide(pyodide); }
 

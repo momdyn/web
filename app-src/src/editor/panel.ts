@@ -4,7 +4,7 @@ import type { Definition } from '../examples';
 import type { Keys, Row } from '../engine/momdyn';
 import { html } from '../report/writing';
 import { setIcon } from '../ui/icons';
-import { type PageName, PAGES, pageOf } from './pages';
+import { MESH, type PageName, PAGES, pageOf } from './pages';
 
 /** A form that is shown as a page. It says itself when it is done, and is told when it is left another way. */
 export interface FormPage { readonly element: HTMLElement; readonly kind: string; readonly title: string; readonly subtitle: string; focus(): void; leave(): void; refuse(reason: string): void }
@@ -16,6 +16,8 @@ export interface Host {
   /** Makes the form for a new component, or for the one with a [name]. [done]: it was closed by its own buttons. */
   form(kind: string, name: string | null, done: () => void): FormPage;
   remove(kind: string, name: string): Promise<void>;
+  /** A message for the user */
+  say(text: string): void;
   /** The other pages, which are not lists of components */
   page(name: 'settings' | 'export'): HTMLElement | null;
   /** The panel was opened or closed, or shows another page */
@@ -40,6 +42,7 @@ function button(className: string, icon: string | null, label: string, ...childr
 export class EditorPanel {
   private page: PageName = 'menu';
   private form: FormPage | null = null;
+  private formKind = '';
   private readonly closed = new Map<string, boolean>(); // the cards that the user opened or closed
   private readonly content: HTMLElement;
 
@@ -82,9 +85,11 @@ export class EditorPanel {
     if (isOther) {
       this.closed.clear();
       this.form = null; // (whoever opened the model has left the form)
-      if (this.page === 'form') this.page = 'menu';
+      if (this.page === 'form') this.page = pageOf(this.formKind);
     }
-    if (this.isOpen && this.page !== 'form') this.draw(isOther);
+    if (!this.isOpen || this.page === 'form') return;
+    this.draw(isOther);
+    if (isOther) this.host.onChange();
   }
   /** Shows in the open form why the model could not be made. False if there is none. */
   refuse(reason: string): boolean {
@@ -109,6 +114,7 @@ export class EditorPanel {
   private openForm(kind: string, name: string | null): void {
     this.leaveForm();
     this.page = 'form';
+    this.formKind = kind;
     this.form = this.host.form(kind, name, () => {
       this.form = null;
       this.show(pageOf(kind));
@@ -117,7 +123,8 @@ export class EditorPanel {
     this.content.replaceChildren(this.form.element);
     this.content.scrollTop = 0;
     this.host.onChange();
-    this.form.focus();
+    // (on a phone, the keyboard would come up over the form)
+    if (matchMedia('(pointer: coarse)').matches) this.host.focusTitle(); else this.form.focus();
   }
 
   private draw(fromTop: boolean): void {
@@ -125,7 +132,10 @@ export class EditorPanel {
     const { kinds } = PAGES[this.page];
     if (kinds) {
       const { definition, keys } = this.host.model();
-      this.content.replaceChildren(...kinds.map((kind) => this.card(kind, this.host.rows(definition, kind, keys))));
+      this.content.replaceChildren(...kinds.flatMap((kind) => {
+        const rows = this.host.rows(definition, kind, keys);
+        return kind === MESH && !rows.length ? [] : [this.card(kind, rows)];
+      }));
     } else if (this.page === 'settings' || this.page === 'export') {
       this.content.replaceChildren(...[this.host.page(this.page)].filter((page) => page !== null));
     } else this.content.replaceChildren(...this.menu());
@@ -133,16 +143,16 @@ export class EditorPanel {
   }
 
   private menu(): HTMLElement[] {
-    return (['Controls', 'Components'] as const).map((group) => {
+    return (['Controls', 'Components'] as const).flatMap((group) => {
       const list = html('ul', 'editor-menu');
       for (const [name, { title, icon, group: of }] of Object.entries(PAGES)) {
-        if (of !== group) continue;
+        if (of !== group || ((name === 'settings' || name === 'export') && !this.host.page(name))) continue;
         const row = button('row', icon!, title, html('span', '', title));
         row.dataset.pageName = name;
         row.addEventListener('click', () => this.show(name as PageName));
         list.append(html('li', '', row));
       }
-      return html('section', '', html('h3', '', group), list);
+      return list.childElementCount ? [html('section', '', html('h3', '', group), list)] : [];
     });
   }
 
@@ -165,7 +175,7 @@ export class EditorPanel {
     if (!rows.length) list.append(html('li', 'none', 'None yet. Press + to add one.'));
     for (const { name, summary } of rows) {
       const row = button('component', null, '', html('strong', '', name), ...(summary ? [html('small', '', summary)] : []));
-      row.addEventListener('click', () => this.openForm(kind, name));
+      row.addEventListener('click', () => { if (kind === MESH) this.host.say('Mesh bodies cannot be edited here yet.'); else this.openForm(kind, name); });
       const edit = button('icon-button', 'edit', `Edit ${name}`);
       edit.addEventListener('click', () => this.openForm(kind, name));
       const remove = button('icon-button', 'delete', `Delete ${name}`);
@@ -174,10 +184,10 @@ export class EditorPanel {
         await this.host.remove(kind, name);
         this.focus(`[data-new="${kind}"]`);
       });
-      list.append(html('li', '', row, edit, remove));
+      list.append(html('li', '', row, ...(kind === MESH ? [] : [edit]), remove));
     }
     toggle();
     const heading = html('h3', '', title);
-    return html('section', 'card kind', html('div', 'card-head', heading, add), list);
+    return html('section', 'card kind', html('div', 'card-head', heading, ...(kind === MESH ? [] : [add])), list);
   }
 }

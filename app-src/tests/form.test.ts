@@ -15,8 +15,8 @@ it('sends only what differs from how the form opened, and the point with a new p
 
 it('has each kind of component on one page, and names a form after it', () => {
   const kinds = Object.values(PAGES).flatMap((page) => page.kinds ?? []);
-  expect(new Set(kinds).size).toBe(32);
-  expect(kinds).toHaveLength(32);
+  expect(new Set(kinds).size).toBe(33);
+  expect(kinds).toHaveLength(33);
   expect([pageOf('Revolute'), pageOf('Rate Gyro'), pageOf('Nothing')]).toEqual(['joints', 'sensors', 'menu']);
   expect([formTitle('Free Motion', 'A'), formTitle('Rigid Body Box', null)]).toEqual(['Free Motion Joint - A', 'Rigid Body Box']);
 });

@@ -17,7 +17,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
-/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. [report]: the milliseconds that each section of the report takes at least, as JSON. [fails]: sympy fails at the first entry of the forcing. */
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. [refuses]: the engine cannot make a model with a component of this name. [report]: the milliseconds that each section of the report takes at least, as JSON. [fails]: sympy fails at the first entry of the forcing. */
 async function serve(options = {}) {
   const requests = [];
   const server = createServer((request, response) => {
@@ -46,6 +46,12 @@ async function serve(options = {}) {
       const text = readFileSync(file, 'utf8');
       assert.ok(/simplifiedEntry\([^)]*\) \{/.test(text));
       stream = Readable.from([text.replace(/simplifiedEntry\([^)]*\) \{/, (start) => `${start} const t = Date.now(); while (Date.now() - t < ${options.entry});`)]);
+    }
+    if (options.refuses && path.endsWith('/momdyn.mjs')) {
+      const text = readFileSync(file, 'utf8');
+      const check = "check() { this.#ask('check'); }";
+      assert.ok(text.includes(check));
+      stream = Readable.from([text.replace(check, `check() { if (this.keys.includes('${options.refuses}')) throw new MomdynError({ kind: 'cannotBeMade', message: 'sympy says no' }); this.#ask('check'); }`)]);
     }
     if (options.report && path.endsWith('/momdyn.mjs')) {
       const text = readFileSync(file, 'utf8');
@@ -220,8 +226,8 @@ const desktop = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const seconds = (times) => Object.fromEntries(Object.entries(times).map(([k, v]) => [k, `${(v / 1000).toFixed(2)} s`]));
 // One after the other, so that the times are not those of two at once
-if (!process.env.ONLY) console.log('desktop, light', seconds(await check('desktop-light', { ...desktop, colorScheme: 'light' })));
-if (!process.env.ONLY) console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorScheme: 'dark' })));
+if (!process.env.ONLY || process.env.ONLY === 'timed') console.log('desktop, light', seconds(await check('desktop-light', { ...desktop, colorScheme: 'light' })));
+if (!process.env.ONLY || process.env.ONLY === 'timed') console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorScheme: 'dark' })));
 
 const simulations = (page) => page.evaluate(() => performance.getEntriesByName('simulated').length);
 const choose = (page, name) => page.getByRole('button', { name }).click();
@@ -1066,6 +1072,254 @@ async function checkSections() {
   await context.close();
 }
 
+const press = (page, name, exact = true) => page.getByRole('button', { name, exact }).click();
+const row = (page, name) => page.locator('.component').filter({ hasText: name }).innerText();
+const refused = (page) => page.locator('.refusal').textContent();
+
+/** A component is changed in its form, and the diagram follows. The example stays, and its copy has the changes and their history. */
+async function checkEditor() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems, workers } = await open(context, await serve({ refuses: 'Bad' }));
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  assert.deepEqual(await page.locator('.card-title').allInnerTexts(), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)']);
+  assert.equal(await row(page, 'Car'), 'Car\n0.6 × 0.3 × 0.4\nDensity 25');
+
+  // Typing: the diagram follows, with the camera where it is, and the rest waits
+  await press(page, 'Edit Car');
+  assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box - Car');
+  const before = await page.locator('#stage').screenshot();
+  await page.getByLabel('Color').selectOption('Red');
+  await step(page, 'held');
+  await page.waitForTimeout(200);
+  const red = await page.locator('#stage').screenshot();
+  const share = await alike(page, [before, red]);
+  assert.ok(share > 0.8 && share < 0.98, `the camera moved, or the color stayed: ${share}`);
+  assert.equal(await page.locator('#play').isEnabled(), false);
+  assert.equal(await page.locator('#undo').isEnabled(), false);
+  assert.equal(await page.locator('.plot').count(), 0);
+  // What is wrong is said, and the last good model stays
+  await page.getByLabel('Length').fill('nothing');
+  await page.locator('.refusal').getByText(/must be a number or the name of a parameter/).waitFor();
+  await press(page, 'Done');
+  assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box - Car');
+  // Cancel takes it all back, and there is no copy
+  await press(page, 'Cancel');
+  await step(page, 'done');
+  assert.equal(await row(page, 'Car'), 'Car\n0.6 × 0.3 × 0.4\nDensity 25');
+  assert.equal(await page.getByText('My models').isVisible(), false);
+  assert.equal(await page.locator('#undo').isEnabled(), false);
+
+  // Done makes one change of it, at once, also within the pause
+  await press(page, 'Edit Car');
+  await page.getByLabel('Length').fill('1');
+  await page.waitForTimeout(600);
+  await page.getByLabel('Width').fill('0.5');
+  await press(page, 'Done');
+  await page.getByText('My models').waitFor();
+  await step(page, 'done');
+  assert.equal(await row(page, 'Car'), 'Car\n1 × 0.5 × 0.4\nDensity 25');
+  assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo Edited body box Car');
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  // The shortcuts, which are the field's own in a field
+  await page.keyboard.press('Control+z');
+  assert.match(await row(page, 'Car'), /0\.6 × 0\.3/);
+  assert.equal(await page.locator('#redo').getAttribute('title'), 'Redo Edited body box Car');
+  await page.keyboard.press('Control+Shift+z');
+  assert.match(await row(page, 'Car'), /1 × 0\.5/);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+y');
+  assert.match(await row(page, 'Car'), /1 × 0\.5/);
+  await press(page, 'Edit Car');
+  await page.getByLabel('Length').fill('3');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.getByLabel('Length').inputValue(), '1');
+  await press(page, 'Cancel');
+
+  // The example is as it was, and the copy keeps its changes and their history
+  await page.locator('#examples button').filter({ hasText: 'Cart and Pendulum' }).click();
+  assert.match(await row(page, 'Car'), /0\.6 × 0\.3/);
+  assert.equal(await page.locator('#undo').isEnabled(), false);
+  // An open form is kept when another model is opened
+  await press(page, 'Edit Rod');
+  await page.getByLabel('Radius').fill('0.1');
+  await page.locator('#opened button').click();
+  assert.match(await row(page, 'Car'), /1 × 0\.5/);
+  assert.match(await row(page, 'Rod'), /Radius 0\.03/);
+  assert.equal(await page.locator('#undo').isEnabled(), true);
+  assert.equal(await page.locator('#opened button').count(), 2);
+  await page.locator('#opened button').nth(1).click();
+  assert.match(await row(page, 'Rod'), /Radius 0\.1/);
+  await step(page, 'done');
+
+  // Deleting asks first, and what was attached to a joint goes to the inertial frame.
+  await press(page, 'Delete Car');
+  await page.getByRole('dialog', { name: 'Delete Car?' }).waitFor();
+  await page.locator('#delete-no').click();
+  await page.waitForFunction(() => !document.getElementById('delete').open);
+  assert.equal(await page.locator('.component').count(), 3);
+  await press(page, 'Delete Car');
+  await page.locator('#delete-yes').click();
+  await page.getByText('Rigid Body Box (0)').waitFor();
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /^(?!.*box)/);
+  await press(page, 'Undo Deleted body box Car');
+  await page.getByText('Rigid Body Box (1)').waitFor();
+  await page.locator('#editor-back').click();
+  await press(page, 'Joints');
+  await press(page, 'Delete Cart');
+  await page.locator('#delete-yes').click();
+  await page.getByText('Prismatic (0)').waitFor();
+  assert.equal(await row(page, 'Pin'), 'Pin\nMotion axis +Z\nInitial position 0.2');
+  await step(page, 'done');
+  await press(page, 'Undo Deleted prismatic joint Cart');
+  assert.match(await row(page, 'Pin'), /Parent Cart/);
+
+  // A new component. What only the engine refuses goes back to the last good one, and Done says why.
+  await page.locator('#editor-back').click();
+  await press(page, 'Bodies');
+  await press(page, 'New Particle');
+  await page.waitForTimeout(500);
+  assert.match(await page.locator('.refusal').getAttribute('class'), /hint/);
+  await page.getByLabel('Mass').fill('2');
+  await page.getByLabel('Name').fill('Good');
+  await page.waitForFunction(() => document.querySelector('.refusal').textContent === '');
+  await step(page, 'held');
+  await page.getByLabel('Name').fill('Bad');
+  await page.locator('.refusal').getByText('sympy says no').waitFor();
+  await press(page, 'Done');
+  await page.waitForTimeout(500);
+  assert.match(await refused(page), /sympy says no/);
+  await page.getByLabel('Name').fill('Bad');
+  await press(page, 'Done');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.form').count(), 1);
+  await page.getByLabel('Name').fill('<b>B</b>');
+  await page.waitForTimeout(600);
+  assert.equal(await page.locator('#editor b').count(), 0);
+  await page.getByLabel('Name').fill('Good');
+  await press(page, 'Done');
+  await page.getByText('Particle (2)').waitFor();
+  assert.match(await page.locator('#undo').getAttribute('title'), /^Undo Created particle Good$/);
+  await step(page, 'done');
+  assert.equal(workers.length, 1, 'Python was started again');
+
+  // The other places follow: the report has the new body, and a narrower window has the editor in the place of the content
+  await show(page, 'Report');
+  await page.locator('#bodies-content').getByRole('heading', { name: 'Good' }).waitFor({ timeout: 25000 });
+  assert.equal(await page.locator('#editor').isVisible(), true);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Bodies');
+  assert.equal(await page.locator('#report').isVisible(), false);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Cart and Pendulum');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** On a phone the editor is in the place of the content. Every form fits, has a name for each input, and changes nothing when it is cancelled. */
+async function checkForms() {
+  const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
+  // While Python is still on its way
+  const { page, problems } = await open(context, await serve({ speed: 4e6 }));
+  await press(page, 'Edit the model');
+  await page.getByRole('heading', { name: 'Edit model' }).waitFor();
+  assert.equal(await page.locator('#diagram').isVisible(), false);
+  const groups = await page.locator('.editor-menu .row').allInnerTexts();
+  assert.deepEqual(groups, ['Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']);
+  let count = 0;
+  for (const group of groups) {
+    await press(page, group);
+    for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new))) {
+      await press(page, `New ${kind}`);
+      const said = await page.evaluate(() => {
+        const inputs = [...document.querySelectorAll('.form input, .form select')];
+        const page = document.getElementById('editor-page');
+        return { inputs: inputs.length, unnamed: inputs.filter((input) => !input.labels[0]?.textContent.trim()).map((input) => input.dataset.key), wide: [document.documentElement.scrollWidth - innerWidth, page.scrollWidth - page.clientWidth] };
+      });
+      assert.ok(said.inputs > 0, `${kind} has no inputs`);
+      assert.deepEqual([said.unnamed, said.wide], [[], [0, 0]], kind);
+      await press(page, 'Cancel');
+      assert.ok((await page.locator('.card-title').allInnerTexts()).some((title) => title.startsWith(`${kind} (`)));
+      count += 1;
+    }
+    await press(page, 'Back');
+  }
+  assert.equal(count, 32);
+  assert.equal(await page.locator('#undo').isEnabled(), false);
+  // The titles follow what is chosen, and a section without values is closed
+  await press(page, 'Joints');
+  await press(page, 'Edit Pin');
+  await page.getByText('Rotation Z', { exact: true }).waitFor();
+  await page.getByLabel('Motion axis').focus();
+  await page.getByLabel('Motion axis').selectOption('+X');
+  await page.getByText('Rotation X', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Motion axis').evaluate((select) => select === document.activeElement), true);
+  assert.equal(await page.getByLabel('Roll (about X)').isVisible(), false);
+  await press(page, 'Origin');
+  assert.equal(await page.getByLabel('Roll (about X)').isVisible(), true);
+  await page.getByLabel('Motion axis').selectOption('+Z');
+  await page.getByLabel('Initial position').fill('1');
+  if (shots) await page.screenshot({ path: join(shots, 'phone-form.png') });
+  // Leaving by a tab keeps the form as one change, which is calculated when Python is there
+  await page.getByRole('tab', { name: 'Diagram' }).tap();
+  assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
+  assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo Edited revolute joint Pin');
+  await step(page, 'done');
+  await show(page, 'Report');
+  await page.locator('#symbols-content').getByText(/\(0\) = 1, is the angle of the revolute joint Pin/).waitFor();
+  // A spring without a name, and a speed, whose choices come from the engine
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /dRuBbLe/);
+  await page.waitForFunction(() => document.getElementById('menu').getAttribute('aria-expanded') === 'false');
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Loads');
+  await press(page, 'Edit tKC_a->p');
+  assert.equal(await page.getByLabel('Stiffness (k)').inputValue(), 'k_y');
+  await page.getByLabel('Stiffness (k)').fill('900');
+  await press(page, 'Done');
+  await page.locator('.component').filter({ hasText: 'Stiffness (k) 900' }).waitFor();
+  await press(page, 'Back');
+  await press(page, 'Classic');
+  await press(page, 'Edit ω');
+  await page.waitForFunction(() => document.querySelector('datalist[id$=list]')?.options.length > 0, null, { timeout: 15000 });
+  await press(page, 'Cancel');
+  // What cannot be deleted stays, and the reason is said
+  await page.getByRole('button', { name: 'Delete x', exact: true }).first().click(); // (the coordinate: there is a vector x too)
+  await page.locator('#delete-yes').click();
+  await page.locator('#notice-text').getByText(/^Could not delete the coord/).waitFor();
+  assert.equal(await page.locator('.component').filter({ hasText: 'Initial 1.5' }).count() > 0, true);
+  // A model with a mesh can be edited, and its shape is still drawn
+  await page.locator('#file').setInputFiles(wedgeFile);
+  await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
+  await press(page, 'Back');
+  await press(page, 'Joints');
+  await press(page, 'Edit A');
+  await page.getByLabel('Initial position').fill('1.2');
+  await press(page, 'Done');
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 mesh body/);
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  // It can only be deleted here
+  await press(page, 'Back');
+  await press(page, 'Bodies');
+  await page.getByText('Rigid Body Mesh (1)').waitFor();
+  assert.equal(await page.getByRole('button', { name: /New Rigid Body Mesh|Edit Part/ }).count(), 0);
+  await page.locator('.component').filter({ hasText: 'Part' }).click();
+  await page.getByText('Mesh bodies cannot be edited here yet.').waitFor();
+  if (shots) await page.screenshot({ path: join(shots, 'phone-mesh.png') });
+  assert.equal(await page.locator('.form').count(), 0);
+  await press(page, 'Delete Part');
+  await page.locator('#delete-yes').click();
+  await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
+  await press(page, 'Undo Deleted body mesh Part');
+  await page.getByText('Rigid Body Mesh (1)').waitFor();
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** The simplified equations of an example, from the library in this process */
 async function equationsOf(name) {
   const { Mechanism } = await library();
@@ -1085,7 +1339,7 @@ function library() {
   })());
 }
 
-const checks = [checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkEditor, checkForms, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

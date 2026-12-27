@@ -33,6 +33,7 @@ page                                         web worker
   src/diagram/     three.js view, player         the shared MOMDYN library, as WebAssembly
   src/plots/       curves over time, as SVG
   src/equations/   the equations of motion, as text
+  src/editor/      the panel of the editor, its pages and forms
   src/report/      the other sections of the report, and its buttons
   src/files/       opens .mbdz and JSON
   src/engine/client.ts   <-- messages -->
@@ -43,6 +44,8 @@ page                                         web worker
 - GitHub Pages cannot send the headers that shared memory needs, so Python cannot be interrupted. Stopping a calculation ends the worker and starts another.
 - The layout, the words and the icons are those of the Android app: a list of models, and a floating bar with two tabs, the diagram and the report. The page follows the light or dark setting of the system.
 - The report is written while it is open, one thing after the other in the worker: symbols, the equations as they were derived, points, bodies, loads, frames, and last the simplifying. What arrives does not move what is being read (`src/report/place.ts`).
+- The rules of editing are those of the shared library (`Editor` and `rules`), which run on the page. A change is made at once. Whether the engine can make the model is asked in the worker, and the change is taken back if it cannot. While a form is open only the diagram follows.
+- An example that is edited becomes a copy under "My models". Each model keeps its changes and their history while the page is open.
 - `public/sw.js` keeps the large files in the browser, because GitHub Pages lets them expire after ten minutes.
 
 Rules: text of a model is never run as code and never put in the page as HTML, because models can come from strangers. Nothing is loaded from or sent to another site. The page's content security policy enforces this for the page, not for the worker, and the browser test checks both. There are no accounts and no tracking, and models stay on the device.
@@ -88,7 +91,6 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 3. **Plots** (done): the coordinates, speeds and sensors over time, with a marker that goes with the diagram
 4. **Equations of motion** (done): shown as they are derived, then simplified one entry at a time.
 5. **The layout of the phone apps**: the bar with the tabs, the list, and their three examples beside ours, and the full report (done)
-6. The editor
-7. Export as a Python script
-8. Saving models in the browser
-9. Help
+6. **The editor**: components with their forms, undo and redo (done), then settings, export, help and warnings
+7. Saving models in the browser
+8. Help

@@ -15,10 +15,11 @@ import { coordinatesAt, Player } from './diagram/player';
 import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
+import { MESH, OPTIONS } from './editor/pages';
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState, RequestName, Requests } from './engine/protocol';
-import type { Editor, Outcome } from './engine/momdyn';
+import type { Change, Editor } from './engine/momdyn';
 import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
@@ -398,21 +399,22 @@ examples.forEach((model) => list(model, $('examples'), 'description'));
 // the model of it.
 type Library = typeof import('./engine/momdyn');
 let library: Library | null = null; // there when the editor is open
-/** The editor of a model, with its history, and the changes that the engine could make */
-const edits = new Map<Model, { editor: Editor; made: Set<number> }>();
+/** The editor of a model, with its history, the changes that the engine could make, and the definition that the model has, as the editor writes it */
+interface Edits { editor: Editor; made: Set<number>; kept: string }
+const edits = new Map<Model, Edits>();
 
-function edit(): { editor: Editor; made: Set<number> } {
+function edit(): Edits {
   let mine = edits.get(current);
   if (!mine) {
     const editor = new library!.Editor(current.definition);
-    mine = { editor, made: new Set([editor.change]) }; // (the model as it was opened is never taken back)
+    mine = { editor, made: new Set([editor.change]), kept: editor.definition }; // (the model as it was opened is never taken back)
     edits.set(current, mine);
   }
   return mine;
 }
 
 /** The model is another one after a change, an undo, or a change that was taken back */
-function follow({ definition }: Outcome): void {
+function follow({ definition }: Change): void {
   const { editor } = edit();
   generation += 1;
   live = JSON.parse(definition) as Definition;
@@ -429,7 +431,14 @@ function follow({ definition }: Outcome): void {
 }
 
 /** Makes a change. Gives why it was refused. */
-function change(outcome: Outcome | null): string | null {
+function change(make: () => Change | null): string | null {
+  let outcome: Change | null;
+  try {
+    outcome = make();
+  } catch (error) {
+    console.warn(error); // (a mistake of ours: the model is as it was)
+    return 'Something went wrong, and the change was not made.';
+  }
   if (!outcome) return null;
   if (!outcome.applied) return outcome.reason ?? 'The change could not be made.';
   notice(null);
@@ -439,11 +448,13 @@ function change(outcome: Outcome | null): string | null {
 
 /** The changes are the model's from now on. Those of an example make a copy of it, and the example stays as it was. */
 function keep(): void {
-  if (JSON.stringify(live) === JSON.stringify(current.definition)) return;
+  const mine = edit();
+  if (mine.editor.definition === mine.kept) return;
+  mine.kept = mine.editor.definition;
   if (examples.includes(current)) {
     const { name, meshes } = current;
     const copy: Model = { definition: live, ...(name !== undefined && { name }), ...(meshes && { meshes }) };
-    edits.set(copy, edits.get(current)!);
+    edits.set(copy, mine);
     edits.delete(current);
     current = copy;
     list(copy, $('opened'), 'account_box', true);
@@ -459,10 +470,11 @@ function takeBack(reason: string): void {
   if (!mine || mine.made.has(mine.editor.change)) return;
   const outcome = mine.editor.refuse(mine.editor.change, reason);
   if (!outcome) return;
-  const isSaid = editorPanel.refuse(reason);
+  const why = outcome.reason ?? reason;
+  const isSaid = editorPanel.refuse(why);
   follow(outcome);
-  if (!isSaid) notice(reason);
-  settle(reason);
+  if (!isSaid) notice(why);
+  settle(why);
 }
 
 /** Those who wait for what the engine says of the last change */
@@ -486,7 +498,7 @@ function describeHistory(): void {
 function step(name: 'undo' | 'redo'): void {
   const editor = edits.get(current)?.editor;
   if (!editor || editor.isEditing) return;
-  const reason = change(editor[name]());
+  const reason = change(() => editor[name]());
   if (reason) notice(reason);
 }
 setIcon($('undo'), 'undo');
@@ -503,7 +515,7 @@ document.addEventListener('keydown', (event) => {
   step(name);
 });
 
-const typeOf = (kind: string) => library!.rules.forms().find(({ form }) => form === kind)!.type;
+const typeOf = (kind: string) => kind === MESH ? 'body_mesh' : library!.rules.forms().find(({ form }) => form === kind)!.type;
 
 /** The form for a new component, or for the one with a name. What it says is always made to the model as it was when it opened. */
 function componentForm(kind: string, name: string | null, done: () => void): ComponentForm {
@@ -518,14 +530,14 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   return new ComponentForm(kind, name, {
     fields,
     sections: (texts) => rules.formSections(kind, texts),
-    names: (of) => rules.pickerNames(definition, of, { keys }) ?? [],
+    names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
     speedChoices,
     colors: () => rules.bodyColors(),
-    optionTitle: (key, value) => (key === 'point' && value === '' && hasParent ? 'Where the parent is' : value),
-    apply: (values) => change(name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
+    optionTitle: (key, value) => (key === 'point' && value === '' && hasParent ? 'Where the parent is' : OPTIONS[key]?.[value] ?? value),
+    apply: (values) => change(() => name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
     checked: () => (engine.state.step === 'ready' && prepared !== generation ? new Promise((resolve) => waitingForCheck.push(resolve)) : Promise.resolve(null)),
     commit: () => endForm(() => editor.commitSession()),
-    cancel: () => endForm(() => { change(editor.cancelSession()); }),
+    cancel: () => endForm(() => { change(() => editor.cancelSession()); }),
   }, done);
 }
 /** The form is closed: what waited for it is calculated now */
@@ -552,9 +564,10 @@ const isBeside = matchMedia('(min-width: 1200px)');
 const editorPanel = new EditorPanel($('editor'), {
   model: () => ({ definition: live, keys: edit().editor.keys }),
   rows: (definition, kind, keys) => library!.rules.rows(definition, kind, keys),
+  say: notice,
   form: componentForm,
   remove: async (kind, name) => {
-    const reason = change(edit().editor.delete(typeOf(kind), name));
+    const reason = change(() => edit().editor.delete(typeOf(kind), name));
     if (reason) notice(reason);
   },
   page: () => null,
@@ -618,6 +631,8 @@ function notice(text: string | null): void {
   $('notice-text').textContent = text;
   $('notice').hidden = text === null;
 }
+// (the editor ends above the message, where it is in the place of the content)
+new ResizeObserver(() => $('content').style.setProperty('--notice', `${$('notice').offsetHeight ? $('notice').offsetHeight + 12 : 0}px`)).observe($('notice'));
 setIcon($('notice-close'), 'close');
 $('notice-close').addEventListener('click', () => notice(null));
 

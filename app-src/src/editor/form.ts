@@ -40,6 +40,7 @@ export class ComponentForm implements FormPage {
   private readonly open = new Map<string, boolean>();
   private readonly body = html('div', 'form-body');
   private readonly refusal = html('p', 'refusal');
+  private readonly finishing = html('button', 'filled-button', 'Done');
   private structure = '';
   private made = '{}';
   private pause = 0;
@@ -54,14 +55,13 @@ export class ComponentForm implements FormPage {
       this.texts.set(field.key, shown(field));
       this.inputs.set(field.key, this.input(field));
     }
-    this.refusal.setAttribute('role', 'alert');
+    this.refusal.setAttribute('role', 'status');
     const cancel = html('button', 'text-button', 'Cancel');
     cancel.type = 'button';
     cancel.addEventListener('click', () => this.cancel());
-    const finish = html('button', 'filled-button', 'Done');
-    finish.type = 'submit';
+    this.finishing.type = 'submit';
     this.element.noValidate = true;
-    this.element.append(this.body, html('div', 'form-foot', this.refusal, html('div', 'dialog-buttons', cancel, finish)));
+    this.element.append(this.body, html('div', 'form-foot', this.refusal, html('div', 'dialog-buttons', cancel, this.finishing)));
     this.element.addEventListener('submit', (event) => { event.preventDefault(); void this.finish(); });
     this.element.setAttribute('aria-label', this.title);
     this.arrange();
@@ -77,8 +77,11 @@ export class ComponentForm implements FormPage {
   }
 
   private tell(reason: string | null): void {
-    // (what a new component still lacks is not an error before anything was typed)
-    this.refusal.textContent = this.isTouched ? reason ?? '' : '';
+    if (this.refusal.textContent !== (reason ?? '')) this.refusal.textContent = reason ?? '';
+    // What a new component still lacks is a hint, and not an error, before anything was typed. Done can be pressed all the same: it may have
+    // been completed within the pause.
+    this.refusal.classList.toggle('hint', !this.isTouched);
+    this.finishing.classList.toggle('unready', reason !== null);
   }
 
   private get values(): Arguments { return changedValues(this.opened, this.texts); }
