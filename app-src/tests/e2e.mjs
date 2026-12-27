@@ -1121,12 +1121,12 @@ async function checkEditor() {
   await page.getByText('My models').waitFor();
   await step(page, 'done');
   assert.equal(await row(page, 'Car'), 'Car\n1 × 0.5 × 0.4\nDensity 25');
-  assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo Edited body box Car');
+  assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo Edited rigid body box Car');
   assert.equal(await page.locator('#play').isEnabled(), true);
   // The shortcuts, which are the field's own in a field
   await page.keyboard.press('Control+z');
   assert.match(await row(page, 'Car'), /0\.6 × 0\.3/);
-  assert.equal(await page.locator('#redo').getAttribute('title'), 'Redo Edited body box Car');
+  assert.equal(await page.locator('#redo').getAttribute('title'), 'Redo Edited rigid body box Car');
   await page.keyboard.press('Control+Shift+z');
   assert.match(await row(page, 'Car'), /1 × 0\.5/);
   await page.keyboard.press('Control+z');
@@ -1165,7 +1165,7 @@ async function checkEditor() {
   await page.getByText('Rigid Body Box (0)').waitFor();
   await step(page, 'done');
   assert.match(await page.locator('#diagram').getAttribute('aria-label'), /^(?!.*box)/);
-  await press(page, 'Undo Deleted body box Car');
+  await press(page, 'Undo Deleted rigid body box Car');
   await page.getByText('Rigid Body Box (1)').waitFor();
   await page.locator('#editor-back').click();
   await press(page, 'Joints');
@@ -1297,7 +1297,7 @@ async function checkForms() {
   // What cannot be deleted stays, and the reason is said
   await page.getByRole('button', { name: 'Delete x', exact: true }).first().click(); // (the coordinate, which a speed is made of: there is a vector x too)
   await page.locator('#delete-yes').click();
-  await page.locator('#notice-text').getByText(/^Could not delete the coord/).waitFor();
+  await page.locator('#notice-text').getByText(/^Could not delete the generalized coordinate/).waitFor();
   assert.equal(await page.locator('.component').filter({ hasText: 'Initial 1.5' }).count() > 0, true);
   // A parameter that others use can be deleted
   await press(page, 'Delete k_y');
@@ -1320,6 +1320,7 @@ async function checkForms() {
   await press(page, 'Back');
   await press(page, 'Bodies');
   await page.getByText('Rigid Body Mesh (1)').waitFor();
+  assert.equal(await row(page, 'Part'), 'Part\nParent A\nAttach at mesh_origin\nDensity 1000'); // (and not its file or its measurements)
   assert.equal(await page.getByRole('button', { name: /New Rigid Body Mesh|Edit Part/ }).count(), 0);
   await page.locator('.component').filter({ hasText: 'Part' }).click();
   await page.getByText('Mesh bodies cannot be edited here yet.').waitFor();
@@ -1328,7 +1329,7 @@ async function checkForms() {
   await press(page, 'Delete Part');
   await page.locator('#delete-yes').click();
   await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
-  await press(page, 'Undo Deleted body mesh Part');
+  await press(page, 'Undo Deleted rigid body mesh Part');
   await page.getByText('Rigid Body Mesh (1)').waitFor();
   assert.deepEqual(problems, []);
   await context.close();

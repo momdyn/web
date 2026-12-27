@@ -51,7 +51,7 @@ export interface Section {
 }
 export type Namespace = 'symbols' | 'frames' | 'points' | 'vectors' | 'bodies' | 'loads' | 'sensors';
 /** The keys are those of the forms, with the way to a value that is inside another: `origin.x`, `dof.0.rate`. An empty value takes its default. */
-export type Arguments = Record<string, string | number | boolean | null>;
+export type Arguments = Record<string, string | number | boolean | object | null>;
 /** The keys of the components, from `Mechanism.keys` */
 export type Keys = (string | null)[];
 
@@ -117,6 +117,10 @@ export interface Change {
  * `values` are those of `rules.create` and `rules.edit`, or the texts of the fields as they were typed: a number where a quantity goes becomes a
  * number, and `q(t)` becomes `q`. For an edit, send only the fields that differ from what the form opened with, so that the others stay as they are
  * stored. When `parent` changes, send `point` too, also if it is empty, or it is left out. A name is the key of the component (`rules.rows` with `keys`).
+ *
+ * A mesh body (`body_mesh`) has its file and its measurements in `mesh` and `properties`, as objects or as the text that `rules.formFields` gives. They are
+ * never shown: `rules.formSections` leaves them out, and of the ways to give the mass the one that `mass_source` does not choose. What an edit does not
+ * say about them stays exactly as it was. Send `mass_source` with the fields of the mass, and the editor empties those of the other way.
  *
  * A form that changes the model as it is typed in is a session. Each call in it has the whole form, with the name that the component had when the
  * form opened, and is made to the model as it was then: what an earlier call did, and the later one does not say, is gone. When the form closes, all
