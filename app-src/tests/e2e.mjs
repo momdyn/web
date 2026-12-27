@@ -1,9 +1,10 @@
 // Opens the built app in Chromium, on a desktop and a phone size, and says how long it takes.
 //   npm run build && npm run e2e [folder for the screenshots]
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
+import { Readable, Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -15,29 +16,41 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
-let requests = [];
-let broken = null;
-const server = createServer((request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
-  requests.push(path);
-  let file = join(site, path);
-  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-  if (!existsSync(file) || (broken && path.includes(broken))) return response.writeHead(404).end();
-  const type = TYPES[extname(file)] ?? 'application/octet-stream';
-  const zipped = /text|json|wasm/.test(type);
-  response.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=600', ...(zipped && { 'content-encoding': 'gzip' }) });
-  const stream = createReadStream(file);
-  (zipped ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(response);
-});
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const url = `http://127.0.0.1:${server.address().port}/app/`;
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. */
+async function serve(options = {}) {
+  const requests = [];
+  const server = createServer((request, response) => {
+    const path = normalize(decodeURIComponent(new URL(request.url, 'http://x').pathname));
+    requests.push(path);
+    let file = join(site, path);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (!existsSync(file) || (options.broken && path.includes(options.broken))) return response.writeHead(404).end();
+    const type = TYPES[extname(file)] ?? 'application/octet-stream';
+    const isSlow = options.speed && path.includes('/vendor/');
+    const isZipped = /text|json|wasm/.test(type) && !isSlow;
+    response.writeHead(200, { 'content-type': type, 'cache-control': 'max-age=600', ...(isZipped && { 'content-encoding': 'gzip' }) });
+    let stream = createReadStream(file);
+    if (options.stuck && path.endsWith('/momdyn.mjs')) {
+      const solve = "solve() { this.#ask('solve'); }";
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.includes(solve));
+      stream = Readable.from([text.replace(solve, "solve() { if (this.keys.includes('Upper')) { const t = Date.now(); while (Date.now() - t < 30000); } this.#ask('solve'); }")]);
+    }
+    if (isSlow) stream = stream.pipe(new Transform({ transform(chunk, _, done) { setTimeout(done, (1000 * chunk.length) / options.speed, null, chunk); } }));
+    (isZipped ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(response);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { options, requests, url: `http://127.0.0.1:${server.address().port}/app/` };
+}
 
 const browser = await chromium.launch();
 const mark = (page, name) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime, name);
-const step = (page, name, timeout = 60000) => page.waitForFunction((n) => document.getElementById('engine').dataset.step === n, name, { timeout });
+const step = (page, name, timeout = 25000) => page.waitForFunction((n) => document.getElementById('engine').dataset.step === n, name, { timeout });
 
-async function open(context) {
+async function open(context, { url }) {
   const page = await context.newPage();
+  const workers = [];
+  page.on('worker', (worker) => workers.push(worker));
   page.setDefaultTimeout(10000);
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error' || /Content.Security/.test(m.text())) problems.push(m.text()); });
@@ -45,7 +58,7 @@ async function open(context) {
   page.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(url.slice(0, -4))) problems.push(`asked another site: ${r.url()}`); });
   await page.goto(url);
   await page.waitForFunction(() => !document.getElementById('play').disabled && Number(document.getElementById('diagram').dataset.objects) > 0);
-  return { page, problems };
+  return { page, problems, workers };
 }
 
 /** How many colors the diagram has, as it is on the screen: an empty one has few */
@@ -65,8 +78,9 @@ async function colors(page) {
 }
 
 async function check(name, options) {
+  const server = await serve();
   const context = await browser.newContext(options);
-  const { page, problems } = await open(context);
+  const { page, problems } = await open(context, server);
   const wide = page.viewportSize().width >= 840;
   assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
   assert.equal(await page.getByRole('button', { name: /Cart and Pendulum/ }).isVisible(), wide);
@@ -119,11 +133,11 @@ async function check(name, options) {
   if (shots) await page.screenshot({ path: join(shots, `${name}-box.png`) });
 
   // A second visit takes Python from the browser
-  requests = [];
+  server.requests.length = 0;
   await page.close();
-  const again = await open(context);
+  const again = await open(context, server);
   await step(again.page, 'done');
-  assert.deepEqual(requests.filter((r) => r.includes('/vendor/')), [], 'Python was asked for again');
+  assert.deepEqual(server.requests.filter((r) => r.includes('/vendor/')), [], 'Python was asked for again');
   times.simulatedAgain = await mark(again.page, 'simulated');
   assert.deepEqual([...problems, ...again.problems], []);
   await context.close();
@@ -134,25 +148,28 @@ const desktop = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const seconds = (times) => Object.fromEntries(Object.entries(times).map(([k, v]) => [k, `${(v / 1000).toFixed(2)} s`]));
 // One after the other, so that the times are not those of two at once
-console.log('desktop, light', seconds(await check('desktop-light', { ...desktop, colorScheme: 'light' })));
-console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorScheme: 'dark' })));
+if (!process.env.ONLY) console.log('desktop, light', seconds(await check('desktop-light', { ...desktop, colorScheme: 'light' })));
+if (!process.env.ONLY) console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorScheme: 'dark' })));
 
-// Python that cannot be loaded leaves the diagram as it is, says so, and can be tried again. The choice of theme is kept.
-{
-  broken = 'packages.zip';
+const simulations = (page) => page.evaluate(() => performance.getEntriesByName('simulated').length);
+const choose = (page, name) => page.getByRole('button', { name }).click();
+
+/** Python that cannot be loaded leaves the diagram as it is, says so, and can be tried again. The choice of theme is kept. */
+async function checkFailure() {
+  const server = await serve({ broken: 'packages.zip' });
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
-  const { page } = await open(context);
+  const { page } = await open(context, server);
   await step(page, 'failed');
   await page.getByText('Python could not be started').waitFor();
   assert.equal(await page.locator('#play').isEnabled(), true);
-  broken = null;
+  server.options.broken = null;
   await page.getByRole('button', { name: 'Try again' }).click();
   await step(page, 'done');
   // Two models one right after the other: the last one stays
-  await page.getByRole('button', { name: /Tumbling Box/ }).click();
-  await page.getByRole('button', { name: /Double Pendulum/ }).click();
+  await choose(page, /Tumbling Box/);
+  await choose(page, /Double Pendulum/);
+  await page.waitForFunction(() => /2 cylinders/.test(document.getElementById('diagram').getAttribute('aria-label')));
   await step(page, 'done');
-  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /2 cylinders/);
   assert.equal(await page.locator('h1').textContent(), 'Double Pendulum');
   await page.getByRole('button', { name: 'Theme' }).click();
   await page.locator('wa-dropdown-item[value=dark]').click();
@@ -164,7 +181,53 @@ console.log('phone, dark', seconds(await check('phone-dark', { ...phone, colorSc
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains('wa-dark')), true);
   await context.close();
 }
+
+/** Choosing other models while Python is on its way does not start it again, and only the last one is calculated */
+async function checkSlow() {
+  const server = await serve({ speed: 1.5e6 });
+  const context = await browser.newContext(desktop);
+  const { page, problems, workers } = await open(context, server);
+  for (const name of [/Double Pendulum/, /Cart and Pendulum/, /Tumbling Box/]) {
+    await page.waitForTimeout(800);
+    await choose(page, name);
+  }
+  assert.equal(await mark(page, 'engine-ready'), undefined, 'Python was there too early for this check');
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  assert.equal(workers.length, 1, 'Python was started again');
+  assert.equal(await simulations(page), 1, 'more than the last model was simulated');
+  assert.equal(server.requests.filter((r) => r.endsWith('pyodide.asm.wasm')).length, 1);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A long calculation is stopped when another model is opened, and those that were opened between are left out */
+async function checkStuck() {
+  const context = await browser.newContext(desktop);
+  const { page, problems, workers } = await open(context, await serve({ stuck: true }));
+  await step(page, 'done');
+  await choose(page, /Double Pendulum/);
+  await page.waitForFunction(() => /2 cylinders/.test(document.getElementById('diagram').getAttribute('aria-label')));
+  await page.waitForTimeout(2000);
+  assert.equal(workers.length, 1, 'a calculation for the model that is open was stopped');
+  const began = Date.now();
+  await choose(page, /Cart and Pendulum/);
+  await choose(page, /Tumbling Box/);
+  await page.waitForFunction(() => /1 box/.test(document.getElementById('diagram').getAttribute('aria-label')), null, { timeout: 20000 });
+  await step(page, 'done');
+  assert.ok(Date.now() - began < 20000, 'it waited for the long calculation');
+  assert.equal(workers.length, 2);
+  assert.equal(await simulations(page), 2);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkFailure, checkSlow, checkStuck].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
+const results = await Promise.allSettled(checks.map((check) => check()));
 await browser.close();
-server.close();
-console.log('All checks passed');
-process.exit(0);
+let failed = 0;
+results.forEach(({ status, reason }, i) => {
+  console.log(`${checks[i].name}: ${status === 'fulfilled' ? 'passed' : 'FAILED'}`);
+  if (status === 'rejected') { failed += 1; console.error(reason); }
+});
+process.exit(failed ? 1 : 0);

@@ -15,9 +15,6 @@ export class Engine {
 
   constructor(private readonly onState: (state: EngineState) => void) {}
 
-  /** Whether something was asked that has not been answered */
-  get isBusy(): boolean { return this.waiting.size > 0; }
-
   start(): void {
     if (this.worker) return;
     const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: new URL('vendor/', document.baseURI).href });
@@ -52,6 +49,7 @@ export class Engine {
   restart(): void {
     this.worker?.terminate();
     this.worker = null;
+    this.set({ step: 'idle' });
     this.refuse('stopped', 'The calculation was stopped');
     this.start();
   }

@@ -105,17 +105,24 @@ function open(example: Example): void {
     seek.disabled = play.disabled = true;
     $('time').textContent = '';
   }
-  if (engine.state.step === 'idle') return; // it is calculated when the engine starts
-  // A short calculation that still runs is waited for. A long one is stopped, which costs a new start of Python.
-  if (engine.isBusy) {
-    const mine = generation;
-    setTimeout(() => {
-      if (mine !== generation || !isWaiting) return;
-      engine.restart();
-      void calculate();
-    }, 1500);
-  }
-  void calculate();
+  requestCalculation();
+}
+
+/** The calculation that runs: for which opening of a model, and since when */
+let running: { generation: number; since: number } | null = null;
+const PATIENCE = 1500;
+
+/**
+ * Calculates the model that is open, once Python is there: until then nothing is asked, and `describeEngine` calls this again.
+ * A calculation for an earlier model is waited for if it is short. A long one is stopped, which costs a new start of Python.
+ */
+function requestCalculation(): void {
+  if (engine.state.step !== 'ready') return;
+  if (!running) return void calculate();
+  const earlier = running;
+  setTimeout(() => {
+    if (running === earlier && earlier.generation !== generation) engine.restart();
+  }, Math.max(0, earlier.since + PATIENCE - performance.now()));
 }
 
 function showScene(scene: SceneDescription, keepsView = false): void {
@@ -132,18 +139,16 @@ function playable(simulation: Motion, goesOn = false): void {
   seek.disabled = play.disabled = false;
 }
 
-let isWaiting = false; // for the worker to come to the model that is open
 /** The diagram, the equations, and the simulation of the model that is open. A recording is shown until they are there. */
 async function calculate(): Promise<void> {
   const mine = generation;
+  running = { generation: mine, since: performance.now() };
   const isRecorded = current.recording !== undefined;
   const isStale = () => mine !== generation;
   try {
-    isWaiting = true;
     working('Preparing the diagram');
     const { scene } = await engine.ask('open', { definition: current.definition });
     if (isStale()) return;
-    isWaiting = false;
     showScene(scene, isRecorded);
     if (isRecorded) player.seek(player.time);
     working('Generating the equations of motion');
@@ -159,9 +164,11 @@ async function calculate(): Promise<void> {
     performance.mark('simulated');
   } catch (error) {
     if (isStale() || engine.state.step === 'failed' || (error instanceof EngineError && error.kind === 'stopped')) return;
-    isWaiting = false;
     const message = error instanceof Error ? error.message : String(error);
     pill('refused', message, message);
+  } finally {
+    running = null;
+    if (isStale()) requestCalculation(); // for the last model that was opened meanwhile, and none before it
   }
 }
 $('examples').append(...examples.map((example) => {
@@ -219,14 +226,13 @@ function describeEngine(state: EngineState): void {
     case 'idle': return pill('working', 'Waiting to start Python');
     case 'downloading': return pill('working', 'Loading Python', '', state.part);
     case 'loading': return pill('working', 'Loading the symbolic math');
-    case 'ready': return pill('working', 'Preparing the diagram', `Python ${state.python}, sympy ${state.sympy}, in ${state.seconds.toFixed(1)} s`);
+    case 'ready':
+      pill('working', 'Preparing the diagram', `Python ${state.python}, sympy ${state.sympy}, in ${state.seconds.toFixed(1)} s`);
+      return requestCalculation();
     case 'failed': return pill('failed', 'Python could not be started', state.message);
   }
 }
-$('retry').addEventListener('click', () => {
-  engine.restart();
-  void calculate();
-});
+$('retry').addEventListener('click', () => engine.restart());
 
 /** Keeps the files of Python in the browser, as GitHub Pages lets them expire after ten minutes */
 async function keepFiles(): Promise<void> {
@@ -243,8 +249,5 @@ describeEngine(engine.state);
 open(examples[0]!);
 requestAnimationFrame(() => {
   performance.mark('usable');
-  setTimeout(() => void keepFiles().then(() => {
-    engine.start();
-    void calculate();
-  }));
+  setTimeout(() => void keepFiles().then(() => engine.start()));
 });
