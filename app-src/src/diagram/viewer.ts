@@ -1,6 +1,7 @@
 // The 3D view: it draws only when something has changed, so a still diagram costs nothing.
 import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Sphere, Spherical, Texture, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Triangles } from '../files/stl';
 import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
 import { put, shape } from './shapes';
 
@@ -43,12 +44,12 @@ export class Viewer {
   }
 
   /** Shows a model. [keepsView] leaves the camera where it is, for a model that was shown already. */
-  show(description: SceneDescription, approximateSize: number, gravity: string | undefined, keepsView = false): void {
+  show(description: SceneDescription, approximateSize: unknown, gravity: string | undefined, meshes?: Map<string, Triangles>, keepsView = false): void {
     const kinematics = new Kinematics(description);
-    const scale = approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
+    const scale = typeof approximateSize === 'number' && approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
     this.clear();
     this.kinematics = kinematics;
-    this.parts = description.objects.map((item) => [item, shape(item, scale)]);
+    this.parts = description.objects.map((item) => [item, shape(item, scale, meshes)]);
     this.model.add(...this.parts.map(([, object]) => object));
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
     this.reach.makeEmpty();

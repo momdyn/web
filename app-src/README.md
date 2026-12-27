@@ -11,7 +11,7 @@ Needs Node 22.
 ```
 npm ci
 npm run dev                    # while working on it
-npm test                       # the motion of the diagram, and playing
+npm test                       # the motion of the diagram, playing, and reading files
 npm run build                  # checks the types and writes ../app/
 npm run e2e [folder]           # opens the built app in Chromium, desktop and phone size; screenshots go to the folder. Needs Playwright.
 ```
@@ -41,6 +41,20 @@ page                                         web worker
 
 Rules: text of a model is never run as code and never put in the page as HTML, because models can come from strangers. Nothing is loaded from or sent to another site. The page's content security policy enforces this for the page, not for the worker, and the browser test checks both. There are no accounts and no tracking, and models stay on the device.
 
+## Files
+
+`src/files/` reads the `.mbdz` files of the apps, and the JSON of a definition. It treats a file as something from a stranger:
+
+- Only `manifest.json`, `model.json` and the shapes that the bodies refer to are unpacked. Their checksums, sizes and SHA-256 are checked.
+- There are limits on the file (256 MB), the number of entries (10,000), what is unpacked (256 MB, and 64 MB for a mesh) and the triangles (2 million). Unpacking stops at the size that the archive gives.
+- Unsafe or double names, encryption, and zip64 are refused.
+- The definition goes through the shared library, which also brings an older schema up to date. Its messages are shown as text.
+- A file that cannot be read leaves the model that is open as it is.
+
+The shape of a mesh body is drawn from the plain copy (binary STL) that the apps put in the archive, in the color of the body. Materials, textures and other formats are not read. Without that copy a box is drawn, and the page says so.
+
+The tests make their own files (`tests/archives.mjs`). Never commit a model of a user.
+
 ## Browsers
 
 To calculate, the app needs **Safari 18.2 (iOS 18.2), Chrome 119 or Firefox 120**, or newer. An older one is told so before the download, and still plays the recorded example (`src/engine/support.ts`).
@@ -62,7 +76,7 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 ## Milestones
 
 1. **A thin slice** (done): the page opens an example, makes its equations of motion, simulates it and plays it in 3D, all in the browser.
-2. Opening `.mbdz` files and their JSON
+2. **Opening files** (done): `.mbdz` files and their JSON, by a button or by dropping them on the page. Opened files are kept until the page is closed.
 3. Plots
 4. Equations of motion and the report
 5. The editor

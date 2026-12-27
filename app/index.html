@@ -12,17 +12,25 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-B8IJUbH8.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DPPJvH55.css">
+  <script type="module" crossorigin src="./assets/index-D2Mp-hq0.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CvnaBeEW.css">
 </head>
 <body>
   <div id="app">
     <aside id="sidebar" aria-label="Models">
       <div id="models">
         <div class="brand"><img src="./assets/favicon-CdteaPEY.png" alt="" width="40" height="40"><div><strong>MOMDYN</strong><span>Mobile Multibody Dynamics</span></div></div>
+        <button id="open-file" class="filled-button" type="button"><span class="icon"></span>Open a file</button>
+        <input id="file" type="file" class="hidden" tabindex="-1" aria-hidden="true">
+        <p class="note">A .mbdz or .json model of the MOMDYN apps. You can also drop it on the page. It stays in your browser and is sent nowhere.</p>
+        <div id="opened-section" hidden>
+          <h2>Opened files</h2>
+          <ul id="opened" class="card"></ul>
+          <p class="note">They are here until this page is closed or loaded again.</p>
+        </div>
         <h2>Examples</h2>
         <ul id="examples" class="card"></ul>
-        <p class="note">Preview. The equations are made and solved in your browser. Opening your own models comes next.</p>
+        <p class="note">Preview. The equations are made and solved in your browser.</p>
         <p class="note"><a href="licenses.txt">Licenses</a></p>
       </div>
     </aside>
@@ -45,8 +53,10 @@
         <div id="engine" role="status">
           <span id="engine-icon" class="icon"></span>
           <div><span id="engine-text">Waiting to start Python</span><wa-progress-bar id="engine-bar" label="Starting Python" indeterminate></wa-progress-bar></div>
+          <button id="stop" type="button" class="text-button" hidden>Stop</button>
           <button id="retry" type="button" class="text-button" hidden>Try again</button>
         </div>
+        <div id="notice" role="alert" hidden><p id="notice-text"></p><button id="notice-close" class="icon-button" type="button" aria-label="Close the message"></button></div>
         <div id="controls">
           <p id="time" aria-hidden="true">0.00 / 0.00</p>
           <div class="row">
@@ -63,6 +73,7 @@
       </div>
     </main>
   </div>
+  <div id="drop" aria-hidden="true" hidden><p>Drop a .mbdz or .json file to open it</p></div>
   <noscript>MOMDYN needs JavaScript.</noscript>
 </body>
 </html>

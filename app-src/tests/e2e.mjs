@@ -8,6 +8,7 @@ import { Readable, Transform } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 import assert from 'node:assert/strict';
+import { mbdz, sha256, wedge, wedgeModel } from './archives.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const site = fileURLToPath(new URL('../../', import.meta.url));
@@ -266,7 +267,110 @@ async function checkCompile() {
   await context.close();
 }
 
-const checks = [checkFailure, checkSlow, checkStuck, checkOld, checkCompile].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
+const wedgeName = `${sha256(wedge())}.stl`;
+const wedgeFile = { name: 'wedge.mbdz', mimeType: '', buffer: mbdz(wedgeModel(), { [`assets/${wedgeName}`]: wedge() }) };
+const jsonFile = (name, value) => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) });
+
+/** Files of the apps are opened, by choosing or dropping them, and what is wrong with others is said */
+async function checkFiles() {
+  const server = await serve();
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems } = await open(context, server);
+  const title = () => page.locator('h1').textContent();
+  const isDrawn = (words) => page.waitForFunction((w) => document.getElementById('diagram').getAttribute('aria-label').includes(w), words);
+
+  // While Python is still on its way
+  await page.locator('#file').setInputFiles(wedgeFile);
+  await isDrawn('1 mesh body');
+  await step(page, 'done');
+  assert.equal(await title(), 'Wedge');
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  assert.equal(await page.locator('#opened button').textContent(), 'Wedge<img src=x onerror=alert(1)>');
+  assert.equal(await page.locator('#opened img').count(), 0);
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-file.png') });
+  const withShape = await page.locator('#diagram').screenshot();
+
+  // What cannot be read leaves the model as it is
+  for (const [file, message] of [
+    [{ ...wedgeFile, buffer: wedgeFile.buffer.subarray(0, 700) }, /incomplete or damaged/],
+    [{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from([1, 2, 3]) }, /not a MOMDYN model/],
+    [{ name: 'model.py', mimeType: 'text/plain', buffer: Buffer.from('import mechanism') }, /Python script/],
+    [jsonFile('new.json', { ...wedgeModel(), schema: 3 }), /newer version of MOMDYN \(model format 3\)/],
+    [jsonFile('odd.json', { schema: 2, components: [{ type: 'rocket', args: {} }] }), /could not be read/],
+  ]) {
+    await page.locator('#file').setInputFiles(file);
+    await page.locator('#notice-text').getByText(message).waitFor();
+    assert.equal(await title(), 'Wedge');
+    assert.equal(await page.locator('#engine').getAttribute('data-step'), 'done');
+  }
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-refused.png') });
+  await page.getByRole('button', { name: 'Close the message' }).click();
+  assert.equal(await page.locator('#opened button').count(), 1);
+
+  // Without the shape there is a box, and a message
+  await page.locator('#file').setInputFiles(jsonFile('box.json', wedgeModel()));
+  await page.getByText('does not have a shape that can be drawn for Part').waitFor();
+  await step(page, 'done');
+  await page.getByRole('button', { name: 'Close the message' }).click();
+  assert.ok(!withShape.equals(await page.locator('#diagram').screenshot()), 'the shape was drawn as a box');
+
+  // The older schema, dropped on the page
+  const old = { schema: 1, settings: { model_name: 'Old', time_duration: 1, gravity_method: 'Uniform', gravity_constant: 9.81, gravity_direction: '-Y' }, components: [
+    { type: 'revolute_joint', args: { name: 'A', axis: '+Z', initial_t0: 0.5 } }, { type: 'particle', args: { name: 'P', ref_point_key: 'origin', mass: 1 } },
+    { type: 'body_box', args: { name: 'B', ref_frame_key: 'A', density: 100, length: 1, width: 0.1, height: 0.1 } }] };
+  await page.evaluate((text) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([text], 'old.json'));
+    for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
+  }, JSON.stringify(old));
+  await isDrawn('1 box');
+  await step(page, 'done');
+  assert.equal(await title(), 'Old');
+  assert.equal(await page.locator('#drop').isVisible(), false);
+
+  // One that can be read, but not made: it is opened, and what is wrong is said
+  const loose = wedgeModel();
+  loose.components[1].args.parent = 'Nobody <b>';
+  await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
+  await step(page, 'refused');
+  assert.match(await page.locator('#engine-text').textContent(), /Nobody <b>/);
+  assert.equal(await page.locator('#play').isEnabled(), false);
+
+  await page.getByRole('button', { name: /^Wedge/ }).first().click();
+  await step(page, 'done');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A long calculation can be stopped, and started again */
+async function checkStop() {
+  const server = await serve({ stuck: true });
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems, workers } = await open(context, server);
+  await step(page, 'done');
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Double Pendulum/);
+  const stop = page.getByRole('button', { name: 'Stop', exact: true });
+  await stop.waitFor();
+  if (shots) await page.screenshot({ path: join(shots, 'phone-stop.png') });
+  await stop.click();
+  await step(page, 'halted');
+  await page.waitForTimeout(6000); // Python has started again by now, and is not used
+  assert.equal(await page.locator('#engine').getAttribute('data-step'), 'halted');
+  assert.equal(await stop.isVisible(), false);
+  assert.equal(workers.length, 2);
+  await page.getByRole('button', { name: 'Calculate again' }).click();
+  await stop.waitFor(); // it is stuck again
+  await stop.click();
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Tumbling Box/);
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 box/);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || check.name === process.env.ONLY);
 const results = await Promise.allSettled(checks.map((check) => check()));
 await browser.close();
 let failed = 0;

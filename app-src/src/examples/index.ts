@@ -1,4 +1,5 @@
 import type { SceneDescription } from '../diagram/kinematics';
+import type { Triangles } from '../files/stl';
 import cartAndPendulum from './cart-and-pendulum.json';
 import cartRecording from './cart-and-pendulum.recording.json';
 import doublePendulum from './double-pendulum.json';
@@ -17,9 +18,10 @@ export interface Recording {
   simulation: { times: number[]; states: number[]; names: string[]; coordinateCount: number };
 }
 
-export interface Example { definition: Definition; recording?: Recording }
+/** A model that can be opened: an example, or one from a file with the shapes of its mesh bodies */
+export interface Model { definition: Definition; recording?: Recording; meshes?: Map<string, Triangles> }
 
-export const examples: Example[] = [
+export const examples: Model[] = [
   { definition: cartAndPendulum, recording: cartRecording as unknown as Recording },
   { definition: doublePendulum },
   { definition: tumblingBox },
