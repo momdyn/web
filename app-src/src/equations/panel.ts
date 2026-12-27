@@ -116,7 +116,12 @@ export class EquationsPanel {
       }
       while (this.waiting.length > 0 && this.isShown && !this.isStopped) {
         const place = this.waiting[0]!;
-        const entry = await this.ask('simplify', place);
+        // One that sympy fails at stays as it was derived, and the next ones are still tried
+        const entry = await this.ask('simplify', place).catch((error: { kind?: string }): Entry => {
+          if (error.kind === undefined || error.kind === 'stopped' || error.kind === 'gone') throw error;
+          console.warn('An entry could not be simplified', error);
+          return null;
+        });
         if (!isCurrent()) return;
         this.waiting.shift();
         if (!entry) this.refused.add(keyOf(place));

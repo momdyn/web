@@ -30,6 +30,12 @@ function groupEnd(text: string, start: number): number {
   return text.length;
 }
 
+/** Where an exponent that starts at [start] ends: a group in brackets, a number, a symbol, or a function with all that it is of, as in 2**cos(x) */
+function operandEnd(text: string, start: number): number {
+  const end = start + (/^-?(?:\d+(?:\.\d+)?(?:e[-+]?\d+)?|\p{L}[^\s*+\-/(),]*)?/u.exec(text.slice(start, start + 400))![0].length);
+  return text[end] === '(' ? Math.min(groupEnd(text, end) + 1, text.length) : end;
+}
+
 export function pieces(expression: string, isRaised = false): Piece[] {
   const result: Piece[] = [];
   const add = (text: string, place: Piece['place'] = 'line', isSymbol = false) => {
@@ -52,12 +58,15 @@ export function pieces(expression: string, isRaised = false): Piece[] {
       // (nothing is below or above within a power: what would be is written in the line, so that `n_1` is not taken for n times 1)
       for (const { text, place } of nameParts(name)) add(isRaised && place !== 'line' ? `${place === 'sub' ? '_' : '^'}${text}` : text, place, place === 'line');
     } else if (power) {
-      const isGroup = expression[at] === '(';
-      const end = isGroup ? groupEnd(expression, at) : at + (/^-?(?:\d+(?:\.\d+)?|\p{L}[^\s*+\-/(),]*)/u.exec(expression.slice(at))?.[0].length ?? 0);
+      let end = operandEnd(expression, at);
+      // Powers go from the right: a**2**b is a to the power of 2**b
+      while (expression.startsWith('**', end)) end = operandEnd(expression, end + 2);
+      const isGroup = expression[at] === '(' && groupEnd(expression, at) + 1 >= end;
+      const inner = isGroup ? expression.slice(at + 1, groupEnd(expression, at)) : expression.slice(at, end);
       if (isRaised) add('^(');
-      for (const piece of pieces(expression.slice(isGroup ? at + 1 : at, end), true)) add(piece.text, 'sup', piece.isSymbol);
+      for (const piece of pieces(inner, true)) add(piece.text, 'sup', piece.isSymbol);
       if (isRaised) add(')');
-      at = isGroup ? end + 1 : end;
+      at = end;
     } else if (sign) add(sign === ' - ' ? ' −\u00a0' : ' +\u00a0'); // so that a line breaks before the sign, and not after it
     else add(other === '*' ? (expression[at] === '(' ? '\u00a0' : ' ') : other === '-' ? '−' : other!);
   }
@@ -77,10 +86,11 @@ export function formula(expression: string): DocumentFragment {
   return fragment;
 }
 
-/** A sentence with names in it, such as `mass of the box B_{1}`. Only what is in braces is taken as below or above the line. */
+/** A sentence with names in it, such as `mass of the box B_{1}`. Only what is in braces is taken as below or above the line, and the
+ * axes of a frame, as in `about the a_x axis` for the frame A: other names can have an underscore. */
 export function sentence(text: string): DocumentFragment {
   const fragment = document.createDocumentFragment();
-  text.split(/([_^]\{(?:[^{}]|\{[^{}]*\})*\})/).forEach((part, i) => {
+  text.split(/([_^]\{(?:[^{}]|\{[^{}]*\})*\}|(?<=about the \S+)_[xyz](?= axis))/).forEach((part, i) => {
     if (i % 2 === 0) { fragment.append(part); return; }
     const element = document.createElement(part[0] === '_' ? 'sub' : 'sup');
     element.textContent = part.slice(1).replace(/[{}]/g, '');

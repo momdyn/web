@@ -17,7 +17,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
-/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. */
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. [fails]: sympy fails at the first entry of the forcing. */
 async function serve(options = {}) {
   const requests = [];
   const server = createServer((request, response) => {
@@ -39,6 +39,9 @@ async function serve(options = {}) {
     }
     // (a module of a version that does not exist)
     if (options.unreadable && path.endsWith('/momdyn-kotlin.wasm')) stream = Readable.from([Buffer.from([0, 97, 115, 109, 9, 0, 0, 0])]);
+    if (options.fails && path.endsWith('/momdyn.mjs')) {
+      stream = Readable.from([readFileSync(file, 'utf8').replace(/simplifiedEntry\(([^)]*)\) \{/, (start) => `${start} if (arguments[0] === 'forcing' && arguments[1] === 0) throw new MomdynError({ kind: 'python', message: 'no' });`)]);
+    }
     if (options.entry && path.endsWith('/momdyn.mjs')) {
       const text = readFileSync(file, 'utf8');
       assert.ok(/simplifiedEntry\([^)]*\) \{/.test(text));
@@ -764,6 +767,32 @@ async function checkEquations() {
   await context.close();
 }
 
+/** An entry that sympy fails at stays as it was, says so, and does not hold up the others */
+async function checkRefused() {
+  const context = await browser.newContext(desktop);
+  const { page, problems } = await open(context, await serve({ fails: true }));
+  await step(page, 'done');
+  await page.getByRole('button', { name: 'Equations', exact: true }).click();
+  await choose(page, /Tumbling Box/);
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  assert.deepEqual(await page.locator('.state').allTextContents(), ['could not be simplified']);
+  assert.match(await page.locator('[data-key="F0"]').textContent(), /could not be simplified$/);
+  assert.match(await page.locator('[data-key="F1"]').textContent(), /^\(−Ixx\.Box/);
+  // The axes of a frame have a subscript, and the name of a body stays whole
+  await page.locator('#file').setInputFiles(jsonFile('gyro.json', { schema: 2, settings: { model_name: 'Gyro', time_duration: 0.5 }, components: [
+    { type: 'spherical_joint', args: { name: 'S', dof: [{ rate: 1 }, { rate: 2 }, { rate: 3 }] } },
+    { type: 'general_rigid_body', args: { name: 'gyro_frame', parent: 'S', mass: 1, ixx: 1, iyy: 2, izz: 3 } },
+    { type: 'revolute_joint', args: { name: 'the_pin', parent: 'S' } }, { type: 'body_box', args: { name: 'my_box', parent: 'the_pin', density: 1, length: 1, width: 1, height: 2 } }] }));
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Gyro' && document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  const about = page.locator('.symbols dd').filter({ hasText: 'moment of inertia' }).first();
+  assert.match(await about.innerHTML(), /about the s<sub>x<\/sub> axis for the body gyro_frame/);
+  // (the library leaves the underscore out for a body with a given inertia)
+  const names = await page.locator('.symbols dt').evaluateAll((all) => all.map((dt) => dt.innerHTML.replace(/<\/?i>/g, '')));
+  for (const name of ['θ<sub>the_pin</sub>', 'I<sub>xx.gyroframe</sub>', 'I<sub>xx.my_box</sub>']) assert.ok(names.includes(name), `${name} is not in ${names}`);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** Stopping in the middle of an entry that takes very long ends the worker, and leaves everything else */
 async function checkLong() {
   const context = await browser.newContext({ ...phone, colorScheme: 'light' });
@@ -806,7 +835,7 @@ async function equationsOf(name) {
   return new Mechanism(readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8')).equations();
 }
 
-const checks = [checkEquations, checkLong, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
 const waiting = checks.entries();

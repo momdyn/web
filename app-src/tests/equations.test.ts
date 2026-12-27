@@ -20,6 +20,16 @@ describe('a formula', () => {
     expect(written('2**(x**(y))')).toBe('2|^«x»|^^(|^«y»|^)');
     expect(written('x**(')).toBe('«x»');
   });
+  it('has a function in an exponent with all that it is of', () => {
+    expect(written('2**cos(θ_B)')).toBe('2|^cos(|^«θ»|^_B)');
+    expect(written('x**sin(t)*y')).toBe('«x»|^sin(|^«t»|^)| |«y»');
+    expect(written('x**-exp(a*(b + c)) - y')).toBe('«x»|^−exp(|^«a»|^~(|^«b»|^ +~|^«c»|^))| −~|«y»');
+    expect(written('x**Abs(sin(y) + 1)/2')).toBe('«x»|^Abs(sin(|^«y»|^) +~1)|/2');
+    expect(written('2**(1 - x**cos(y))*z')).toBe('2|^1 −~|^«x»|^^(cos(|^«y»|^))| |«z»');
+    expect(written('sin(x)**2**cos(y)')).toBe('sin(|«x»|)|^2^(cos(|^«y»|^))');
+    expect(written('x**(a)**b + 1')).toBe('«x»|^(|^«a»|^)^(|^«b»|^)| +~1');
+    expect(written('x**1.5e-3 + x**cos(')).toBe('«x»|^1.5e−3| +~|«x»|^cos(');
+  });
   it('keeps what is in braces together, with underscores and braces in it', () => {
     expect(written('m_{gyro_frame}*x')).toBe('«m»|_gyro_frame| |«x»');
     expect(written('m_{a_{b}}**2 + I_{zz.gyro_frame}')).toBe('«m»|_a_b|^2| +~|«I»|_zz.gyro_frame');

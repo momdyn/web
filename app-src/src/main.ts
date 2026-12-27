@@ -248,7 +248,7 @@ function whenReady(): Promise<void> {
     const look = () => {
       const { step } = engine.state;
       if (step === 'ready') resolve();
-      else if (step === 'failed' || step === 'unsupported') reject(new Error('Python could not be started'));
+      else if (step === 'failed' || step === 'unsupported') reject(new EngineError('gone', 'Python could not be started'));
       else waitingForPython.push(look);
     };
     look();
