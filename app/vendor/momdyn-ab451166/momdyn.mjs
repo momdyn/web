@@ -53,6 +53,9 @@ export class Mechanism {
     report(parts) { return JSON.parse(this.#ask('report', { parts }).report); }
     states() { return JSON.parse(this.#ask('states').states); }
     equations({ simplified = true } = {}) { return JSON.parse(this.#ask('equations', { simplified }).equations); }
+    simplifiedEntry(part, row, column = 0) { return this.#ask('simplifiedEntry', { part, row, column }).entry; }
+    constants() { return this.#ask('constants').constants; }
+    bodyConstants() { return this.#ask('bodyConstants').constants; }
     motion({ simplified = false } = {}) { return JSON.parse(this.#ask('motion', { simplified }).motion); }
     speedChoices() { return this.#ask('speedChoices').names; }
     script() { return this.#ask('script').script; }

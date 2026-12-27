@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-DXJROoXf.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-C94-5xmX.css">
+  <script type="module" crossorigin src="./assets/index-CgwXWVv-.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-ffeM51Ab.css">
 </head>
 <body>
   <div id="app">
@@ -40,6 +40,7 @@
         <button id="menu" class="icon-button" type="button" aria-label="Open the list of models" aria-expanded="false"></button>
         <h1 id="title">MOMDYN</h1>
         <button id="plots-toggle" class="icon-button" type="button" aria-label="Plots" title="Plots" aria-pressed="false" aria-controls="plots"></button>
+        <button id="equations-toggle" class="icon-button" type="button" aria-label="Equations" title="Equations" aria-pressed="false" aria-controls="equations"></button>
         <wa-dropdown id="theme" placement="bottom-end">
           <button slot="trigger" class="icon-button" type="button" aria-label="Theme"></button>
           <wa-dropdown-item type="checkbox" value="system">As the system</wa-dropdown-item>
@@ -60,16 +61,26 @@
         </div>
         <div id="notice" role="alert" hidden><p id="notice-text"></p><button id="notice-close" class="icon-button" type="button" aria-label="Close the message"></button></div>
       </div>
-      <aside id="plots" aria-label="Plots" hidden>
-        <div class="plots-bar">
+      <aside id="plots" class="side" aria-label="Plots" hidden>
+        <div class="side-bar">
           <h2>Plots</h2>
-          <span id="plots-range"></span>
+          <span id="plots-range" class="side-status"></span>
           <button id="plots-out" class="icon-button" type="button" aria-label="Zoom out in the plots" title="Zoom out"></button>
           <button id="plots-in" class="icon-button" type="button" aria-label="Zoom in the plots, about the time of the marker" title="Zoom in"></button>
           <button id="plots-all" class="icon-button" type="button" aria-label="Show all of the plots" title="Show all"></button>
         </div>
         <p id="plots-empty" class="note">The plots come with the simulation.</p>
         <div id="plots-list"></div>
+      </aside>
+      <aside id="equations" class="side" aria-label="Equations of Motion" hidden>
+        <div class="side-bar">
+          <h2>Equations of Motion</h2>
+          <span id="equations-status" class="side-status"></span>
+          <button id="equations-simplify" class="text-button" type="button" hidden>Stop</button>
+        </div>
+        <p id="equations-said" class="hidden" role="status"></p>
+        <p id="equations-empty" class="note"></p>
+        <div id="equations-content"></div>
       </aside>
       </div>
       <div id="controls">

@@ -33,7 +33,7 @@ export class Engine {
     worker.onerror = (event) => {
       if (worker !== this.worker) return;
       this.set({ step: 'failed', message: event.message || 'The worker did not start' });
-      this.refuse('python', 'Python could not be started');
+      this.refuse('gone', 'Python could not be started');
     };
   }
 

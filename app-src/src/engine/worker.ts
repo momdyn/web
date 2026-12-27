@@ -83,6 +83,13 @@ const answers: Answers = {
       send({ type: 'progress', id, part: (told = part) });
     });
   },
+  equations: () => opened().equations({ simplified: false }) as Requests['equations']['result'],
+  simplify(place) {
+    const { part, row } = place;
+    if (part === 'kindiffdict') return opened().simplifiedEntry(part, row);
+    return opened().simplifiedEntry(part, row, part === 'mass_matrix' ? place.column : undefined);
+  },
+  symbols: () => ({ ...opened().states(), constants: opened().constants(), bodies: opened().bodyConstants() }),
 };
 
 self.onmessage = async ({ data: { id, name, arguments: given } }: MessageEvent<Call>) => {
