@@ -15,13 +15,11 @@ export class Viewer {
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
   private readonly controls: OrbitControls;
   private model = new Group();
-  private parts: [ObjectItem, Group][] = [];
+  private parts: { item: ObjectItem; object: Group; corners: Vector3[] }[] = []; // the corners are those of a box around the shape, in its own axes
   private kinematics: Kinematics | null = null;
   private pending = 0;
   private follows = true;
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
-  /** How much of the foot of the view the controls cover, in pixels */
-  footer = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -30,7 +28,7 @@ export class Viewer {
     this.camera.add(sun);
     this.scene.add(new HemisphereLight('#ffffff', '#9a9098', 2), this.camera, this.model);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = true;
+    this.controls.enableDamping = !matchMedia('(prefers-reduced-motion: reduce)').matches; // (the view glides to a stop)
     this.controls.addEventListener('change', () => this.redraw());
     this.controls.addEventListener('start', () => { this.follows = false; });
     canvas.addEventListener('dblclick', () => this.showEverything());
@@ -50,15 +48,18 @@ export class Viewer {
     const scale = typeof approximateSize === 'number' && approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
     this.clear();
     this.kinematics = kinematics;
-    this.parts = description.objects.map((item) => [item, shape(item, scale, meshes)]);
-    this.model.add(...this.parts.map(([, object]) => object));
+    this.parts = description.objects.map((item) => {
+      const object = shape(item, scale, meshes);
+      const box = new Box3().setFromObject(object);
+      return { item, object, corners: box.isEmpty() ? [] : cornersOf(box) };
+    });
+    this.model.add(...this.parts.map(({ object }) => object));
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
     this.reach = [];
     this.model.scale.setScalar(1);
     this.move(description.initial);
     // Drawn with a radius of one, whatever the size of the model is: the controls do not see the small moves that a small one needs
-    this.model.updateMatrixWorld(true);
-    const { radius } = new Box3().setFromObject(this.model).getBoundingSphere(new Sphere());
+    const { radius } = new Box3().setFromPoints(this.corners()).getBoundingSphere(new Sphere());
     if (radius > 0 && radius < Infinity) this.model.scale.setScalar(1 / radius);
     if (!keepsView) this.showEverything();
   }
@@ -67,26 +68,29 @@ export class Viewer {
   move(q: ArrayLike<number>): void {
     if (!this.kinematics) return;
     const placement = this.kinematics.place(q);
-    for (const [item, object] of this.parts) put(object, item, this.kinematics, placement);
+    for (const { item, object } of this.parts) put(object, item, this.kinematics, placement);
     this.redraw();
+  }
+
+  /** Points around everything that is drawn, where it is now */
+  private corners(): Vector3[] {
+    this.model.updateMatrixWorld(true);
+    return this.parts.flatMap(({ object, corners }) => corners.map((corner) => corner.clone().applyMatrix4(object.matrixWorld)))
+      .filter((point) => [...point].every(Number.isFinite));
   }
 
   /** Makes room for a motion, given as rows of coordinates. A camera that the user has moved stays where it is. */
   makeRoom(rows: ArrayLike<number>[], now: ArrayLike<number>): void {
     for (const row of rows) {
       this.move(row);
-      this.model.updateMatrixWorld(true);
-      const box = new Box3().setFromObject(this.model);
-      if ([...box.min, ...box.max].every(Number.isFinite)) this.reach.push(...cornersOf(box));
+      this.reach.push(...this.corners());
     }
     this.move(now);
     if (this.follows) this.showEverything();
   }
 
   showEverything(): void {
-    this.scene.updateMatrixWorld(true);
-    const now = new Box3().setFromObject(this.model);
-    const points = [...this.reach, ...(now.isEmpty() ? [] : cornersOf(now))];
+    const points = [...this.reach, ...this.corners()];
     if (!points.length) return;
     const { target, distance } = framing(points, VIEW, (FIELD_OF_VIEW * Math.PI) / 360, this.camera.aspect);
     if (!(distance > 0 && distance < Infinity)) return;
@@ -137,10 +141,7 @@ export class Viewer {
     if (!width || !height) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
-    // The middle of the model is drawn in the middle of what the controls leave free
-    const free = Math.max(height - this.footer, 1);
-    this.camera.aspect = width / free;
-    this.camera.setViewOffset(width, free, 0, 0, width, height);
+    this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     if (this.kinematics && this.follows) this.showEverything();
     this.draw(); // now, as a canvas is empty after its size has changed

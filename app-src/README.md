@@ -31,6 +31,8 @@ page                                         web worker
   src/main.ts      wires it together           src/engine/worker.ts
   src/ui/          theme, icons                  Pyodide with sympy and mpmath
   src/diagram/     three.js view, player         the shared MOMDYN library, as WebAssembly
+  src/plots/       curves over time, as SVG
+  src/files/       opens .mbdz and JSON
   src/engine/client.ts   <-- messages -->
 ```
 
@@ -68,6 +70,7 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 | TypeScript and HTML, without a framework | The page is a 3D view with panels around it. Text can be selected, and screen readers and keyboards work as in any page. |
 | [three.js](https://threejs.org) | The 3D view |
 | [Web Awesome](https://webawesome.com) | Sliders, menus, dialogs and form fields that work without a framework, are maintained, and take their colors from CSS. Google's own Material Web is in maintenance mode, MUI needs React, and Vuetify needs Vue. Its default icons come from another site, so `src/ui/icons.ts` replaces them. |
+| Plots of our own, as SVG (`src/plots/`) | Each curve is one path of at most 600 points, which keep every peak and are picked again after a zoom, so there is little left for a library to do. Text, subscripts, the keyboard and screen readers work as in the rest of the page. |
 | Material Design 3 colors (`src/ui/theme.css`) | The pink, indigo and green of the Android app, light and dark, as `--md-sys-color-*` tokens |
 | [Pyodide](https://pyodide.org) with sympy and mpmath only | Python in the browser, for the algebra |
 | sympy without its tests, and partly compiled in advance | In Node, the import took 0.5 s instead of 3.3 s, with a slightly smaller download |
@@ -77,7 +80,7 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 
 1. **A thin slice** (done): the page opens an example, makes its equations of motion, simulates it and plays it in 3D, all in the browser.
 2. **Opening files** (done): `.mbdz` files and their JSON, by a button or by dropping them on the page. Opened files are kept until the page is closed.
-3. Plots
+3. **Plots** (done): the coordinates, speeds and sensors over time, with a marker that goes with the diagram
 4. Equations of motion and the report
 5. The editor
 6. Export as a Python script

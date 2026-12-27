@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-DyN9YbZ9.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CvnaBeEW.css">
+  <script type="module" crossorigin src="./assets/index-DXJROoXf.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C94-5xmX.css">
 </head>
 <body>
   <div id="app">
@@ -39,6 +39,7 @@
       <header>
         <button id="menu" class="icon-button" type="button" aria-label="Open the list of models" aria-expanded="false"></button>
         <h1 id="title">MOMDYN</h1>
+        <button id="plots-toggle" class="icon-button" type="button" aria-label="Plots" title="Plots" aria-pressed="false" aria-controls="plots"></button>
         <wa-dropdown id="theme" placement="bottom-end">
           <button slot="trigger" class="icon-button" type="button" aria-label="Theme"></button>
           <wa-dropdown-item type="checkbox" value="system">As the system</wa-dropdown-item>
@@ -46,6 +47,7 @@
           <wa-dropdown-item type="checkbox" value="dark">Dark</wa-dropdown-item>
         </wa-dropdown>
       </header>
+      <div id="work">
       <div id="stage">
         <canvas id="diagram" tabindex="0" role="img" aria-label="3D diagram of the model" aria-describedby="keys"></canvas>
         <p id="keys" class="hidden">Drag to orbit, pinch or scroll to zoom, double tap to see everything. With the keyboard: arrows, plus, minus, and zero.</p>
@@ -57,18 +59,30 @@
           <button id="retry" type="button" class="text-button" hidden>Try again</button>
         </div>
         <div id="notice" role="alert" hidden><p id="notice-text"></p><button id="notice-close" class="icon-button" type="button" aria-label="Close the message"></button></div>
-        <div id="controls">
-          <p id="time" aria-hidden="true">0.00 / 0.00</p>
-          <div class="row">
-            <button id="play" class="icon-button" type="button" aria-label="Play the animation" disabled></button>
-            <wa-slider id="seek" min="0" max="1" step="0.001" value="0" label="Time in the simulation" disabled></wa-slider>
-            <wa-dropdown id="view" placement="top-end">
-              <button slot="trigger" class="icon-button" type="button" aria-label="Re-orient view"></button>
-              <wa-dropdown-item value="everything">Show everything</wa-dropdown-item>
-              <wa-dropdown-item value="in">Zoom in</wa-dropdown-item>
-              <wa-dropdown-item value="out">Zoom out</wa-dropdown-item>
-            </wa-dropdown>
-          </div>
+      </div>
+      <aside id="plots" aria-label="Plots" hidden>
+        <div class="plots-bar">
+          <h2>Plots</h2>
+          <span id="plots-range"></span>
+          <button id="plots-out" class="icon-button" type="button" aria-label="Zoom out in the plots" title="Zoom out"></button>
+          <button id="plots-in" class="icon-button" type="button" aria-label="Zoom in the plots, about the time of the marker" title="Zoom in"></button>
+          <button id="plots-all" class="icon-button" type="button" aria-label="Show all of the plots" title="Show all"></button>
+        </div>
+        <p id="plots-empty" class="note">The plots come with the simulation.</p>
+        <div id="plots-list"></div>
+      </aside>
+      </div>
+      <div id="controls">
+        <p id="time" aria-hidden="true">0.00 / 0.00</p>
+        <div class="row">
+          <button id="play" class="icon-button" type="button" aria-label="Play the animation" disabled></button>
+          <wa-slider id="seek" min="0" max="1" step="0.001" value="0" label="Time in the simulation" disabled></wa-slider>
+          <wa-dropdown id="view" placement="top-end">
+            <button slot="trigger" class="icon-button" type="button" aria-label="Re-orient view"></button>
+            <wa-dropdown-item value="everything">Show everything</wa-dropdown-item>
+            <wa-dropdown-item value="in">Zoom in</wa-dropdown-item>
+            <wa-dropdown-item value="out">Zoom out</wa-dropdown-item>
+          </wa-dropdown>
         </div>
       </div>
     </main>

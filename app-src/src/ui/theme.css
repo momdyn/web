@@ -38,6 +38,15 @@
   --md-sys-color-outline: #867274;
   --md-sys-color-outline-variant: #d8c1c3;
   --diagram: #f2f0f1;
+  /* The curves of the plots, in an order in which neighbors differ for color-blind people too, each with a contrast of at least 3 */
+  --curve-0: #257de0;
+  --curve-1: #d95a14;
+  --curve-2: #009478;
+  --curve-3: #b57900;
+  --curve-4: #d9568c;
+  --curve-5: #008a17;
+  --curve-6: #6a4ce2;
+  --curve-7: #d93a3c;
 }
 :root.wa-dark {
   color-scheme: dark;
@@ -62,6 +71,14 @@
   --md-sys-color-outline: #a08c8e;
   --md-sys-color-outline-variant: #534345;
   --diagram: #100c0d;
+  --curve-0: #338ced;
+  --curve-1: #e76624;
+  --curve-2: #00a888;
+  --curve-3: #d28e05;
+  --curve-4: #e24d8b;
+  --curve-5: #0aac23;
+  --curve-6: #9887ef;
+  --curve-7: #eb6263;
 }
 
 /* The components, in the same colors */
