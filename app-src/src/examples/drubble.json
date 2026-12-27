@@ -1,0 +1,301 @@
+{
+  "schema": 2,
+  "settings": {
+    "model_name": "dRuBbLe",
+    "model_description": "Simulation of a player holding a stool, like the smash hit mobile game of the same name",
+    "gravity_method": "Uniform",
+    "gravity_constant": 9.81,
+    "gravity_direction": "-Y",
+    "time_duration": 2.0,
+    "simulation_rate": 30.0,
+    "simplify_equations": "True",
+    "approximate_size": 2.0
+  },
+  "components": [
+    {
+      "type": "param",
+      "args": {
+        "name": "y_e",
+        "value": 1.5,
+        "description": "equilibrium distance from the ground to the player C.M."
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "d",
+        "value": 0.5,
+        "description": "distance from player C.M. to the rotation center"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "l_e",
+        "value": 1.5,
+        "description": "equilibrium distance from the rotation center to the stool C.M."
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "m_p",
+        "value": 50,
+        "description": "mass of the player"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "m_s",
+        "value": 2,
+        "description": "mass of the stool"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "k_y",
+        "value": 1300,
+        "description": "translational stiffness for vertical motion of the player"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "k_l",
+        "value": 380,
+        "description": "translational stiffness for extension of the stool"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "k_θ",
+        "value": 280,
+        "description": "rotational stiffness for tilt of the stool"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "c_x",
+        "value": 77,
+        "description": "translational damping for horizontal motion of the player"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "c_y",
+        "value": 52,
+        "description": "translational damping for vertical motion of the player"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "c_l",
+        "value": 23,
+        "description": "translational damping for extension of the stool"
+      }
+    },
+    {
+      "type": "param",
+      "args": {
+        "name": "c_θ",
+        "value": 20,
+        "description": "rotational damping for tilt of the stool"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "x",
+        "initial": 1.5,
+        "description": "horizontal motion of the player"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "y",
+        "initial": 1.0,
+        "description": "vertical motion of the player"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "l",
+        "initial": 1.5,
+        "description": "stool extension"
+      }
+    },
+    {
+      "type": "coord",
+      "args": {
+        "name": "θ",
+        "initial": 0.5,
+        "description": "stool tilt angle"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "u",
+        "equates_to": "x'",
+        "description": "derivative w.r.t. time of x"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "v",
+        "equates_to": "y'",
+        "description": "derivative w.r.t. time of y"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "w",
+        "equates_to": "l'",
+        "description": "derivative w.r.t. time of l"
+      }
+    },
+    {
+      "type": "speed",
+      "args": {
+        "name": "ω",
+        "equates_to": "θ'",
+        "initial": 20.0,
+        "description": "derivative w.r.t. time of θ"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "x",
+        "x": "x"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "a",
+        "ref_point": "origin",
+        "vector": "x"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "y",
+        "ref_point": "a",
+        "y": "y"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "p",
+        "ref_point": "a",
+        "vector": "y"
+      }
+    },
+    {
+      "type": "frame",
+      "args": {
+        "name": "E",
+        "ref_point": "s",
+        "first_angle": "θ"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "d",
+        "ref_point": "p",
+        "y": "d"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "b",
+        "ref_point": "p",
+        "vector": "d"
+      }
+    },
+    {
+      "type": "vector",
+      "args": {
+        "name": "l",
+        "ref_point": "b",
+        "ref_frame": "E",
+        "y": "l"
+      }
+    },
+    {
+      "type": "point",
+      "args": {
+        "name": "s",
+        "ref_point": "b",
+        "vector": "l"
+      }
+    },
+    {
+      "type": "particle",
+      "args": {
+        "name": "Player",
+        "point": "p",
+        "mass": "m_p"
+      }
+    },
+    {
+      "type": "particle",
+      "args": {
+        "name": "Stool",
+        "point": "s",
+        "mass": "m_s"
+      }
+    },
+    {
+      "type": "translational_spring_damper",
+      "args": {
+        "to_point": "a",
+        "damping": "c_x"
+      }
+    },
+    {
+      "type": "translational_spring_damper",
+      "args": {
+        "from_point": "a",
+        "to_point": "p",
+        "stiffness": "k_y",
+        "damping": "c_y",
+        "equilibrium": "y_e"
+      }
+    },
+    {
+      "type": "translational_spring_damper",
+      "args": {
+        "from_point": "b",
+        "to_point": "s",
+        "stiffness": "k_l",
+        "damping": "c_l",
+        "equilibrium": "l_e"
+      }
+    },
+    {
+      "type": "rotational_spring_damper",
+      "args": {
+        "point": "b",
+        "to_frame": "E",
+        "stiffness": "k_θ",
+        "damping": "c_θ"
+      }
+    }
+  ]
+}

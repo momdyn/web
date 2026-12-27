@@ -33,7 +33,8 @@ sympy 1.14.0, https://www.sympy.org, and mpmath 1.3.0, https://mpmath.org, BSD 3
 Kotlin and kotlinx.serialization by JetBrains, https://github.com/JetBrains/kotlin and https://github.com/Kotlin/kotlinx.serialization,
   Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0. Compiled into the MOMDYN library.
 
-Material icons by Google, https://fonts.google.com/icons, Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+Material icons by Google, https://fonts.google.com/icons, and Material Design Icons by Pictogrammers, https://pictogrammers.com,
+  Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
 `];
 for (const [path, { version, license, dev, optional }] of Object.entries(lock.packages)) {
   if (!path || dev || optional || ['pyodide', 'ws'].includes(path.split('node_modules/').pop()) || path.includes('@types/')) continue;

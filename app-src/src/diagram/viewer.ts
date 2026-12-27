@@ -19,6 +19,7 @@ export class Viewer {
   private kinematics: Kinematics | null = null;
   private pending = 0;
   private follows = true;
+  private inset = 0; // how much of the foot is covered by the controls that are drawn over it
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -40,6 +41,13 @@ export class Viewer {
   setBackground(color: string): void {
     this.scene.background = new Color(color);
     this.redraw();
+  }
+
+  /** Keeps the model above the foot of the view, of [height] pixels, where something else is drawn over it */
+  setInset(height: number): void {
+    if (height === this.inset) return;
+    this.inset = height;
+    this.resize();
   }
 
   /** Shows a model. [keepsView] leaves the camera where it is, for a model that was shown already. */
@@ -138,16 +146,17 @@ export class Viewer {
 
   private resize(): void {
     const { clientWidth: width, clientHeight: height } = this.canvas.parentElement!;
-    if (!width || !height) return;
+    if (!width || !height) return; // (it is hidden, and is drawn when it is shown again)
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    // The camera sees the part that is free, and a strip below it
+    this.camera.setViewOffset(width, Math.max(height - this.inset, height / 4), 0, 0, width, height);
     if (this.kinematics && this.follows) this.showEverything();
     this.draw(); // now, as a canvas is empty after its size has changed
   }
 
   private redraw(): void {
+    if (!this.canvas.clientWidth) return;
     this.pending ||= requestAnimationFrame(() => {
       this.pending = 0;
       this.controls.update(); // (while the camera still glides, this asks for the next picture)
@@ -156,6 +165,7 @@ export class Viewer {
   }
 
   private draw(): void {
+    if (!this.canvas.clientWidth) return;
     this.renderer.render(this.scene, this.camera);
     this.canvas.dataset.objects = String(this.parts.length); // (says what is in the picture, for the tests)
   }

@@ -17,13 +17,16 @@ import type { EngineState, RequestName, Requests } from './engine/protocol';
 import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
-import { examples, type Model } from './examples';
+import { examples, first, type Model } from './examples';
 import { readModel } from './files/modelFile';
 import { FileError } from './files/zip';
 import type { Plotted } from './plots/curves';
 import { PlotsPanel } from './plots/panel';
+import { PartsPanel, SECTIONS } from './report/panel';
+import { sectionButtons } from './report/sections';
 import { setIcon } from './ui/icons';
-import { chooseTheme, chosenTheme, startTheme, type Theme } from './ui/themeChoice';
+import { Tabs } from './ui/tabs';
+import { followSystem } from './ui/theme';
 
 function $<T extends HTMLElement = HTMLElement>(id: string): T { return document.getElementById(id) as T; }
 const engine = new Engine(describeEngine);
@@ -35,6 +38,8 @@ const drawer = $<WaDrawer>('drawer');
 const menu = $<HTMLButtonElement>('menu');
 const models = $('models');
 
+document.querySelectorAll<HTMLElement>('[data-icon]').forEach((element) => setIcon(element, element.dataset.icon!));
+setIcon($('logo'), 'momdyn_logo');
 setIcon(menu, 'menu');
 setIcon(play, 'play_arrow');
 setIcon($('view').querySelector('button')!, 'view_in_ar');
@@ -57,34 +62,14 @@ try {
   // (`open` says so in its place)
 }
 
-// The theme
-startTheme(() => {
-  const dark = document.documentElement.classList.contains('wa-dark');
-  setIcon($('theme').querySelector('button')!, dark ? 'dark_mode' : 'light_mode');
-  viewer?.setBackground(getComputedStyle(document.documentElement).getPropertyValue('--diagram').trim());
-});
-const markTheme = () => $('theme').querySelectorAll<WaDropdownItem>('wa-dropdown-item').forEach((item) => { item.checked = item.value === chosenTheme(); });
-markTheme();
-$('theme').addEventListener('wa-select', (event) => {
-  chooseTheme((event as CustomEvent<{ item: WaDropdownItem }>).detail.item.value as Theme);
-  queueMicrotask(markTheme);
-});
+followSystem(() => viewer?.setBackground(getComputedStyle(document.documentElement).getPropertyValue('--diagram').trim()));
 
-// The panel beside the diagram: the plots, or the equations
+// The report
+const report = $('report');
 const plots = new PlotsPanel($('plots'), (time) => player.seek(time), (isHeld) => hold(isHeld));
-const equations = new EquationsPanel($('equations'), (name, given) => askBetween(name, given), () => { if (running) engine.restart(); });
-const sides = ['plots', 'equations'] as const;
-function showSide(shown: (typeof sides)[number] | null): void {
-  for (const side of sides) {
-    $(side).hidden = side !== shown;
-    $(`${side}-toggle`).setAttribute('aria-pressed', String(side === shown));
-  }
-  plots.show(player.time, player.isPlaying);
-  equations.show(shown === 'equations');
-}
-setIcon($('plots-toggle'), 'show_chart');
-setIcon($('equations-toggle'), 'functions');
-for (const side of sides) $(`${side}-toggle`).addEventListener('click', () => showSide($(side).hidden ? side : null));
+const equations = new EquationsPanel($('equations'), report, (name, given) => askBetween(name, given), () => void fillReport(), () => { if (running) engine.restart(); });
+const parts = new PartsPanel(report, (name, given) => askBetween(name, given), ({ states }) => { if (states) equations.setSpeeds(states.speeds.map(({ symbol, name }) => [symbol, name])); });
+sectionButtons(report, $('sections'));
 
 // Playing
 const player = new Player(
@@ -125,8 +110,51 @@ $('view').addEventListener('wa-select', (event) => {
   if (value === 'everything') viewer?.showEverything(); else viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
 });
 
+// The diagram and the report, of which one is shown. The other stays as it is: the time, the camera, and the place in the report.
+let place = 0;
+report.addEventListener('scroll', () => { if (!report.hidden) place = report.scrollTop; }, { passive: true });
+const tabs = new Tabs($('destinations'), (id) => {
+  const isReport = id === 'report-tab';
+  $('content').dataset.page = isReport ? 'report' : 'diagram';
+  if (isReport) {
+    player.pause(); // (what plays is not seen there)
+    report.scrollTop = place;
+  }
+  makeRoom();
+  plots.show(player.time, false);
+  void fillReport();
+});
+
+/**
+ * Does what is left of the report while it is shown, one thing after the other: the symbols and the equations as they were derived first,
+ * which are quick, then the other sections, and last the simplifying, which can take minutes.
+ */
+let filling: number | null = null;
+async function fillReport(): Promise<void> {
+  const mine = generation;
+  if (report.hidden || finished !== mine || filling === mine) return;
+  filling = mine;
+  const isShown = () => !report.hidden && mine === generation;
+  try {
+    await parts.fill(SECTIONS.slice(0, 1), isShown);
+    if (isShown() && hasEquations) await equations.derive();
+    await parts.fill(SECTIONS.slice(1), isShown);
+    if (isShown() && hasEquations) await equations.simplify(isShown);
+  } finally {
+    if (filling === mine) filling = null;
+  }
+}
+
+/** Tells the diagram, and the messages, how much of the foot the controls and the bar cover */
+function makeRoom(): void {
+  const height = $('controls').offsetHeight;
+  $('content').style.setProperty('--covered', report.hidden && height ? `${height}px` : '');
+  if (height) viewer?.setInset(height);
+}
+new ResizeObserver(makeRoom).observe($('controls'));
+
 // The models
-let current = examples[0]!;
+let current = first;
 let generation = 0; // counts the models that were opened: what is calculated for an earlier one is dropped
 
 const buttons = new Map<Model, HTMLButtonElement>(); // in the list of models
@@ -138,10 +166,12 @@ function open(model: Model): void {
   isHalted = goesOn = false;
   if (engine.state.step !== 'ready') describeEngine(engine.state); // (it may have said that the model before was stopped)
   notice(null);
-  $('title').textContent = model.definition.settings.model_name ?? 'Model';
+  $('title').textContent = $('current-model').textContent = model.definition.settings.model_name ?? 'Model';
+  report.scrollTop = place = 0;
   buttons.forEach((button, of) => { if (of === model) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   player.load(null);
   equations.reset();
+  parts.reset(model.definition);
   if (recording) {
     showScene(recording.scene);
     playable(recording.simulation);
@@ -154,6 +184,7 @@ function open(model: Model): void {
     $('time').textContent = '';
   }
   tell();
+  working('Preparing the diagram'); // (it may have to wait for something of the model before)
   requestCalculation();
 }
 
@@ -164,8 +195,10 @@ let isHalted = false;
 const PATIENCE = 1500;
 /** The opening whose results are on the page already: after a new start of the worker it is not calculated again by itself */
 let finished = -1;
-/** The opening whose model the worker has, with its equations. Null after a new start. */
+/** The opening whose model the worker has. Null after a new start. */
 let solved: number | null = null;
+/** Whether the equations of the model that is open could be derived */
+let hasEquations = false;
 
 /**
  * Calculates the model that is open, once Python is there: until then nothing is asked, and `describeEngine` calls this again.
@@ -203,12 +236,14 @@ async function calculate(): Promise<void> {
   const mine = generation;
   running = { generation: mine, since: performance.now() };
   equations.reset();
+  parts.reset(current.definition);
   const isRecorded = current.recording !== undefined;
   const isStale = () => mine !== generation;
   const isLong = setTimeout(() => { $('stop').hidden = isStale(); }, 1000);
   try {
     working('Preparing the diagram');
     solved = null;
+    hasEquations = false;
     const { scene } = await engine.ask('open', { definition: current.definition });
     if (isStale()) return;
     showScene(scene, isRecorded);
@@ -218,6 +253,7 @@ async function calculate(): Promise<void> {
     await engine.ask('solve', {});
     if (isStale()) return;
     solved = mine;
+    hasEquations = true;
     working('Simulating');
     const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
     if (isStale()) return;
@@ -234,9 +270,9 @@ async function calculate(): Promise<void> {
     $('stop').hidden = true;
     running = null;
     if (isStale()) requestCalculation(); // for the last model that was opened meanwhile, and none before it
-    else if (solved === mine) { // (a model that cannot be simulated has them too)
-      finished = mine;
-      equations.ready();
+    else if (engine.state.step === 'ready' && !isHalted) { // (a model that cannot be simulated has a report too, as far as it can be written)
+      finished = solved = mine;
+      void fillReport();
     }
   }
 }
@@ -265,11 +301,13 @@ async function askBetween<N extends RequestName>(name: N, given: Requests[N]['ar
   await whenReady();
   if (of !== generation || running) throw new EngineError('stopped', 'Another model was opened');
   const mine = { generation, since: performance.now() };
+  /** What cannot be made was said before, and each section says what it lacks */
+  const goOn = (error: EngineError) => { if (hasEquations || error.kind === 'stopped' || error.kind === 'gone') throw error; };
   running = mine;
   try {
     if (solved !== of) {
-      await engine.ask('open', { definition: current.definition });
-      await engine.ask('solve', {});
+      await engine.ask('open', { definition: current.definition }).catch(goOn);
+      if (hasEquations) await engine.ask('solve', {});
       solved = of;
     }
     return await engine.ask(name, given);
@@ -286,23 +324,28 @@ $('stop').addEventListener('click', () => {
 });
 
 /** Adds a model to a list. Its texts can come from a file, so they are only ever text. */
-function list(model: Model, where: HTMLElement): void {
-  const { settings } = model.definition;
+function list(model: Model, where: HTMLElement, icon: string, name: string, description = ''): void {
   const button = document.createElement('button');
   button.type = 'button';
-  button.append(settings.model_name ?? 'Model');
-  if (settings.model_description) {
-    const about = document.createElement('span');
-    about.textContent = settings.model_description;
-    button.append(about);
+  button.className = 'row';
+  const picture = document.createElement('span');
+  picture.className = 'icon';
+  setIcon(picture, icon);
+  const text = document.createElement('span');
+  text.append(name);
+  if (description) {
+    const about = document.createElement('small');
+    about.textContent = description;
+    text.append(about);
   }
+  button.append(picture, text);
   button.addEventListener('click', () => { open(model); drawer.open = false; });
   buttons.set(model, button);
   const row = document.createElement('li');
   row.append(button);
   where.append(row);
 }
-examples.forEach((model) => list(model, $('examples')));
+examples.forEach(({ name, model }) => list(model, $('examples'), 'description', name));
 
 // Files
 function notice(text: string | null): void {
@@ -320,7 +363,8 @@ async function openFile(file: File): Promise<void> {
     if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
     const { rules } = await loadRules();
     const model = await readModel(file, (json) => rules.migrate(json));
-    list(model, $('opened'));
+    const { model_name: name, model_description: description } = model.definition.settings;
+    list(model, $('opened'), 'file_download', name ?? 'Model', description);
     $('opened-section').hidden = false;
     open(model);
   } catch (error) {
@@ -333,7 +377,6 @@ async function openFile(file: File): Promise<void> {
   }
 }
 const chooser = $<HTMLInputElement>('file');
-setIcon($('open-file').querySelector('.icon')!, 'folder_open');
 $('open-file').addEventListener('click', () => chooser.click());
 // (It takes any file: phones do not know what a .mbdz is, and would not let it be chosen)
 chooser.addEventListener('change', () => {
@@ -384,6 +427,10 @@ function pill(step: string, text: string, title = '', part?: number): void {
     halted: 'There are no plots, as the calculation was stopped.', refused: 'There are no plots, as this model could not be simulated.',
     failed: 'There are no plots, as Python could not be started.', unsupported: 'There are no plots, as this browser is too old to simulate the model.',
   }[step] ?? 'The plots come with the simulation.');
+  parts.explain({
+    halted: 'This is not written, as the calculation was stopped.', failed: 'This is not written, as Python could not be started.',
+    unsupported: 'This is not written, as this browser is too old to work it out.',
+  }[step] ?? 'This comes when the model has been simulated.');
   equations.explain({
     halted: 'There are no equations, as the calculation was stopped.', refused: 'There are no equations, as this model could not be made.',
     failed: 'There are no equations, as Python could not be started.', unsupported: 'There are no equations, as this browser is too old to derive them.',
@@ -421,7 +468,7 @@ function describeEngine(state: EngineState): void {
       return requestCalculation();
     case 'failed': return pill('failed', 'Python could not be started', state.message);
     case 'unsupported':
-      pill('unsupported', `This browser is too old to calculate. It needs ${OLDEST}, or newer. The first example is a recording, and plays here too.`);
+      pill('unsupported', `This browser is too old to calculate. It needs ${OLDEST}, or newer. Cart and Pendulum is a recording, and plays here too.`);
       return tell();
   }
 }
@@ -444,8 +491,8 @@ async function keepFiles(): Promise<void> {
   }
 }
 
-showSide(innerWidth >= 1100 ? 'plots' : null);
-open(examples[0]!);
+tabs.choose('diagram-tab');
+open(first);
 requestAnimationFrame(() => {
   performance.mark('usable');
   setTimeout(() => void keepFiles().then(() => engine.start()));

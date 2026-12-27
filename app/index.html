@@ -12,26 +12,29 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-CgwXWVv-.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ffeM51Ab.css">
+  <script type="module" crossorigin src="./assets/index-BtJGrGi3.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CWEVvN8_.css">
 </head>
 <body>
   <div id="app">
     <aside id="sidebar" aria-label="Models">
       <div id="models">
-        <div class="brand"><img src="./assets/favicon-CdteaPEY.png" alt="" width="40" height="40"><div><strong>MOMDYN</strong><span>Mobile Multibody Dynamics</span></div></div>
-        <button id="open-file" class="filled-button" type="button"><span class="icon"></span>Open a file</button>
-        <input id="file" type="file" class="hidden" tabindex="-1" aria-hidden="true">
-        <p class="note">A .mbdz or .json model of the MOMDYN apps. You can also drop it on the page. It stays in your browser and is sent nowhere.</p>
-        <div id="opened-section" hidden>
-          <h2>Opened files</h2>
-          <ul id="opened" class="card"></ul>
-          <p class="note">They are here until this page is closed or loaded again.</p>
+        <div class="brand">
+          <span id="logo"></span>
+          <strong>MOMDYN</strong>
+          <span>Mobile Multibody Dynamics</span>
         </div>
-        <h2>Examples</h2>
-        <ul id="examples" class="card"></ul>
-        <p class="note">Preview. The equations are made and solved in your browser.</p>
-        <p class="note"><a href="licenses.txt">Licenses</a></p>
+        <h2>Current model</h2>
+        <ul class="card"><li class="row"><span class="icon" data-icon="view_in_ar"></span><span id="current-model"></span></li></ul>
+        <div class="card alone"><button id="open-file" class="row" type="button"><span class="icon" data-icon="file_download"></span><span>Import a Model</span></button></div>
+        <input id="file" type="file" class="hidden" tabindex="-1" aria-hidden="true">
+        <h2 id="examples-title">Examples</h2>
+        <ul id="examples" class="card" aria-labelledby="examples-title"></ul>
+        <div id="opened-section" hidden>
+          <h2 id="opened-title">My models</h2>
+          <ul id="opened" class="card" aria-labelledby="opened-title"></ul>
+        </div>
+        <p id="licenses"><a href="licenses.txt">Licenses</a></p>
       </div>
     </aside>
     <wa-drawer id="drawer" placement="start" light-dismiss without-header label="Models"></wa-drawer>
@@ -39,61 +42,89 @@
       <header>
         <button id="menu" class="icon-button" type="button" aria-label="Open the list of models" aria-expanded="false"></button>
         <h1 id="title">MOMDYN</h1>
-        <button id="plots-toggle" class="icon-button" type="button" aria-label="Plots" title="Plots" aria-pressed="false" aria-controls="plots"></button>
-        <button id="equations-toggle" class="icon-button" type="button" aria-label="Equations" title="Equations" aria-pressed="false" aria-controls="equations"></button>
-        <wa-dropdown id="theme" placement="bottom-end">
-          <button slot="trigger" class="icon-button" type="button" aria-label="Theme"></button>
-          <wa-dropdown-item type="checkbox" value="system">As the system</wa-dropdown-item>
-          <wa-dropdown-item type="checkbox" value="light">Light</wa-dropdown-item>
-          <wa-dropdown-item type="checkbox" value="dark">Dark</wa-dropdown-item>
-        </wa-dropdown>
       </header>
-      <div id="work">
-      <div id="stage">
-        <canvas id="diagram" tabindex="0" role="img" aria-label="3D diagram of the model" aria-describedby="keys"></canvas>
-        <p id="keys" class="hidden">Drag to orbit, pinch or scroll to zoom, double tap to see everything. With the keyboard: arrows, plus, minus, and zero.</p>
-        <p id="message" class="message" role="alert" hidden></p>
-        <div id="engine" role="status">
-          <span id="engine-icon" class="icon"></span>
-          <div><span id="engine-text">Waiting to start Python</span><wa-progress-bar id="engine-bar" label="Starting Python" indeterminate></wa-progress-bar></div>
-          <button id="stop" type="button" class="text-button" hidden>Stop</button>
-          <button id="retry" type="button" class="text-button" hidden>Try again</button>
+      <div id="content">
+        <section id="diagram-page" role="tabpanel" aria-labelledby="diagram-tab">
+          <div id="stage">
+            <canvas id="diagram" tabindex="0" role="img" aria-label="3D diagram of the model" aria-describedby="keys"></canvas>
+            <p id="keys" class="hidden">Drag to orbit, pinch or scroll to zoom, double tap to see everything. With the keyboard: arrows, plus, minus, and zero.</p>
+            <p id="message" class="message" role="alert" hidden></p>
+          </div>
+          <div id="controls">
+            <p id="time" aria-hidden="true">0.00 / 0.00</p>
+            <div class="controls-row">
+              <button id="play" class="icon-button" type="button" aria-label="Play the animation" disabled></button>
+              <wa-slider id="seek" min="0" max="1" step="0.001" value="0" label="Time in the simulation" disabled></wa-slider>
+              <wa-dropdown id="view" placement="top-end">
+                <button slot="trigger" class="icon-button" type="button" aria-label="Re-orient view"></button>
+                <wa-dropdown-item value="everything">Show everything</wa-dropdown-item>
+                <wa-dropdown-item value="in">Zoom in</wa-dropdown-item>
+                <wa-dropdown-item value="out">Zoom out</wa-dropdown-item>
+              </wa-dropdown>
+            </div>
+          </div>
+        </section>
+        <div id="report" role="tabpanel" aria-labelledby="report-tab" tabindex="0" hidden>
+          <section id="symbols" aria-labelledby="symbols-title">
+            <div class="section-title"><h2 id="symbols-title" tabindex="-1">Symbols</h2></div>
+            <p id="symbols-note" class="note"></p>
+            <div id="symbols-content" class="blocks"></div>
+          </section>
+          <section id="frames" aria-labelledby="frames-title">
+            <div class="section-title"><h2 id="frames-title" tabindex="-1">Frames</h2></div>
+            <p id="frames-note" class="note"></p>
+            <div id="frames-content" class="blocks"></div>
+          </section>
+          <section id="points" aria-labelledby="points-title">
+            <div class="section-title"><h2 id="points-title" tabindex="-1">Points</h2></div>
+            <p id="points-note" class="note"></p>
+            <div id="points-content" class="blocks"></div>
+          </section>
+          <section id="bodies" aria-labelledby="bodies-title">
+            <div class="section-title"><h2 id="bodies-title" tabindex="-1">Bodies</h2></div>
+            <p id="bodies-note" class="note"></p>
+            <div id="bodies-content" class="blocks"></div>
+          </section>
+          <section id="loads" aria-labelledby="loads-title">
+            <div class="section-title"><h2 id="loads-title" tabindex="-1">Loads</h2></div>
+            <p id="loads-note" class="note"></p>
+            <div id="loads-content" class="blocks"></div>
+          </section>
+          <section id="equations" aria-labelledby="equations-title">
+            <div class="section-title">
+              <h2 id="equations-title" tabindex="-1">Equations of Motion</h2>
+              <span id="equations-status" class="section-status"></span>
+              <button id="equations-simplify" class="text-button" type="button" hidden>Stop</button>
+            </div>
+            <p id="equations-said" class="hidden" role="status"></p>
+            <p id="equations-empty" class="note"></p>
+            <div id="equations-content"></div>
+          </section>
+          <section id="plots" aria-labelledby="plots-title">
+            <div class="section-title">
+              <h2 id="plots-title" tabindex="-1">Plots</h2>
+              <span id="plots-range" class="section-status"></span>
+              <button id="plots-out" class="icon-button" type="button" aria-label="Zoom out in the plots" title="Zoom out"></button>
+              <button id="plots-in" class="icon-button" type="button" aria-label="Zoom in the plots, about the time of the marker" title="Zoom in"></button>
+              <button id="plots-all" class="icon-button" type="button" aria-label="Show all of the plots" title="Show all"></button>
+            </div>
+            <p id="plots-empty" class="note">The plots come with the simulation.</p>
+            <div id="plots-list"></div>
+          </section>
         </div>
-        <div id="notice" role="alert" hidden><p id="notice-text"></p><button id="notice-close" class="icon-button" type="button" aria-label="Close the message"></button></div>
-      </div>
-      <aside id="plots" class="side" aria-label="Plots" hidden>
-        <div class="side-bar">
-          <h2>Plots</h2>
-          <span id="plots-range" class="side-status"></span>
-          <button id="plots-out" class="icon-button" type="button" aria-label="Zoom out in the plots" title="Zoom out"></button>
-          <button id="plots-in" class="icon-button" type="button" aria-label="Zoom in the plots, about the time of the marker" title="Zoom in"></button>
-          <button id="plots-all" class="icon-button" type="button" aria-label="Show all of the plots" title="Show all"></button>
+        <nav id="sections" aria-label="Sections of the report"><div id="section-list"></div><button id="section-toggle" type="button" aria-controls="section-list"></button></nav>
+        <div id="messages">
+          <div id="engine" role="status">
+            <span id="engine-icon" class="icon"></span>
+            <div><span id="engine-text">Waiting to start Python</span><wa-progress-bar id="engine-bar" label="Starting Python" indeterminate></wa-progress-bar></div>
+            <button id="stop" type="button" class="text-button" hidden>Stop</button>
+            <button id="retry" type="button" class="text-button" hidden>Try again</button>
+          </div>
+          <div id="notice" role="alert" hidden><p id="notice-text"></p><button id="notice-close" class="icon-button" type="button" aria-label="Close the message"></button></div>
         </div>
-        <p id="plots-empty" class="note">The plots come with the simulation.</p>
-        <div id="plots-list"></div>
-      </aside>
-      <aside id="equations" class="side" aria-label="Equations of Motion" hidden>
-        <div class="side-bar">
-          <h2>Equations of Motion</h2>
-          <span id="equations-status" class="side-status"></span>
-          <button id="equations-simplify" class="text-button" type="button" hidden>Stop</button>
-        </div>
-        <p id="equations-said" class="hidden" role="status"></p>
-        <p id="equations-empty" class="note"></p>
-        <div id="equations-content"></div>
-      </aside>
-      </div>
-      <div id="controls">
-        <p id="time" aria-hidden="true">0.00 / 0.00</p>
-        <div class="row">
-          <button id="play" class="icon-button" type="button" aria-label="Play the animation" disabled></button>
-          <wa-slider id="seek" min="0" max="1" step="0.001" value="0" label="Time in the simulation" disabled></wa-slider>
-          <wa-dropdown id="view" placement="top-end">
-            <button slot="trigger" class="icon-button" type="button" aria-label="Re-orient view"></button>
-            <wa-dropdown-item value="everything">Show everything</wa-dropdown-item>
-            <wa-dropdown-item value="in">Zoom in</wa-dropdown-item>
-            <wa-dropdown-item value="out">Zoom out</wa-dropdown-item>
-          </wa-dropdown>
+        <div id="destinations" role="tablist" aria-label="How the model is shown">
+          <button id="diagram-tab" type="button" role="tab" aria-controls="diagram-page" aria-selected="true"><span class="icon" data-icon="schema"></span>Diagram</button>
+          <button id="report-tab" type="button" role="tab" aria-controls="report" aria-selected="false" tabindex="-1"><span class="icon" data-icon="insert_drive_file"></span>Report</button>
         </div>
       </div>
     </main>

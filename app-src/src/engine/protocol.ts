@@ -1,7 +1,8 @@
 // What the page and the worker say to each other.
 import type { SceneDescription } from '../diagram/kinematics';
 import type { Entry, Equations, Place } from '../equations/equations';
-import type { BodyConstant, Constant, Simulation, State } from './momdyn';
+import type { PartName, Parts, Symbols } from '../report/describe';
+import type { Simulation } from './momdyn';
 
 /** Where the start of Python is. `part` is from 0 to 1. */
 export type EngineState =
@@ -25,7 +26,9 @@ export interface Requests {
   /** One entry of them simplified, which can take long */
   simplify: { arguments: Place; result: Entry };
   /** What the symbols mean: coordinates and speeds, constants, and what is made of those for a body */
-  symbols: { arguments: Record<never, never>; result: { coordinates: State[]; speeds: State[]; constants: Constant[]; bodies: BodyConstant[] } };
+  symbols: { arguments: Record<never, never>; result: Symbols };
+  /** One section of the report. The frames can take long. No equations are needed. */
+  report: { arguments: { part: PartName }; result: Parts[PartName] };
 }
 export type RequestName = keyof Requests;
 export interface Call { id: number; name: RequestName; arguments: object }

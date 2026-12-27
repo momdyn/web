@@ -1,38 +1,27 @@
 // The equations of motion. They show at once as they were derived, and are then replaced by simplified ones, an entry at a time, so
-// that the worker is free between two of them. Nothing is asked of the engine before the page is opened.
+// that the worker is free between two of them. The report says when each of the two is asked for.
 import type { Requests } from '../engine/protocol';
-import { shortNumber } from '../plots/curves';
-import { setIcon } from '../ui/icons';
+import { inPlace } from '../report/place';
+import { bold, equation, html, table, written } from '../report/writing';
 import { type Entry, type Equations, fits, keyOf, lines, type Place, put, toSimplify } from './equations';
-import { formula, sentence, symbolsOf } from './formula';
+import { formula } from './formula';
 
-/** The characters of an entry that are shown before a button for the rest */
-const MOST = 6000;
 /** How long an entry may still take after a stop, before the worker is ended */
 const PATIENCE = 1500;
 
-type Ask = <N extends 'equations' | 'symbols' | 'simplify'>(name: N, given: Requests[N]['arguments']) => Promise<Requests[N]['result']>;
-
-function html<K extends keyof HTMLElementTagNameMap>(name: K, className = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const element = document.createElement(name);
-  if (className) element.className = className;
-  element.append(...children);
-  return element;
-}
-const bold = (text: string) => html('b', 'math', text);
+type Ask = <N extends 'equations' | 'simplify'>(name: N, given: Requests[N]['arguments']) => Promise<Requests[N]['result']>;
 
 export class EquationsPanel {
   private equations: Equations | null = null;
-  private symbols: Requests['symbols']['result'] | null = null;
+  private speeds: Entry[] | null = null;
   private waiting: Place[] = [];
   private total = 0;
-  private isReady = false;
-  private isShown = false;
   private isStopped = false;
-  private isRunning = false;
+  private isRunning = false; // an entry is being simplified
   private opened = 0; // counts the models: what comes for an earlier one is dropped
   private readonly whole = new Set<string>(); // the places whose long entries were asked for in full
   private readonly refused = new Set<string>(); // those that could not be simplified
+  private isStale = false; // something changed while the page was hidden, and is still to be drawn
   private arrangement = ''; // of what is drawn: when it is the same, an entry can be replaced alone
   private readonly content: HTMLElement;
   private readonly status: HTMLElement;
@@ -40,8 +29,8 @@ export class EquationsPanel {
   private readonly button: HTMLButtonElement;
   private readonly empty: HTMLElement;
 
-  /** [cancel]: ends what the engine does for this page, however long it would take */
-  constructor(private readonly element: HTMLElement, private readonly ask: Ask, private readonly cancel: () => void) {
+  /** [report]: what scrolls. [resume]: goes on with what is left to do for the report. [cancel]: ends what the engine does for this section, however long it would take. */
+  constructor(private readonly element: HTMLElement, private readonly report: HTMLElement, private readonly ask: Ask, private readonly resume: () => void, private readonly cancel: () => void) {
     const part = <T extends HTMLElement>(id: string) => element.querySelector<T>(`#${id}`)!;
     this.content = part('equations-content');
     this.status = part('equations-status');
@@ -51,14 +40,14 @@ export class EquationsPanel {
     this.button.addEventListener('click', () => {
       this.isStopped = !this.isStopped;
       this.describe();
-      if (!this.isStopped) return void this.work();
+      if (!this.isStopped) return this.resume();
       // The entry that is being simplified may come soon. If not, only ending the worker stops it.
       const [entry, of] = [this.waiting[0], this.opened];
       setTimeout(() => { if (this.isStopped && this.isRunning && of === this.opened && entry === this.waiting[0]) this.cancel(); }, PATIENCE);
     });
     let width = 0;
     new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
+      if (!element.clientWidth || (element.clientWidth === width && !this.isStale)) return;
       width = element.clientWidth;
       this.draw();
     }).observe(element);
@@ -67,54 +56,50 @@ export class EquationsPanel {
   /** Another model was opened, or it is calculated again: its equations are not there yet */
   reset(): void {
     this.opened += 1;
-    this.isReady = this.isStopped = this.isRunning = false;
-    this.equations = this.symbols = null;
+    this.isStopped = this.isRunning = false;
+    this.equations = this.speeds = null;
     this.waiting = [];
     this.total = 0;
     this.whole.clear();
     this.refused.clear();
-    this.element.scrollTop = 0;
     this.draw();
     this.describe();
   }
 
   /** Says why there are no equations, for when there are none */
-  explain(text: string): void { this.empty.textContent = text; }
+  explain(text: string): void { if (!this.equations) this.empty.textContent = text; }
 
-  /** The engine has derived the equations of the model */
-  ready(): void {
-    this.isReady = true;
-    void this.work();
+  /** The generalized speeds, for the vector of them */
+  setSpeeds(speeds: Entry[]): void {
+    this.speeds = speeds;
+    if (this.equations) this.draw();
   }
 
-  show(isShown: boolean): void {
-    this.isShown = isShown;
-    void this.work();
+  /** Shows the equations as they were derived, which is quick */
+  async derive(): Promise<void> {
+    if (this.equations) return;
+    const mine = this.opened;
+    try {
+      const equations = await this.ask('equations', {});
+      if (mine !== this.opened) return;
+      this.equations = equations;
+      this.waiting = toSimplify(equations);
+      this.total = this.waiting.length;
+      this.draw();
+      this.describe();
+    } catch (error) {
+      if (mine === this.opened && (error as { kind?: string }).kind !== 'stopped') this.explain(error instanceof Error ? error.message : String(error));
+    }
   }
 
-  /** Does what is left to do, while the page is shown and until it is stopped */
-  private async work(): Promise<void> {
-    if (!this.isReady || !this.isShown || this.isRunning) return;
+  /** Simplifies what is left, while [isShown] and until it is stopped */
+  async simplify(isShown: () => boolean): Promise<void> {
+    if (!this.equations) return;
     const mine = this.opened;
     const isCurrent = () => mine === this.opened;
     this.isRunning = true;
     try {
-      if (!this.equations) {
-        const equations = await this.ask('equations', {});
-        if (!isCurrent()) return;
-        this.equations = equations;
-        this.waiting = toSimplify(equations);
-        this.total = this.waiting.length;
-        this.draw();
-        this.describe();
-      }
-      if (!this.symbols) {
-        const symbols = await this.ask('symbols', {});
-        if (!isCurrent()) return;
-        this.symbols = symbols;
-        this.draw();
-      }
-      while (this.waiting.length > 0 && this.isShown && !this.isStopped) {
+      while (this.waiting.length > 0 && isShown() && !this.isStopped) {
         const place = this.waiting[0]!;
         // One that sympy fails at stays as it was derived, and the next ones are still tried
         const entry = await this.ask('simplify', place).catch((error: { kind?: string }): Entry => {
@@ -134,8 +119,7 @@ export class EquationsPanel {
       if ((error as { kind?: string }).kind === 'stopped') return this.describe();
       this.isStopped = true;
       this.describe();
-      if (this.equations) this.status.textContent = 'Not all could be simplified';
-      else this.explain(error instanceof Error ? error.message : String(error));
+      this.status.textContent = 'Not all could be simplified';
     } finally {
       if (isCurrent()) this.isRunning = false;
     }
@@ -156,21 +140,11 @@ export class EquationsPanel {
 
   /** The content of an entry: text that breaks over lines, and whether it is simplified yet */
   private inside(entry: Entry, key: string): (Node | string)[] {
-    if (!entry) return ['(too long to be written)'];
-    const text = entry[1];
-    const isLong = text.length > MOST && !this.whole.has(key);
-    // Cut before a sign, so that what is shown is whole terms
-    const cut = isLong ? Math.max(text.lastIndexOf(' + ', MOST), text.lastIndexOf(' - ', MOST), 0) || MOST : text.length;
-    const result: (Node | string)[] = [formula(text.slice(0, cut))];
-    if (isLong) {
-      const more = html('button', 'text-button', `Show all of it (${(text.length - cut).toLocaleString('en')} more characters)`);
-      more.type = 'button';
-      more.addEventListener('click', () => {
-        this.whole.add(key);
-        this.replace(key);
-      });
-      result.push(' … ', more);
-    }
+    const result = written(entry, this.whole.has(key), () => {
+      this.whole.add(key);
+      this.replace(key);
+    });
+    if (!entry) return result;
     const note = this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
     if (note) result.push(' ', html('small', 'state', note));
     return result;
@@ -182,27 +156,6 @@ export class EquationsPanel {
     return element;
   }
 
-  /** A button that copies a text as sympy reads it. [text] is asked for when it is pressed. */
-  private copy(what: string, text: () => string): HTMLButtonElement {
-    const button = html('button', 'icon-button copy');
-    button.type = 'button';
-    button.title = 'Copy as text';
-    button.setAttribute('aria-label', `Copy ${what} as text`);
-    setIcon(button, 'content_copy');
-    button.addEventListener('click', () => {
-      navigator.clipboard.writeText(text()).then(() => 'check', () => 'error').then((icon) => {
-        setIcon(button, icon);
-        button.title = icon === 'check' ? 'Copied' : 'The browser did not allow copying';
-        setTimeout(() => { setIcon(button, 'content_copy'); button.title = 'Copy as text'; }, 1500);
-      });
-    });
-    return button;
-  }
-
-  private line(left: Node, right: Node, what: string, text: () => string): HTMLElement {
-    return html('div', 'equation', html('span', 'math', left), html('span', 'equals', '='), right, this.copy(what, text));
-  }
-
   private get room(): number { return Math.max((this.content.clientWidth - 130) / 8.5, 20); }
   private isMatrix(matrix: Entry[][]): boolean { return matrix.length <= 12 && fits(matrix, this.room); }
 
@@ -210,10 +163,7 @@ export class EquationsPanel {
   private matrix(symbol: string, matrix: Entry[][], isVector: boolean, key: (row: number, column: number) => string): Node[] {
     const plain = (entry: Entry | undefined) => entry?.[0] ?? '?';
     if (this.isMatrix(matrix)) {
-      const rows = matrix.map((row, i) => html('tr', '', ...row.map((entry, j) => html('td', '', this.entry(entry, key(i, j))))));
-      const table = html('table', 'matrix', html('tbody', '', ...rows));
-      return [html('div', 'equation whole-matrix', bold(symbol), html('span', 'equals', '='), table,
-        this.copy(symbol, () => `${symbol} = Matrix([${matrix.map((row) => `[${row.map(plain).join(', ')}]`).join(', ')}])`))];
+      return [table(bold(symbol), matrix.map((row, i) => row.map((entry, j) => this.entry(entry, key(i, j)))), symbol, matrix)];
     }
     const { lines: entries, hasZeros } = isVector
       ? { lines: matrix.map(([entry], i) => ({ names: [[i, 0]] as [number, number][], entry: entry ?? null })), hasZeros: false }
@@ -224,90 +174,57 @@ export class EquationsPanel {
       names.forEach(([i, j], k) => left.append(...(k ? [' = '] : []), html('b', '', symbol), html('sub', '', index(i, j))));
       const [i, j] = names[0]!;
       const name = `${symbol}${index(i, j)}`;
-      return this.line(left, this.entry(entry, key(i, j)), name, () => `${name} = ${plain(matrix[i]![j])}`);
+      return equation(left, this.entry(entry, key(i, j)), name, () => `${name} = ${plain(matrix[i]![j])}`);
     });
     if (hasZeros) result.push(html('p', 'words', 'The other entries are zero.'));
     return result;
   }
 
-  /** Does something to the page that leaves what is being read at its place */
-  private inPlace(change: () => void): void {
-    const { element, content } = this;
-    const top = element.getBoundingClientRect().top + 48; // (below the bar)
-    const all = () => [...content.querySelectorAll<HTMLElement>('[data-key]')];
-    const first = element.scrollTop > 0 ? all().find((entry) => entry.getBoundingClientRect().bottom > top) : undefined;
-    const before = first?.getBoundingClientRect().top;
-    const key = first?.dataset.key;
-    change();
-    const after = key && all().find((entry) => entry.dataset.key === key)?.getBoundingClientRect().top;
-    if (typeof after === 'number' && before !== undefined) element.scrollTop += after - before;
-  }
-
   /** Draws one entry again, if the rest can stay as it is */
   private replace(key: string): void {
-    if (!this.equations || !this.element.clientWidth) return;
+    if (!this.equations) return;
+    if (!this.element.clientWidth) return void (this.isStale = true);
     if (this.arrange() !== this.arrangement) return this.draw();
     const { kindiffdict, mass_matrix, forcing } = this.equations;
     const [row = 0, column = 0] = key.slice(1).split(',').map(Number);
     const entry = key[0] === 'q' ? this.pair(kindiffdict[row]!) : key[0] === 'F' ? forcing[row]![0]! : mass_matrix[row]![column]!;
-    this.inPlace(() => {
+    inPlace(this.report, () => {
       for (const element of this.content.querySelectorAll<HTMLElement>(`[data-key="${key}"]`)) element.replaceChildren(...this.inside(entry, key));
     });
   }
   private pair([, value]: [string, string]): Entry { return [value, value]; }
 
-  /** What decides how the page is arranged: which are matrices, and which symbols are explained */
+  /** What decides how the page is arranged: which are matrices */
   private arrange(): string {
-    const { equations, symbols } = this;
-    return equations ? JSON.stringify([this.isMatrix(equations.mass_matrix), this.isMatrix(equations.forcing), lines(equations.mass_matrix).lines.length, symbols !== null, symbols ? [...this.used()] : []]) : '';
+    const { equations, speeds } = this;
+    return equations ? JSON.stringify([this.isMatrix(equations.mass_matrix), this.isMatrix(equations.forcing), lines(equations.mass_matrix).lines.length, speeds !== null]) : '';
   }
 
   private draw(): void {
-    const { equations, symbols, element } = this;
+    const { equations, speeds, element } = this;
     this.empty.hidden = equations !== null;
     if (!equations) {
       this.arrangement = '';
       this.content.replaceChildren();
       return;
     }
-    if (!element.clientWidth) return;
+    this.isStale = !element.clientWidth;
+    if (this.isStale) return;
     const section = (title: string, ...children: Node[]) => html('section', '', html('h3', '', title), ...children);
     const words = (...children: (Node | string)[]) => html('p', 'words', ...children);
     // The whole of it first: M s' = F
     const sections: Node[] = [html('p', 'equation whole', html('span', 'math', html('b', '', 'M'), ' ', html('b', '', 's'), '′ = ', html('b', '', 'F')))];
     if (equations.kindiffdict.length) {
       sections.push(section('Kinematic Equations', words('The derivatives with respect to time of the generalized coordinates ', bold('q'), ' are'),
-        ...equations.kindiffdict.map((equation, i) => this.line(formula(equation[0]), this.entry(this.pair(equation), `q${i}`), 'the equation', () => equations.kindiffdict[i]!.join(' = ')))));
+        ...equations.kindiffdict.map((pair, i) => equation(formula(pair[0]), this.entry(this.pair(pair), `q${i}`), 'the equation', () => equations.kindiffdict[i]!.join(' = ')))));
     }
     // Two equal entries have one name, that of the upper one
     const mirrored = (i: number, j: number) => (j < i && equations.mass_matrix[i]![j]?.[1] === equations.mass_matrix[j]?.[i]?.[1] ? `M${j},${i}` : `M${i},${j}`);
     sections.push(section('Mass Matrix', words('The left hand side of the equations is formed by multiplying the mass matrix ', bold('M'), ' by the derivatives with respect to time of the generalized speeds ', bold('s'), ', where'),
       ...this.matrix('M', equations.mass_matrix, false, mirrored),
-      ...(symbols ? [words('and'), ...this.matrix('s', symbols.speeds.map(({ name, symbol }): Entry[] => [[symbol, name]]), true, (i) => `s${i}`)] : [])));
+      ...(speeds ? [words('and'), ...this.matrix('s', speeds.map((speed) => [speed]), true, (i) => `s${i}`)] : [])));
     sections.push(section('Forcing', words('The right hand side of the equations is the forcing vector ', bold('F'), ', where'), ...this.matrix('F', equations.forcing, true, (i) => `F${i}`)));
-    if (symbols) sections.push(this.meaning(symbols));
     this.arrangement = this.arrange();
-    this.inPlace(() => this.content.replaceChildren(...sections));
-  }
-
-  /** The symbols that are in the equations, and those that are in what these are made of */
-  private used(): Set<string> {
-    const { kindiffdict, mass_matrix, forcing } = this.equations!;
-    const used = new Set([...kindiffdict.flat(), ...[...mass_matrix, ...forcing].flat().map((entry) => entry?.[1] ?? '')].flatMap((text) => [...symbolsOf(text)]));
-    // (an inertia is made with the mass, so the mass comes after it here)
-    for (const { name, expression } of [...this.symbols!.bodies].reverse()) if (used.has(name)) symbolsOf(expression?.[1] ?? '').forEach((symbol) => used.add(symbol));
-    return used;
-  }
-
-  private meaning({ coordinates, speeds, constants, bodies }: Requests['symbols']['result']): HTMLElement {
-    const used = this.used();
-    const list = html('dl', 'symbols');
-    const add = (symbol: string, ...about: (Node | string)[]) => list.append(html('dt', 'math', formula(symbol)), html('dd', '', ...about));
-    for (const { name, initial, description } of [...coordinates, ...speeds]) add(name, sentence(description), `, starts at ${shortNumber(initial)}`);
-    for (const { name, value, description } of constants) if (used.has(name)) add(name, sentence(description), ', ', shortNumber(value));
-    for (const { name, value, description, expression } of bodies) {
-      if (used.has(name)) add(name, sentence(description), ', ', ...(expression ? [html('span', 'math', formula(expression[1])), ' = '] : []), shortNumber(value));
-    }
-    return html('section', '', html('h3', '', 'Symbols'), list);
+    inPlace(this.report, () => this.content.replaceChildren(...sections));
   }
 }
