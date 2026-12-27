@@ -7,8 +7,9 @@ import { Kinematics, type SceneDescription } from '../src/diagram/kinematics';
 import { put, shape } from '../src/diagram/shapes';
 import { coordinatesAt } from '../src/diagram/player';
 import { readSTL } from '../src/files/stl';
-import { pieces, symbolsOf } from '../src/equations/formula';
+import { pieces, sentencePieces, symbolsOf } from '../src/equations/formula';
 import { type Equations, type Place, put as replace, toSimplify } from '../src/equations/equations';
+import { bodyBlocks, type Block, frameBlocks, loadBlocks, type Parts, pointBlocks, symbolBlocks, wordsOf } from '../src/report/describe';
 import { sha256, wedge, wedgeModel } from './archives.mjs';
 
 const vendor = new URL('../../app/vendor/', import.meta.url);
@@ -54,21 +55,23 @@ describe('a mesh body, turned, moved and in centimeters', () => {
   });
 });
 
-describe('the equations of the examples', () => {
-  /** An expression without its spaces and braces, and what the page writes, turned back to that */
-  const bare = (text: string) => text.replaceAll('**', '^').replaceAll('*', '·').replace(/[{} ]/g, '').replace(/\^\(([^()]*)\)/g, '^$1').replaceAll('pi', 'π').replaceAll('sqrt', '√');
-  const back = (text: string) => {
-    let result = '';
-    let before = 'line';
-    for (const { text: t, place } of pieces(text)) {
-      const plain = t.replace(/ ([+−])\u00a0/g, '$1').replace(/[ \u00a0]/g, '·').replaceAll('−', '-');
-      result += (place === 'sub' ? '_' : place === 'sup' && before !== 'sup' ? '^' : '') + plain;
-      before = place;
-    }
-    return result;
-  };
+/** An expression without its spaces and braces, and what the page writes, turned back to that */
+const bare = (text: string) => text.replaceAll('**', '^').replaceAll('*', '·').replace(/[{} ]/g, '').replace(/\^\(([^()]*)\)/g, '^$1').replace(/\bpi\b/g, 'π').replaceAll('sqrt', '√');
+const back = (text: string) => {
+  let result = '';
+  let before = 'line';
+  for (const { text: t, place } of pieces(text)) {
+    const plain = t.replace(/ ([+−])\u00a0/g, '$1').replace(/[ \u00a0]/g, '·').replaceAll('−', '-');
+    result += (place === 'sub' ? '_' : place === 'sup' && before !== 'sup' ? '^' : '') + plain;
+    before = place;
+  }
+  return result;
+};
 
-  it.each(['cart-and-pendulum', 'double-pendulum', 'tumbling-box'])('are written without a loss, quick and simplified: %s', (name) => {
+const examples = ['cart-and-pendulum', 'double-pendulum', 'tumbling-box', 'three-link-pendulum', 'spinning-box', 'drubble'];
+
+describe('the equations of the examples', () => {
+  it.each(examples)('are written without a loss, quick and simplified: %s', (name) => {
     const mechanism = new momdyn.Mechanism(readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8'));
     const equations = mechanism.equations({ simplified: false }) as Equations;
     const plain = () => [...equations.mass_matrix, ...equations.forcing].flat().map((entry) => entry![0]);
@@ -99,4 +102,48 @@ describe('the equations of the examples', () => {
   });
   const simplified = (mechanism: InstanceType<typeof momdyn.Mechanism>, place: Place) =>
     place.part === 'kindiffdict' ? mechanism.simplifiedEntry(place.part, place.row) : mechanism.simplifiedEntry(place.part, place.row, place.part === 'mass_matrix' ? place.column : undefined);
+});
+
+describe('the report of the examples', () => {
+  it.each(examples)('has everything that the library says, without a loss: %s', (name) => {
+    const text = readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8');
+    const mechanism = new momdyn.Mechanism(text);
+    mechanism.solve(); // as the page does first: the rates of the coordinates are then written with the speeds
+    const words = wordsOf(JSON.parse(text));
+    const { frames, points, bodies, loads } = mechanism.report() as Parts;
+    const constants = mechanism.constants();
+    const made = {
+      symbols: symbolBlocks({ states: mechanism.states(), constants, bodies: mechanism.bodyConstants() }),
+      frames: frameBlocks(frames), points: pointBlocks(points), bodies: bodyBlocks(bodies), loads: loadBlocks(loads, constants),
+    };
+    const keys = Object.values(made).flat().map(({ key }) => key);
+    expect(new Set(keys).size).toBe(keys.length);
+    // One section at a time gives the same
+    for (const part of ['frames', 'points', 'bodies', 'loads'] as const) expect((mechanism.report([part]) as Parts)[part]).toEqual({ frames, points, bodies, loads }[part]);
+
+    const of = (blocks: Block[], key: string) => blocks.find((block) => block.key === key)!.items;
+    const rights = (blocks: Block[], key: string): unknown[] => of(blocks, key).flatMap((item): unknown[] => (item.kind === 'equation' ? [item.right] : item.kind === 'matrix' ? [item.rows] : []));
+    expect(made.frames.map(({ title }) => title)).toEqual(frames.map(({ key }) => key));
+    for (const frame of frames.slice(1)) expect(rights(made.frames, `frames:${frame.key}`)).toEqual([frame.dcm, frame.omega]);
+    for (const point of points.slice(1)) expect(rights(made.points, `points:${point.key}`)).toEqual([point.position, point.velocity]);
+    const all = [...bodies.particles, ...bodies.general_rigid_bodies, ...bodies.solid_bodies];
+    expect(made.bodies.filter(({ isGroup }) => !isGroup).map(({ title }) => title)).toEqual(all.map((body) => body.name[1]));
+    for (const body of bodies.solid_bodies) {
+      const numbers = of(made.bodies, `bodies:solid:${body.name[0]}`).flatMap((item) => (item.kind === 'equation' ? [[item.symbol, item.value]] : []));
+      expect(numbers).toEqual([body.mass!, body.ixx!, body.iyy!, body.izz!].map(({ symbol, value }) => [symbol, value]));
+    }
+    // Every number of a load is there
+    for (const { items } of made.loads) for (const item of items) if (item.kind === 'equation' && !item.right) expect(item.value).toBeTypeOf('number');
+    // Every symbol that is a state or a number is explained once
+    const explained = made.symbols.flatMap(({ items }) => items.flatMap((item) => (item.kind === 'symbol' ? [item.symbol] : [])));
+    expect(explained).toHaveLength(constants.length + mechanism.bodyConstants().length + mechanism.states().coordinates.length + mechanism.states().speeds.length);
+    expect(new Set(explained).size).toBe(explained.length);
+    // What is written is the expression, whatever its symbols are
+    const expressions = Object.values(made).flat().flatMap(({ items }) => items.flatMap((item) => (item.kind === 'equation' ? [item.right] : item.kind === 'matrix' ? item.rows.flat() : [])));
+    for (const expression of expressions) if (expression) expect(back(expression[1])).toBe(bare(expression[1]));
+    // and no sentence shows how it was marked
+    for (const { items } of Object.values(made).flat()) for (const item of items) {
+      if (item.kind === 'text') expect(sentencePieces(item.text, words).map((part) => part.text).join('')).not.toMatch(/[{}*_^]|undefined|null/);
+    }
+  });
 });

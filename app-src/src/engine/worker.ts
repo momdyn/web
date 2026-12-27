@@ -1,6 +1,7 @@
 // The worker in which Python and the shared MOMDYN library run. The page never waits for it.
 import library from './library-files.json';
 import type { Mechanism } from './momdyn';
+import type { Parts, Symbols } from '../report/describe';
 import type { Call, EngineState, FromWorker, RequestName, Requests } from './protocol';
 import files from './python-files.json';
 
@@ -59,8 +60,9 @@ const started = start();
 started.catch((error: unknown) => state(error instanceof WebAssembly.CompileError || error instanceof WebAssembly.LinkError ? { step: 'unsupported' } : { step: 'failed', message: error instanceof Error ? error.message : String(error) }));
 
 let model: Mechanism | null = null;
+let refusal: unknown = new Error('No model is open');
 const opened = () => {
-  if (!model) throw new Error('No model is open');
+  if (!model) throw refusal;
   return model;
 };
 
@@ -69,7 +71,12 @@ const answers: Answers = {
   open({ definition }, momdyn) {
     model?.close();
     model = null;
-    model = new momdyn.Mechanism(definition);
+    try {
+      model = new momdyn.Mechanism(definition);
+    } catch (error) {
+      refusal = error;
+      throw error;
+    }
     return { scene: model.scene() as Requests['open']['result']['scene'] };
   },
   solve() {
@@ -89,7 +96,18 @@ const answers: Answers = {
     if (part === 'kindiffdict') return opened().simplifiedEntry(part, row);
     return opened().simplifiedEntry(part, row, part === 'mass_matrix' ? place.column : undefined);
   },
-  symbols: () => ({ ...opened().states(), constants: opened().constants(), bodies: opened().bodyConstants() }),
+  symbols() {
+    // The parameters can be had of a model that cannot be made
+    const result: Symbols = { states: null, constants: opened().constants(), bodies: [] };
+    try {
+      result.bodies = opened().bodyConstants();
+      result.states = opened().states();
+    } catch (error) {
+      result.refusal = error instanceof Error ? error.message : String(error);
+    }
+    return result;
+  },
+  report: ({ part }) => (opened().report([part]) as Parts)[part],
 };
 
 self.onmessage = async ({ data: { id, name, arguments: given } }: MessageEvent<Call>) => {

@@ -17,7 +17,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
-/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. [fails]: sympy fails at the first entry of the forcing. */
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. [report]: the milliseconds that each section of the report takes at least, as JSON. [fails]: sympy fails at the first entry of the forcing. */
 async function serve(options = {}) {
   const requests = [];
   const server = createServer((request, response) => {
@@ -46,6 +46,11 @@ async function serve(options = {}) {
       const text = readFileSync(file, 'utf8');
       assert.ok(/simplifiedEntry\([^)]*\) \{/.test(text));
       stream = Readable.from([text.replace(/simplifiedEntry\([^)]*\) \{/, (start) => `${start} const t = Date.now(); while (Date.now() - t < ${options.entry});`)]);
+    }
+    if (options.report && path.endsWith('/momdyn.mjs')) {
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.includes('report(parts) {'));
+      stream = Readable.from([text.replace('report(parts) {', (start) => `${start} const t = Date.now(); while (Date.now() - t < ${options.report}[parts[0]]);`)]);
     }
     if (isSlow) stream = stream.pipe(new Transform({ transform(chunk, _, done) { setTimeout(done, (1000 * chunk.length) / options.speed, null, chunk); } }));
     (isZipped ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(response);
@@ -768,12 +773,12 @@ async function checkEquations() {
   assert.equal(workers.length, 1);
   await page.getByRole('button', { name: 'Simplify', exact: true }).click();
   // An entry that is replaced above does not move what is read
-  const meaning = page.locator('#equations .symbols');
+  const meaning = page.locator('.plot h3').first();
   const where = () => meaning.evaluate((list) => list.getBoundingClientRect().top);
   await meaning.evaluate((list) => list.scrollIntoView());
   const placed = await where();
   await reaches('Simplified');
-  assert.ok(Math.abs(await where() - placed) < 2, `what was read moved from ${placed} to ${await where()}`);
+  assert.ok(placed > 0 && Math.abs(await where() - placed) < 2, `what was read moved from ${placed} to ${await where()}`);
   assert.notEqual(await text(), quick);
   assert.equal(await page.locator('.state').count(), 0);
   assert.equal(await page.locator('#equations-simplify').isVisible(), false);
@@ -795,14 +800,8 @@ async function checkEquations() {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `M12 = ${library.mass_matrix[0][1][0]}`);
   assert.equal(await page.locator('#equations .equation').filter({ hasText: 'M12' }).locator('.math').first().textContent(), 'M12 = M21');
 
-  const symbols = await meaning.innerText();
-  assert.match(symbols, /Rod[\s\S]*0\.5655/);
-  assert.match(symbols, /angle of the revolute joint Pin, starts at 0\.2/);
-  assert.match(symbols, /g\s+[^\n]*9\.81/);
-  assert.match(symbols, /length of the cylinder Rod, 1/);
   if (shots) {
-    await page.screenshot({ path: join(shots, 'desktop-symbols.png') });
-    await page.evaluate(() => { document.getElementById('report').scrollTop = 0; });
+    await page.evaluate(() => { document.getElementById('report').scrollTop = document.getElementById('equations').offsetTop; });
     await page.screenshot({ path: join(shots, 'desktop-equations.png') });
   }
 
@@ -850,10 +849,10 @@ async function checkRefused() {
     { type: 'general_rigid_body', args: { name: 'gyro_frame', parent: 'S', mass: 1, ixx: 1, iyy: 2, izz: 3 } },
     { type: 'revolute_joint', args: { name: 'the_pin', parent: 'S' } }, { type: 'body_box', args: { name: 'my_box', parent: 'the_pin', density: 1, length: 1, width: 1, height: 2 } }] }));
   await page.waitForFunction(() => document.querySelector('h1').textContent === 'Gyro' && document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
-  const about = page.locator('.symbols dd').filter({ hasText: 'moment of inertia' }).first();
+  const about = page.locator('#symbols .words').filter({ hasText: 'moment of inertia' }).first();
   assert.match(await about.innerHTML(), /about the s<sub>x<\/sub> axis for the body gyro_frame/);
   // (the library leaves the underscore out for a body with a given inertia)
-  const names = await page.locator('.symbols dt').evaluateAll((all) => all.map((dt) => dt.innerHTML.replace(/<\/?i>/g, '')));
+  const names = await page.locator('#symbols .words .math:first-child').evaluateAll((all) => all.map((name) => name.innerHTML.replace(/<\/?i>/g, '')));
   for (const name of ['θ<sub>the_pin</sub>', 'I<sub>xx.gyroframe</sub>', 'I<sub>xx.my_box</sub>']) assert.ok(names.includes(name), `${name} is not in ${names}`);
   assert.deepEqual(problems, []);
   await context.close();
@@ -912,19 +911,167 @@ async function checkExamples() {
   await context.close();
 }
 
-/** The simplified equations of an example, from the library in this process */
-async function equationsOf(name) {
-  const vendor = new URL('../../app/vendor/', import.meta.url);
-  const folder = (start) => new URL(`${readdirSync(vendor).find((f) => f.startsWith(start))}/`, vendor);
-  const { loadPyodide } = await import(new URL('pyodide.mjs', folder('python-')));
-  const python = await loadPyodide({ indexURL: fileURLToPath(folder('python-')) });
-  python.unpackArchive(new Uint8Array(readFileSync(new URL('packages.zip', folder('python-')))), 'zip', { extractDir: python.runPython('import site; site.getsitepackages()[0]') });
-  const { Mechanism, usePyodide } = await import(new URL('momdyn.mjs', folder('momdyn-')));
-  usePyodide(python);
-  return new Mechanism(readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8')).equations();
+/** What the report has is what the library says, for every example, and it fits in windows of all sizes */
+async function checkReport() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await show(page, 'Report');
+  const { Mechanism } = await library();
+  const files = ['three-link-pendulum', 'spinning-box', 'drubble', 'cart-and-pendulum', 'double-pendulum', 'tumbling-box'];
+  for (const [i, file] of files.entries()) {
+    await page.locator('#examples button').nth(i).click();
+    await page.waitForFunction(() => document.getElementById('frames-content').children.length > 0, null, { timeout: 25000 });
+    const mechanism = new Mechanism(readFileSync(new URL(`../src/examples/${file}.json`, import.meta.url), 'utf8'));
+    mechanism.solve();
+    const { frames, points, bodies, loads } = mechanism.report();
+    const read = await page.evaluate(() => {
+      // An expression as the library writes it, without spaces, products and braces
+      const plain = (entry) => [...entry.childNodes].map((node) => (node.nodeName === 'SUB' ? `_${node.textContent}` : node.nodeName === 'SUP' ? `^${node.textContent}` : node.textContent)).join('').replaceAll('−', '-').replace(/[ \u00a0]/g, '');
+      return Object.fromEntries([...document.querySelectorAll('.block')].map((block) => [block.dataset.key, { title: block.firstChild.textContent, text: block.textContent, entries: [...block.querySelectorAll('.entry')].map(plain) }]));
+    });
+    const plain = ([, shown]) => shown.replace(/\bpi\b/g, 'π').replaceAll('**', '^').replace(/[*{} ]/g, '').replace(/\^\(([^()]*)\)/g, '^$1');
+    for (const frame of frames.slice(1)) assert.deepEqual(read[`frames:${frame.key}`].entries, [...frame.dcm.flat(), frame.omega].map(plain));
+    for (const point of points.slice(1)) assert.deepEqual(read[`points:${point.key}`].entries, [point.position, point.velocity].map(plain));
+    for (const body of bodies.solid_bodies) for (const part of ['mass', 'ixx', 'iyy', 'izz']) assert.ok(read[`bodies:solid:${body.name[0]}`].entries.some((entry) => entry.startsWith(`${plain([, body[part].expression])}=`)), `${part} of ${body.name[0]}`);
+    loads.user_loads.forEach((load, k) => assert.ok(read[`loads:users:${k}`].entries.includes(plain([, load.force ?? load.moment]))));
+    assert.equal(Object.keys(read).filter((key) => /^(frames|points):/.test(key)).length, frames.length + points.length);
+    const { coordinates, speeds } = mechanism.states();
+    assert.equal(await page.locator('#symbols .words').count(), mechanism.constants().length + mechanism.bodyConstants().length + coordinates.length + speeds.length);
+    if (!loads.user_loads.length) assert.equal(await page.locator('#loads-note').textContent(), 'The model has no loads.');
+    assert.equal(await page.locator('#loads-note').isVisible(), !loads.user_loads.length);
+    mechanism.close();
+    for (const [width, height] of [[390, 844], [844, 390], [820, 1180], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(80);
+      const wide = await page.evaluate(() => {
+        const report = document.getElementById('report');
+        const strip = document.getElementById('sections').getBoundingClientRect();
+        const covered = [...report.querySelectorAll('.copy, .blocks .words, .matrix-frame')].filter((element) => element.getBoundingClientRect().right > strip.left).length;
+        return [document.documentElement.scrollWidth - innerWidth, report.scrollWidth - report.clientWidth, covered];
+      });
+      assert.deepEqual(wide, [0, 0, 0], `${file} at ${width} x ${height}`);
+    }
+  }
+  // A wide matrix scrolls by itself, also with the keyboard
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.querySelectorAll('#examples button')[1].click());
+  await page.waitForFunction(() => document.getElementById('frames-content').children.length > 0, null, { timeout: 25000 });
+  const matrix = page.locator('#frames .matrix-frame').first();
+  assert.ok(await matrix.evaluate((frame) => frame.scrollWidth > frame.clientWidth + 100));
+  await matrix.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  assert.ok(await matrix.evaluate((frame) => frame.scrollLeft > 0));
+  assert.deepEqual(problems, []);
+  await context.close();
 }
 
-const checks = [checkExamples, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** The sections come one by one, without moving what is read. The buttons go to them, and can be hidden. */
+async function checkSections() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'dark' });
+  const server = await serve({ report: JSON.stringify({ points: 600, bodies: 600, loads: 600, frames: 2500 }) });
+  const { page, problems, workers } = await open(context, server);
+  await show(page, 'Report');
+  await page.getByText('This comes when the model has been simulated.').first().waitFor();
+  assert.deepEqual(await page.locator('#report h2').allTextContents(), ['Symbols', 'Frames', 'Points', 'Bodies', 'Loads', 'Equations of Motion', 'Plots']);
+  await page.waitForFunction(() => document.getElementById('points-content').children.length > 0, null, { timeout: 25000 });
+  // The symbols and the quick equations are there by now, and nothing is simplified before the frames are there
+  assert.ok(await page.locator('#symbols .words').count() > 10);
+  assert.ok(await page.locator('#equations .state').count() === 5);
+  assert.equal(await page.locator('#frames .block').count(), 0);
+  const settled = () => page.waitForFunction(() => { const { scrollTop } = document.getElementById('report'); const same = window.before === scrollTop; window.before = scrollTop; return same; }, null, { polling: 150 });
+  const go = async (name) => {
+    await page.getByRole('button', { name: `Go to ${name}`, exact: true }).tap();
+    await page.waitForFunction((title) => {
+      const heading = [...document.querySelectorAll('#report h2')].find((h2) => h2.textContent === title);
+      return Math.abs(heading.closest('section').getBoundingClientRect().top - document.getElementById('report').getBoundingClientRect().top) < 2;
+    }, name, { timeout: 5000 });
+    await settled();
+  };
+  const top = (id) => page.evaluate((i) => document.getElementById(i).getBoundingClientRect().top - document.getElementById('report').getBoundingClientRect().top, id);
+  const current = () => page.locator('#sections [aria-current]').getAttribute('aria-label');
+  assert.equal(await current(), 'Go to Symbols');
+  await go('Equations of Motion');
+  assert.ok(Math.abs(await top('equations')) < 2);
+  assert.equal(await current(), 'Go to Equations of Motion');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'equations-title');
+  // The frames come above it
+  await page.waitForFunction(() => document.getElementById('frames-content').children.length > 0, null, { timeout: 25000 });
+  assert.ok(Math.abs(await top('equations')) < 60, `what is read moved by ${await top('equations')}`);
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  assert.equal(workers.length, 1);
+  for (const [id, name] of [['frames', 'Frames'], ['points', 'Points'], ['bodies', 'Bodies'], ['loads', 'Loads'], ['plots', 'Plots'], ['symbols', 'Symbols']]) {
+    await go(name);
+    assert.ok(Math.abs(await top(id)) < 2, `${name} is at ${await top(id)}`);
+    assert.equal(await current(), `Go to ${name}`);
+  }
+  // The title stays at the top while its section is read
+  await go('Bodies');
+  await page.evaluate(() => { document.getElementById('report').scrollTop += 150; });
+  await settled();
+  assert.ok(Math.abs(await page.evaluate(() => document.querySelector('#bodies .section-title').getBoundingClientRect().top - document.getElementById('report').getBoundingClientRect().top)) < 1);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-bodies.png') });
+  // Another tab leaves the place
+  const place = await top('bodies');
+  await show(page, 'Diagram');
+  assert.equal(await page.locator('#sections').isVisible(), false);
+  await show(page, 'Report');
+  await page.waitForTimeout(200);
+  assert.ok(Math.abs(await top('bodies') - place) < 2);
+  // The buttons can be hidden, which is kept
+  await page.getByRole('button', { name: 'Hide the section buttons' }).tap();
+  assert.equal(await page.locator('#section-list').isVisible(), false);
+  await page.reload();
+  await show(page, 'Report');
+  assert.equal(await page.locator('#section-list').isVisible(), false);
+  await page.getByRole('button', { name: 'Show the section buttons' }).tap();
+  assert.equal(await page.locator('#section-list button').count(), 7);
+  assert.equal(await page.locator('#section-list').isVisible(), true);
+
+  // A model that can be made, but not simulated, has all but the equations and plots. Its texts are text.
+  await page.locator('#file').setInputFiles(jsonFile('still.json', { schema: 2, settings: { model_name: 'Still' }, components: [
+    { type: 'param', args: { name: 'k', value: 7, description: 'a <b>length</b>' } }, { type: 'rigid_translation', args: { name: 'T', x: 'k' } }, { type: 'particle', args: { name: 'P', point: 't', mass: 1 } }] }));
+  await step(page, 'refused');
+  await page.waitForFunction(() => document.querySelectorAll('#points .block').length === 2, null, { timeout: 10000 });
+  assert.ok((await page.locator('#symbols-content').textContent()).includes('k = 7 is the a <b>length</b>.'));
+  assert.match(await page.locator('#points-content').textContent(), /located at the vector k i relative to the origin/);
+  await page.locator('#bodies-content').getByText('The particle P is located at the point t').waitFor();
+  await page.getByText(/^There are no equations, as /).waitFor();
+  await page.getByText('There are no plots, as this model could not be simulated.').waitFor();
+  // Of one that cannot be made, each section says why it is empty
+  const loose = wedgeModel();
+  loose.components[1].args.parent = 'Nobody <i>';
+  await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
+  for (const name of ['symbols', 'frames', 'points', 'bodies', 'loads']) {
+    await page.locator(`#${name}-note`).getByText(new RegExp(`^There are no ${name}: .*Nobody <i>`)).waitFor();
+    assert.equal(await page.locator(`#${name} .block`).count(), 0);
+  }
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The simplified equations of an example, from the library in this process */
+async function equationsOf(name) {
+  const { Mechanism } = await library();
+  return new Mechanism(readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8')).equations();
+}
+let loaded;
+function library() {
+  return (loaded ??= (async () => {
+    const vendor = new URL('../../app/vendor/', import.meta.url);
+    const folder = (start) => new URL(`${readdirSync(vendor).find((f) => f.startsWith(start))}/`, vendor);
+    const { loadPyodide } = await import(new URL('pyodide.mjs', folder('python-')));
+    const python = await loadPyodide({ indexURL: fileURLToPath(folder('python-')) });
+    python.unpackArchive(new Uint8Array(readFileSync(new URL('packages.zip', folder('python-')))), 'zip', { extractDir: python.runPython('import site; site.getsitepackages()[0]') });
+    const momdyn = await import(new URL('momdyn.mjs', folder('momdyn-')));
+    momdyn.usePyodide(python);
+    return momdyn;
+  })());
+}
+
+const checks = [checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
 const waiting = checks.entries();

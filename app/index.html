@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-Bu1QhxBX.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-mpRplcbd.css">
+  <script type="module" crossorigin src="./assets/index-BtJGrGi3.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CWEVvN8_.css">
 </head>
 <body>
   <div id="app">
@@ -65,9 +65,34 @@
           </div>
         </section>
         <div id="report" role="tabpanel" aria-labelledby="report-tab" tabindex="0" hidden>
+          <section id="symbols" aria-labelledby="symbols-title">
+            <div class="section-title"><h2 id="symbols-title" tabindex="-1">Symbols</h2></div>
+            <p id="symbols-note" class="note"></p>
+            <div id="symbols-content" class="blocks"></div>
+          </section>
+          <section id="frames" aria-labelledby="frames-title">
+            <div class="section-title"><h2 id="frames-title" tabindex="-1">Frames</h2></div>
+            <p id="frames-note" class="note"></p>
+            <div id="frames-content" class="blocks"></div>
+          </section>
+          <section id="points" aria-labelledby="points-title">
+            <div class="section-title"><h2 id="points-title" tabindex="-1">Points</h2></div>
+            <p id="points-note" class="note"></p>
+            <div id="points-content" class="blocks"></div>
+          </section>
+          <section id="bodies" aria-labelledby="bodies-title">
+            <div class="section-title"><h2 id="bodies-title" tabindex="-1">Bodies</h2></div>
+            <p id="bodies-note" class="note"></p>
+            <div id="bodies-content" class="blocks"></div>
+          </section>
+          <section id="loads" aria-labelledby="loads-title">
+            <div class="section-title"><h2 id="loads-title" tabindex="-1">Loads</h2></div>
+            <p id="loads-note" class="note"></p>
+            <div id="loads-content" class="blocks"></div>
+          </section>
           <section id="equations" aria-labelledby="equations-title">
             <div class="section-title">
-              <h2 id="equations-title">Equations of Motion</h2>
+              <h2 id="equations-title" tabindex="-1">Equations of Motion</h2>
               <span id="equations-status" class="section-status"></span>
               <button id="equations-simplify" class="text-button" type="button" hidden>Stop</button>
             </div>
@@ -77,7 +102,7 @@
           </section>
           <section id="plots" aria-labelledby="plots-title">
             <div class="section-title">
-              <h2 id="plots-title">Plots</h2>
+              <h2 id="plots-title" tabindex="-1">Plots</h2>
               <span id="plots-range" class="section-status"></span>
               <button id="plots-out" class="icon-button" type="button" aria-label="Zoom out in the plots" title="Zoom out"></button>
               <button id="plots-in" class="icon-button" type="button" aria-label="Zoom in the plots, about the time of the marker" title="Zoom in"></button>
@@ -87,6 +112,7 @@
             <div id="plots-list"></div>
           </section>
         </div>
+        <nav id="sections" aria-label="Sections of the report"><div id="section-list"></div><button id="section-toggle" type="button" aria-controls="section-list"></button></nav>
         <div id="messages">
           <div id="engine" role="status">
             <span id="engine-icon" class="icon"></span>
