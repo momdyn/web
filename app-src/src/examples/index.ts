@@ -21,18 +21,18 @@ export interface Recording {
   simulation: { times: number[]; states: number[]; names: string[]; coordinateCount: number };
 }
 
-/** A model that can be opened: an example, or one from a file with the shapes of its mesh bodies */
-export interface Model { definition: Definition; recording?: Recording; meshes?: Map<string, Triangles> }
+/** A model that can be opened: an example, with its [name] in the list, or one from a file with the shapes of its mesh bodies */
+export interface Model { name?: string; definition: Definition; recording?: Recording; meshes?: Map<string, Triangles> }
 
 /** Those of the phone apps, with the names that they have there, and then our own */
-export const examples: { name: string; model: Model }[] = [
-  { name: 'Three Link Pendulum', model: { definition: threeLinkPendulum } },
-  { name: 'Spinning Box', model: { definition: spinningBox } },
-  { name: 'dRuBbLe', model: { definition: drubble } },
-  { name: 'Cart and Pendulum', model: { definition: cartAndPendulum, recording: cartRecording as unknown as Recording } },
-  { name: 'Double Pendulum', model: { definition: doublePendulum } },
-  { name: 'Tumbling Box', model: { definition: tumblingBox } },
+export const examples: Model[] = [
+  { name: 'Three Link Pendulum', definition: threeLinkPendulum },
+  { name: 'Spinning Box', definition: spinningBox },
+  { name: 'dRuBbLe', definition: drubble },
+  { name: 'Cart and Pendulum', definition: cartAndPendulum, recording: cartRecording as unknown as Recording },
+  { name: 'Double Pendulum', definition: doublePendulum },
+  { name: 'Tumbling Box', definition: tumblingBox },
 ];
 
 /** The one that is open at the start: it has a recording, so it can be played before Python is there */
-export const first = examples.find(({ model }) => model.recording)!.model;
+export const first = examples.find(({ recording }) => recording)!;

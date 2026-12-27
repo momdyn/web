@@ -117,10 +117,10 @@ export class PartsPanel {
         if (isState) {
           line.append(html('span', 'math', '(t)'));
           if (equals) line.append(' = ', math(equals));
-          line.append(', with initial value ', math(symbol), html('span', 'math', '(0)'), ` = ${shortNumber(value)}`, about ? ', is the ' : '');
-        } else line.append(` = ${shortNumber(value)}`, about ? ' is the ' : '');
+          line.append(', with initial value ', math(symbol), html('span', 'math', '(0)'), ` = ${shortNumber(value, true)}`, about ? ', is the ' : '');
+        } else line.append(` = ${shortNumber(value, true)}`, about ? ' is the ' : '');
         if (about) line.append(sentence(about));
-        line.append('.');
+        if (!about.trimEnd().endsWith('.')) line.append('.');
         return line;
       }
       case 'equation': {
@@ -132,7 +132,7 @@ export class PartsPanel {
         const name = of !== undefined ? `${symbol}_${of}` : symbol || label || '';
         const inside = html('span', 'math entry');
         const write = (isWhole: boolean): void => {
-          const number = value === undefined ? null : shortNumber(value);
+          const number = value === undefined ? null : shortNumber(value, true);
           const parts = right ? written(right, isWhole, () => write(true), this.words) : [];
           inside.replaceChildren(...parts, ...(number === null ? [] : [right ? ` = ${number}` : number]));
         };
