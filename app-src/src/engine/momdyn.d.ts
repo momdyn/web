@@ -73,6 +73,10 @@ export type Expression = [plain: string, pretty: string];
 export interface Vector { vector: Expression; components: [Expression, Expression, Expression] }
 export interface Motion { key: string; name: string; position: Vector; velocity: Vector; acceleration: Vector }
 export interface State { name: string; symbol: string; equals: string | null; initial: number; description: string }
+/** A symbol of the equations that is a number. `isOwned` is false for a parameter of the user's, and true for a number of a component, and for gravity. */
+export interface Constant { name: string; value: number; description: string; isOwned: boolean }
+/** The mass or an inertia of a body with a density: what it is made of, which has other constants in it */
+export interface BodyConstant { name: string; value: number; description: string; body: string; expression: Expression }
 export type ReportPart = 'points' | 'frames' | 'bodies' | 'loads';
 
 export interface Simulation {
@@ -89,7 +93,7 @@ export interface Simulation {
     sensorTypes: string[];
 }
 
-/** The mechanics of one model, as it was opened: open another after an edit. All but the constructor need `usePyodide`. */
+/** The mechanics of one model, as it was opened: open another after an edit. All but the constructor and `constants` need `usePyodide`. */
 export class Mechanism {
     constructor(definition: Definition);
     /** The key of each component: its name, or the one that it gets */
@@ -107,6 +111,16 @@ export class Mechanism {
     states(): { coordinates: State[]; speeds: State[] };
     /** An entry that sympy cannot simplify is null. Simplifying, which is the default, can take a minute; without it this is quick after `solve`. */
     equations(options?: { simplified?: boolean }): { kindiffdict: [string, string][]; mass_matrix: (Expression | null)[][]; forcing: (Expression | null)[][] };
+    /**
+     * One entry of the simplified `equations`, the same as there. With a call for each, an app can replace the entries of the quick equations one by one.
+     * The forcing takes nearly all of the time, so take it last, or share it between workers. `column` is only for the mass matrix.
+     */
+    simplifiedEntry(part: 'mass_matrix' | 'forcing', row: number, column?: number): Expression | null;
+    simplifiedEntry(part: 'kindiffdict', row: number): [string, string];
+    /** What the symbols of the equations stand for, besides coordinates and speeds (see `states`), and those of `bodyConstants`. This needs no `usePyodide`. */
+    constants(): Constant[];
+    /** The masses and inertias that are made of a density and a size, such as `m_{Rod}`. No equations are needed. */
+    bodyConstants(): BodyConstant[];
     /** Points and mass centers. No equations are needed. Simplifying is slow, and off by default. */
     motion(options?: { simplified?: boolean }): { points: Motion[]; centers: Motion[] };
     /** What the form of a speed offers for `equates_to` */

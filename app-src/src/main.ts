@@ -13,7 +13,8 @@ import { coordinatesAt, Player } from './diagram/player';
 import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { Engine, EngineError } from './engine/client';
-import type { EngineState } from './engine/protocol';
+import type { EngineState, RequestName, Requests } from './engine/protocol';
+import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
 import { examples, type Model } from './examples';
@@ -69,16 +70,21 @@ $('theme').addEventListener('wa-select', (event) => {
   queueMicrotask(markTheme);
 });
 
-// The plots
-const plotsToggle = $<HTMLButtonElement>('plots-toggle');
-setIcon(plotsToggle, 'show_chart');
+// The panel beside the diagram: the plots, or the equations
 const plots = new PlotsPanel($('plots'), (time) => player.seek(time), (isHeld) => hold(isHeld));
-function showPlots(isShown: boolean): void {
-  $('plots').hidden = !isShown;
-  plotsToggle.setAttribute('aria-pressed', String(isShown));
-  plots.show(player.time, false);
+const equations = new EquationsPanel($('equations'), (name, given) => askBetween(name, given), () => { if (running) engine.restart(); });
+const sides = ['plots', 'equations'] as const;
+function showSide(shown: (typeof sides)[number] | null): void {
+  for (const side of sides) {
+    $(side).hidden = side !== shown;
+    $(`${side}-toggle`).setAttribute('aria-pressed', String(side === shown));
+  }
+  plots.show(player.time, player.isPlaying);
+  equations.show(shown === 'equations');
 }
-plotsToggle.addEventListener('click', () => showPlots($('plots').hidden === true));
+setIcon($('plots-toggle'), 'show_chart');
+setIcon($('equations-toggle'), 'functions');
+for (const side of sides) $(`${side}-toggle`).addEventListener('click', () => showSide($(side).hidden ? side : null));
 
 // Playing
 const player = new Player(
@@ -135,6 +141,7 @@ function open(model: Model): void {
   $('title').textContent = model.definition.settings.model_name ?? 'Model';
   buttons.forEach((button, of) => { if (of === model) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   player.load(null);
+  equations.reset();
   if (recording) {
     showScene(recording.scene);
     playable(recording.simulation);
@@ -155,13 +162,17 @@ let running: { generation: number; since: number } | null = null;
 /** Whether the user stopped the calculation of the model that is open */
 let isHalted = false;
 const PATIENCE = 1500;
+/** The opening whose results are on the page already: after a new start of the worker it is not calculated again by itself */
+let finished = -1;
+/** The opening whose model the worker has, with its equations. Null after a new start. */
+let solved: number | null = null;
 
 /**
  * Calculates the model that is open, once Python is there: until then nothing is asked, and `describeEngine` calls this again.
  * A calculation for an earlier model is waited for if it is short. A long one is stopped, which costs a new start of Python.
  */
 function requestCalculation(): void {
-  if (engine.state.step !== 'ready' || isHalted) return;
+  if (engine.state.step !== 'ready' || isHalted || finished === generation) return;
   if (!running) return void calculate();
   const earlier = running;
   setTimeout(() => {
@@ -191,11 +202,13 @@ function playable(simulation: Plotted, goesOn = false): void {
 async function calculate(): Promise<void> {
   const mine = generation;
   running = { generation: mine, since: performance.now() };
+  equations.reset();
   const isRecorded = current.recording !== undefined;
   const isStale = () => mine !== generation;
   const isLong = setTimeout(() => { $('stop').hidden = isStale(); }, 1000);
   try {
     working('Preparing the diagram');
+    solved = null;
     const { scene } = await engine.ask('open', { definition: current.definition });
     if (isStale()) return;
     showScene(scene, isRecorded);
@@ -204,6 +217,7 @@ async function calculate(): Promise<void> {
     const began = performance.now();
     await engine.ask('solve', {});
     if (isStale()) return;
+    solved = mine;
     working('Simulating');
     const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
     if (isStale()) return;
@@ -220,9 +234,52 @@ async function calculate(): Promise<void> {
     $('stop').hidden = true;
     running = null;
     if (isStale()) requestCalculation(); // for the last model that was opened meanwhile, and none before it
+    else if (solved === mine) { // (a model that cannot be simulated has them too)
+      finished = mine;
+      equations.ready();
+    }
   }
 }
 
+/** Resolves when Python is ready, which it may have to become again */
+function whenReady(): Promise<void> {
+  if (engine.state.step === 'failed') engine.restart(); // it was asked for again
+  return new Promise((resolve, reject) => {
+    const look = () => {
+      const { step } = engine.state;
+      if (step === 'ready') resolve();
+      else if (step === 'failed' || step === 'unsupported') reject(new Error('Python could not be started'));
+      else waitingForPython.push(look);
+    };
+    look();
+  });
+}
+let waitingForPython: (() => void)[] = [];
+
+/**
+ * Asks for something of the open model beside its calculation. A worker that was started again gets the model first. Another model that is
+ * opened meanwhile waits for it only as long as for a calculation.
+ */
+async function askBetween<N extends RequestName>(name: N, given: Requests[N]['arguments']): Promise<Requests[N]['result']> {
+  const of = generation;
+  await whenReady();
+  if (of !== generation || running) throw new EngineError('stopped', 'Another model was opened');
+  const mine = { generation, since: performance.now() };
+  running = mine;
+  try {
+    if (solved !== of) {
+      await engine.ask('open', { definition: current.definition });
+      await engine.ask('solve', {});
+      solved = of;
+    }
+    return await engine.ask(name, given);
+  } finally {
+    if (running === mine) {
+      running = null;
+      if (mine.generation !== generation) requestCalculation();
+    }
+  }
+}
 $('stop').addEventListener('click', () => {
   isHalted = true;
   engine.restart();
@@ -327,6 +384,10 @@ function pill(step: string, text: string, title = '', part?: number): void {
     halted: 'There are no plots, as the calculation was stopped.', refused: 'There are no plots, as this model could not be simulated.',
     failed: 'There are no plots, as Python could not be started.', unsupported: 'There are no plots, as this browser is too old to simulate the model.',
   }[step] ?? 'The plots come with the simulation.');
+  equations.explain({
+    halted: 'There are no equations, as the calculation was stopped.', refused: 'There are no equations, as this model could not be made.',
+    failed: 'There are no equations, as Python could not be started.', unsupported: 'There are no equations, as this browser is too old to derive them.',
+  }[step] ?? 'The equations come when they are derived.');
   const isOver = ['done', 'refused', 'failed', 'halted', 'unsupported'].includes(step);
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
@@ -343,6 +404,12 @@ function working(text: string, part?: number): void {
 }
 function describeEngine(state: EngineState): void {
   performance.mark(`engine-${state.step}`);
+  if (state.step === 'idle') solved = null;
+  const waiting = waitingForPython;
+  waitingForPython = [];
+  waiting.forEach((look) => look());
+  // The results of the model are on the page: that Python starts again for its equations does not change them
+  if (finished === generation && !isHalted) return;
   // (Python starts again after a stop, which is not for this model)
   if (isHalted && state.step !== 'failed') return pill('halted', 'Stopped');
   switch (state.step) {
@@ -377,7 +444,7 @@ async function keepFiles(): Promise<void> {
   }
 }
 
-showPlots(innerWidth >= 1100);
+showSide(innerWidth >= 1100 ? 'plots' : null);
 open(examples[0]!);
 requestAnimationFrame(() => {
   performance.mark('usable');

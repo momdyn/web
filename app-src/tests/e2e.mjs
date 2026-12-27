@@ -1,6 +1,6 @@
 // Opens the built app in Chromium, on a desktop and a phone size, and says how long it takes.
 //   npm run build && npm run e2e [folder for the screenshots]
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
@@ -17,7 +17,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // As GitHub Pages serves it: the same folders, with gzip, and without the headers for shared memory
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.zip': 'application/zip' };
-/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. */
+/** [broken]: a file that is not there. [speed]: the bytes per second of each file of vendor/. [stuck]: solving Double Pendulum takes 30 s. [unreadable]: the library does not compile. [entry]: the milliseconds that simplifying an entry takes at least. */
 async function serve(options = {}) {
   const requests = [];
   const server = createServer((request, response) => {
@@ -39,6 +39,11 @@ async function serve(options = {}) {
     }
     // (a module of a version that does not exist)
     if (options.unreadable && path.endsWith('/momdyn-kotlin.wasm')) stream = Readable.from([Buffer.from([0, 97, 115, 109, 9, 0, 0, 0])]);
+    if (options.entry && path.endsWith('/momdyn.mjs')) {
+      const text = readFileSync(file, 'utf8');
+      assert.ok(/simplifiedEntry\([^)]*\) \{/.test(text));
+      stream = Readable.from([text.replace(/simplifiedEntry\([^)]*\) \{/, (start) => `${start} const t = Date.now(); while (Date.now() - t < ${options.entry});`)]);
+    }
     if (isSlow) stream = stream.pipe(new Transform({ transform(chunk, _, done) { setTimeout(done, (1000 * chunk.length) / options.speed, null, chunk); } }));
     (isZipped ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(response);
   });
@@ -668,7 +673,140 @@ async function checkTouch() {
   await context.close();
 }
 
-const checks = [checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** The equations show at once and are simplified one by one, which can be stopped, and does not hold up another model */
+async function checkEquations() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems, workers } = await open(context, await serve({ entry: 700 }));
+  const status = () => page.locator('#equations-status').textContent();
+  const text = () => page.locator('#equations-content').innerText();
+  await page.getByRole('button', { name: 'Equations', exact: true }).click();
+  assert.equal(await page.locator('#plots').isVisible(), false);
+  await page.getByText('The equations come when they are derived.').waitFor();
+  await step(page, 'done');
+
+  // The quick ones, and then the simplified ones
+  const reaches = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
+  const quick = await text();
+  assert.match(quick, /Kinematic Equations[\s\S]*Mass Matrix[\s\S]*Forcing/);
+  assert.equal(await page.locator('.state').count(), 5);
+  await reaches('Simplifying, 2 of 5');
+  assert.equal(await page.locator('.state').count(), 3);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await page.waitForTimeout(1200); // (the entry that was on its way still comes)
+  assert.equal(await status(), '3 of 5 simplified');
+  await page.waitForTimeout(1000);
+  assert.equal(await status(), '3 of 5 simplified');
+  assert.equal(workers.length, 1);
+  await page.getByRole('button', { name: 'Simplify', exact: true }).click();
+  // An entry that is replaced above does not move what is read
+  const meaning = page.locator('#equations .symbols');
+  await page.evaluate(() => { const side = document.getElementById('equations'); side.scrollTop = side.scrollHeight; });
+  await reaches('Simplified');
+  assert.ok(await page.evaluate(() => { const side = document.getElementById('equations'); return side.scrollHeight - side.scrollTop - side.clientHeight < 3; }), 'the page moved');
+  assert.notEqual(await text(), quick);
+  assert.equal(await page.locator('.state').count(), 0);
+  assert.equal(await page.locator('#equations-simplify').isVisible(), false);
+  assert.equal(await page.locator('#equations-said').textContent(), 'The equations of motion are simplified.');
+
+  // Entry by entry what the library gives
+  const library = await equationsOf('cart-and-pendulum');
+  const shown = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.entry')].map((entry) => [entry.dataset.key,
+    [...entry.childNodes].map((node) => (node.nodeName === 'SUB' ? `_{${node.textContent}}` : node.nodeName === 'SUP' ? `**${node.textContent}` : node.textContent)).join('')])));
+  const same = (key, entry) => assert.equal(shown[key]?.replaceAll('−', '-').replace(/[ \u00a0]/g, ''), entry[1].replace(/(?<!\*)\*(?!\*)| /g, ''), key);
+  library.mass_matrix.forEach((row, i) => row.forEach((entry, j) => { if (j >= i) same(`M${i},${j}`, entry); }));
+  library.forcing.forEach(([entry], i) => same(`F${i}`, entry));
+  library.kindiffdict.forEach((entry, i) => same(`q${i}`, entry));
+
+  // An equation is copied as sympy reads it
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy M12 as text' }).click();
+  await page.locator('.copy[title=Copied]').waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `M12 = ${library.mass_matrix[0][1][0]}`);
+  assert.equal(await page.locator('#equations .equation').filter({ hasText: 'M12' }).locator('.math').first().textContent(), 'M12 = M21');
+
+  const symbols = await meaning.innerText();
+  assert.match(symbols, /Rod[\s\S]*0\.5655/);
+  assert.match(symbols, /angle of the revolute joint Pin, starts at 0\.2/);
+  assert.match(symbols, /g\s+[^\n]*9\.81/);
+  assert.match(symbols, /length of the cylinder Rod, 1/);
+  if (shots) {
+    await page.screenshot({ path: join(shots, 'desktop-symbols.png') });
+    await page.evaluate(() => { document.getElementById('equations').scrollTop = 0; });
+    await page.screenshot({ path: join(shots, 'desktop-equations.png') });
+  }
+
+  // Another model that is opened in the middle of it is not held up, and nothing of the one before comes into it
+  await choose(page, /Double Pendulum/);
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
+  await choose(page, /Tumbling Box/);
+  assert.equal(await text(), '');
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
+  assert.match(await text(), /IyyBox|Iyy\.Box/);
+  assert.doesNotMatch(await text(), /Upper/);
+  assert.equal(await page.locator('.matrix').first().locator('td').count(), 9);
+  assert.equal(workers.length, 1);
+  // Playing goes on meanwhile, and the page can be left
+  await page.getByRole('button', { name: 'Plots', exact: true }).click();
+  assert.equal(await page.locator('#equations').isVisible(), false);
+  await page.waitForTimeout(1500);
+  const left = await status();
+  await page.waitForTimeout(1500);
+  assert.equal(await status(), left, 'it went on simplifying while no one looks');
+
+  // Names from a file are text. A model that cannot be made has no equations.
+  await page.getByRole('button', { name: 'Equations', exact: true }).click();
+  const loose = wedgeModel();
+  loose.components[1].args.parent = 'Nobody';
+  await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
+  await page.getByText('There are no equations, as this model could not be made.').waitFor();
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** Stopping in the middle of an entry that takes very long ends the worker, and leaves everything else */
+async function checkLong() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems, workers } = await open(context, await serve({ entry: 8000 }));
+  await step(page, 'done');
+  await page.getByRole('button', { name: 'Equations', exact: true }).tap();
+  const is = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
+  await is('Simplifying, 1 of 5');
+  await page.getByRole('button', { name: 'Stop', exact: true }).tap();
+  await is('1 of 5 simplified');
+  await page.waitForTimeout(8000); // Python has started again by now
+  assert.equal(workers.length, 2);
+  assert.equal(await page.locator('#engine').getAttribute('data-step'), 'done');
+  assert.equal(await page.evaluate(() => performance.getEntriesByName('simulated').length), 1, 'it was simulated again');
+  assert.equal(await page.locator('.state').count(), 4);
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  assert.ok(await page.evaluate(() => document.getElementById('equations').scrollWidth <= document.getElementById('equations').clientWidth), 'too wide');
+  await page.getByRole('button', { name: 'Simplify', exact: true }).tap();
+  await is('Simplifying, 2 of 5');
+  assert.equal(workers.length, 2);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-equations.png') });
+  // Another model ends the entry that runs
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Tumbling Box/);
+  await page.waitForFunction(() => /1 box/.test(document.getElementById('diagram').getAttribute('aria-label')), null, { timeout: 7500 });
+  await step(page, 'done');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The simplified equations of an example, from the library in this process */
+async function equationsOf(name) {
+  const vendor = new URL('../../app/vendor/', import.meta.url);
+  const folder = (start) => new URL(`${readdirSync(vendor).find((f) => f.startsWith(start))}/`, vendor);
+  const { loadPyodide } = await import(new URL('pyodide.mjs', folder('python-')));
+  const python = await loadPyodide({ indexURL: fileURLToPath(folder('python-')) });
+  python.unpackArchive(new Uint8Array(readFileSync(new URL('packages.zip', folder('python-')))), 'zip', { extractDir: python.runPython('import site; site.getsitepackages()[0]') });
+  const { Mechanism, usePyodide } = await import(new URL('momdyn.mjs', folder('momdyn-')));
+  usePyodide(python);
+  return new Mechanism(readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8')).equations();
+}
+
+const checks = [checkEquations, checkLong, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
 const waiting = checks.entries();

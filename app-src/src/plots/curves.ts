@@ -160,15 +160,15 @@ export function shortNumber(value: number): string {
 }
 
 export interface Part { text: string; place: 'line' | 'sub' | 'sup' }
-/** The parts of a name such as `θ_{Pin}`: what is on the line, below, and above */
+/** The parts of a name such as `θ_{Pin}`: what is on the line, below, and above. What is in braces is one part: `m_{gyro_frame}` has one below. */
 export function nameParts(name: string): Part[] {
   const parts: Part[] = [];
   let rest = name;
   while (rest) {
-    const match = /([_^])(?:\{([^{}]*)\}|([^\s{}_^]))/.exec(rest);
+    const match = /([_^])(?:\{((?:[^{}]|\{[^{}]*\})*)\}|([^\s{}_^]))/.exec(rest);
     if (!match) { parts.push({ text: rest, place: 'line' }); break; }
     if (match.index) parts.push({ text: rest.slice(0, match.index), place: 'line' });
-    parts.push({ text: match[2] ?? match[3] ?? '', place: match[1] === '_' ? 'sub' : 'sup' });
+    parts.push({ text: (match[2] ?? match[3] ?? '').replace(/[{}]/g, ''), place: match[1] === '_' ? 'sub' : 'sup' });
     rest = rest.slice(match.index + match[0].length);
   }
   return parts;
