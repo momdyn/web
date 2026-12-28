@@ -258,7 +258,7 @@ div.equation.whole-matrix { align-items: center; }
 .component small { -webkit-line-clamp: 4; white-space: pre-line; }
 .delete-component { margin-inline-end: auto; color: var(--md-sys-color-error); }
 #create { --size: min(640px, 90dvh); --spacing: 0; }
-#create::part(dialog) { max-width: 640px; margin-inline: auto; border-radius: 28px 28px 0 0; background: var(--md-sys-color-surface); }
+#create::part(dialog) { inset-inline: 0; width: min(640px, 100%); margin-inline: auto; border-radius: 28px 28px 0 0; background: var(--md-sys-color-surface); }
 #create::part(body) { display: flex; flex-direction: column; overflow: hidden; }
 .sheet-head { padding: 20px 24px 4px; color: var(--md-sys-color-primary); }
 .sheet-head h2 { margin: 0; font-size: 2rem; font-weight: 400; }

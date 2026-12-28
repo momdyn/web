@@ -28,12 +28,15 @@ export class PartsPanel {
 
   private part(name: SectionName, what: 'note' | 'content'): HTMLElement { return this.report.querySelector<HTMLElement>(`#${name}-${what}`)!; }
 
+  private isEmpty = false;
+
   /** Another model was opened, or it is calculated again */
   reset(definition: Definition): void {
     this.opened += 1;
     this.had.clear();
     this.symbols = null;
     this.words = wordsOf(definition);
+    this.isEmpty = !definition.components.length; // (of which nothing is wrong: there is just nothing yet)
     for (const name of SECTIONS) {
       this.part(name, 'content').replaceChildren();
       this.part(name, 'note').hidden = false;
@@ -65,7 +68,7 @@ export class PartsPanel {
       }
       if (mine !== this.opened) return;
       this.had.add(name);
-      if (name === 'symbols' && this.symbols?.refusal) blocks.push({ key: 'symbols:refusal', title: 'Generalized Coordinates', items: [{ kind: 'text', text: `There are none: ${this.symbols.refusal}` }] });
+      if (name === 'symbols' && this.symbols?.refusal && !this.isEmpty) blocks.push({ key: 'symbols:refusal', title: 'Generalized Coordinates', items: [{ kind: 'text', text: `There are none: ${this.symbols.refusal}` }] });
       inPlace(this.report, () => {
         this.part(name, 'note').hidden = blocks.length > 0;
         this.say(name, nothing);

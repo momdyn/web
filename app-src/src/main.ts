@@ -313,6 +313,8 @@ async function calculate(): Promise<void> {
       if (isRecorded) player.seek(player.time);
       settle(null);
     }
+    // A new model has nothing to calculate yet: what to do first is said, and nothing is wrong
+    if (!live.components.length) return pill('empty', 'Add a joint and a body to start');
     if (isHeld) return pill('held', 'Waiting until the form is closed');
     working('Generating the equations of motion');
     const began = performance.now();
@@ -889,7 +891,7 @@ placeEditor();
 function pill(step: string, text: string, title = '', part?: number): void {
   const bar = $<WaProgressBar>('engine-bar');
   plots.explain({
-    halted: 'There are no plots, as the calculation was stopped.', refused: 'There are no plots, as this model could not be simulated.',
+    empty: 'There are no plots yet. Add a joint and a body to start.', halted: 'There are no plots, as the calculation was stopped.', refused: 'There are no plots, as this model could not be simulated.',
     failed: 'There are no plots, as Python could not be started.', unsupported: 'There are no plots, as this browser is too old to simulate the model.',
   }[step] ?? 'The plots come with the simulation.');
   parts.explain({
@@ -897,15 +899,15 @@ function pill(step: string, text: string, title = '', part?: number): void {
     unsupported: 'This is not written, as this browser is too old to work it out.',
   }[step] ?? 'This comes when the model has been simulated.');
   equations.explain({
-    halted: 'There are no equations, as the calculation was stopped.', refused: 'There are no equations, as this model could not be made.',
+    empty: 'There are no equations yet. Add a joint and a body to start.', halted: 'There are no equations, as the calculation was stopped.', refused: 'There are no equations, as this model could not be made.',
     failed: 'There are no equations, as Python could not be started.', unsupported: 'There are no equations, as this browser is too old to derive them.',
   }[step] ?? 'The equations come when they are derived.');
-  const isOver = ['done', 'refused', 'failed', 'halted', 'held', 'unsupported'].includes(step);
+  const isOver = ['done', 'empty', 'refused', 'failed', 'halted', 'held', 'unsupported'].includes(step);
   const isNews = $('engine').dataset.step !== step || $('engine-text').textContent !== text;
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
   $('engine').title = title;
-  setIcon($('engine-icon'), step === 'done' ? 'check_circle' : isOver && step !== 'held' ? 'error' : 'hourglass_top');
+  setIcon($('engine-icon'), step === 'done' ? 'check_circle' : step === 'empty' ? 'info' : isOver && step !== 'held' ? 'error' : 'hourglass_top');
   bar.hidden = isOver;
   bar.indeterminate = part === undefined || part >= 1;
   if (part !== undefined) bar.value = Math.round(part * 100);
@@ -914,7 +916,7 @@ function pill(step: string, text: string, title = '', part?: number): void {
   $('retry').hidden = !hasRetry;
   $('retry').textContent = step === 'halted' ? 'Calculate again' : 'Try again';
   // Why there is nothing to play stays in the place of the time, when the message has gone
-  if (step === 'refused' && !isAnimated) $('time').textContent = text.length > 160 ? `${text.slice(0, 157)}...` : text;
+  if ((step === 'refused' || step === 'empty') && !isAnimated) $('time').textContent = text.length > 160 ? `${text.slice(0, 157)}...` : text;
   describePlay();
   if (!isNews) return;
   // A message goes away after a moment, as in the phone apps. One about work that goes on stays, and one with a button to press.
