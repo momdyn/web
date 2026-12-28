@@ -5,9 +5,14 @@ import type { Keys, Row } from '../engine/momdyn';
 import { html } from '../report/writing';
 import { setIcon } from '../ui/icons';
 import { MESH, type PageName, PAGES, pageOf } from './pages';
+import { withActions } from './swipe';
 
 /** A form that is shown as a page. It says itself when it is done, and is told when it is left another way. */
-export interface FormPage { readonly element: HTMLElement; readonly kind: string; readonly title: string; readonly subtitle: string; focus(): void; leave(): void; refuse(reason: string): void }
+export interface FormPage { readonly element: HTMLElement; readonly kind: string; readonly title: string; readonly subtitle: string; focus(): void; leave(): void; refuse(reason: string): void;
+  /** Gives the form a button to delete what it edits. [run] is told what to do if the user says no. */
+  offerDelete(run: (stay: () => void) => void): void;
+  /** Closes the form without its changes */
+  cancel(): void }
 
 export interface Host {
   /** The model that is open, with the keys that the engine gave its components, if it knows them */
@@ -42,6 +47,14 @@ function button(className: string, icon: string | null, label: string, ...childr
   }
   if (children.length) element.append(...children);
   else { element.title = label; element.setAttribute('aria-label', label); }
+  return element;
+}
+
+/** One of the actions of a row: an icon over its word. Its label says what it acts on, too. */
+function actionButton(className: string, icon: string, word: string, name: string): HTMLButtonElement {
+  const element = button(className, icon, '', html('small', '', word));
+  element.title = `${word} ${name}`;
+  element.setAttribute('aria-label', element.title);
   return element;
 }
 
@@ -128,6 +141,9 @@ export class EditorPanel {
 
   private openForm(kind: string, name: string | null): void {
     this.showForm(kind, (done) => this.host.form(kind, name, done), `[data-new="${kind}"]`);
+    const form = this.form;
+    if (name === null || !form) return;
+    form.offerDelete((stay) => void this.delete(kind, name, stay, () => form.cancel()));
   }
   /** [after]: what has the focus when the form is closed */
   private showForm(kind: string, make: (done: () => void) => FormPage, after: string): void {
@@ -187,41 +203,64 @@ export class EditorPanel {
     });
   }
 
-  /** One kind of component: how many there are, a button for a new one, and the list, which opens and closes */
+  /** One kind of component: how many there are, and the list, which opens and closes, with a line for a new one at its end */
   private card(kind: string, rows: Row[]): HTMLElement {
     const list = html('ul', 'components');
+    list.id = `kind-${kind.replaceAll(' ', '-')}`;
     const isClosed = () => this.closed.get(kind) ?? rows.length === 0;
     const chevron = html('span', 'icon chevron');
     setIcon(chevron, 'expand_more');
-    const title = button('card-title', null, '', html('span', '', `${kind} (${rows.length})`), chevron);
+    const hasHelp = kind !== MESH && this.host.hasHelp(kind);
+    const count = rows.length ? [html('sup', 'count', String(rows.length))] : [];
+    const title = button('card-title', null, '', html('span', 'kind-name', kind, ...count), chevron);
+    title.setAttribute('aria-controls', list.id);
+    const fold = html('div', 'fold', list);
     const toggle = () => {
-      list.hidden = isClosed();
-      title.setAttribute('aria-expanded', String(!list.hidden));
+      fold.classList.toggle('shut', isClosed());
+      title.setAttribute('aria-expanded', String(!isClosed()));
     };
     title.addEventListener('click', () => { this.closed.set(kind, !isClosed()); toggle(); });
-    const add = button('icon-button', 'add', `New ${kind}`);
-    add.dataset.new = kind;
-    add.addEventListener('click', () => this.openForm(kind, null));
 
-    const help = button('icon-button', 'info', `Help on ${kind}`);
+    const help = button('icon-button help', 'info', `Help on ${kind}`);
     help.addEventListener('click', () => this.host.help(kind));
 
-    if (!rows.length) list.append(html('li', 'none', 'None yet. Press + to add one.'));
-    for (const { name, summary } of rows) {
-      const row = button('component', null, '', html('strong', '', name), ...(summary ? [html('small', '', summary)] : []));
-      row.addEventListener('click', () => { if (kind === MESH) this.host.say('Mesh bodies cannot be edited here yet.'); else this.openForm(kind, name); });
-      const edit = button('icon-button', 'edit', `Edit ${name}`);
-      edit.addEventListener('click', () => this.openForm(kind, name));
-      const remove = button('icon-button', 'delete', `Delete ${name}`);
-      remove.addEventListener('click', async () => {
-        if (!await this.askToDelete(name)) return remove.focus();
-        await this.host.remove(kind, name);
-        this.focus(`[data-new="${kind}"]`);
-      });
-      list.append(html('li', '', row, ...(kind === MESH ? [] : [edit]), remove));
+    for (const { name, summary } of rows) list.append(this.componentRow(kind, name, summary));
+    if (kind !== MESH) {
+      const add = button('new', 'add', '', html('span', '', `New ${kind}`));
+      add.dataset.new = kind;
+      add.addEventListener('click', () => this.openForm(kind, null));
+      list.append(html('li', '', add));
     }
     toggle();
-    const heading = html('h3', '', title);
-    return html('section', 'card kind', html('div', 'card-head', heading, ...(kind === MESH ? [] : [add, ...(this.host.hasHelp(kind) ? [help] : [])])), list);
+    return html('section', hasHelp ? 'card kind has-help' : 'card kind', html('div', 'card-head', html('h3', '', title), ...(hasHelp ? [help] : [])), fold);
+  }
+
+  /** A press edits a component. Its actions are behind it, see `withActions`. */
+  private componentRow(kind: string, name: string, summary: string): HTMLElement {
+    const row = button('component', null, '', html('strong', '', name), ...(summary ? [html('small', '', summary)] : []));
+    const edit = () => { if (kind === MESH) this.host.say('Mesh bodies cannot be edited here yet.'); else this.openForm(kind, name); };
+    row.addEventListener('click', edit);
+    const actions = html('div', 'actions');
+    if (kind !== MESH) {
+      const action = actionButton('edit', 'edit', 'Edit', name);
+      action.addEventListener('click', edit);
+      actions.append(action);
+    }
+    const remove = actionButton('delete', 'delete', 'Delete', name);
+    remove.addEventListener('click', () => void this.delete(kind, name, () => remove.focus()));
+    actions.append(remove);
+    row.addEventListener('keydown', (event) => { if (event.key === 'Delete') void this.delete(kind, name, () => row.focus()); });
+    const item = html('li', '', row, actions); // (the actions after their row, as Tab goes)
+    withActions(item, row, actions);
+    return item;
+  }
+
+  /** Asks first. [stay]: what to do if the user says no. [leave]: what goes before the component does. */
+  private async delete(kind: string, name: string, stay: () => void, leave?: () => void): Promise<void> {
+    if (!await this.askToDelete(name)) return stay();
+    leave?.();
+    this.closed.set(kind, false); // (the last one of its kind leaves its list open)
+    await this.host.remove(kind, name);
+    this.focus(`[data-new="${kind}"]`);
   }
 }

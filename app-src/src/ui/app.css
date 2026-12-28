@@ -45,7 +45,7 @@ h1, #editor-title { font-size: 1.375rem; line-height: 1.75rem; }
 .icon-button:disabled { opacity: .38; cursor: default; }
 .icon-button svg, .icon svg { display: block; width: 24px; height: 24px; fill: currentColor; }
 @media (hover: hover) {
-  .icon-button:hover:enabled, .card button:hover, .text-button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+  .icon-button:hover:enabled, .card-title:hover, .new:hover, .card .row:hover, .text-button:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 }
 .text-button { min-height: 40px; padding: 8px 12px; border: 0; border-radius: 20px; font: inherit; font-weight: 500; color: var(--md-sys-color-primary); background: none; cursor: pointer; }
 
@@ -215,21 +215,42 @@ div.equation.whole-matrix { align-items: center; }
 .editor-menu .icon { color: var(--md-sys-color-on-surface-variant); }
 #editor-page > section + section:not(.card) { border-block-start: 1px solid var(--md-sys-color-outline-variant); }
 .card.kind { margin: 12px 12px 0; }
-.card-head { display: flex; align-items: center; min-height: 56px; padding-inline-end: 4px; }
+.card-head { position: relative; display: flex; align-items: center; min-height: 56px; }
 .card-head h3 { flex: 1; min-width: 0; }
-.card-title { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 4px 8px 16px; border: 0; font: inherit; font-size: 1.125rem; text-align: start; color: var(--md-sys-color-secondary); background: none; }
+.card-title { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; font: inherit; font-size: 1.125rem; text-align: start; color: var(--md-sys-color-secondary); background: none; }
 .card-title > :first-child { flex: 1; min-width: 0; }
 .card .chevron { color: var(--md-sys-color-on-surface-variant); transition: rotate .2s; }
 [aria-expanded=true] > .chevron { rotate: 180deg; }
-@media (prefers-reduced-motion: reduce) { .card .chevron { transition: none; } }
-.kind .icon-button { flex: none; color: var(--md-sys-color-on-surface-variant); }
-.kind .card-head .icon-button { color: var(--md-sys-color-tertiary); }
-.components li { position: static; display: flex; align-items: center; margin: 0 4px 0 16px; border-block-start: 1px solid var(--md-sys-color-outline-variant); }
-.card .components li::before { display: none; }
-.component { flex: 1; min-width: 0; min-height: 56px; padding: 10px 8px 10px 0; border: 0; font: inherit; text-align: start; color: inherit; background: none; overflow-wrap: anywhere; }
+.count { display: inline-block; box-sizing: border-box; min-width: 18px; height: 18px; margin-inline-start: 4px; padding: 0 5px; vertical-align: super; border-radius: 9px; font-size: .6875rem; font-weight: 500; line-height: 18px; text-align: center; color: var(--md-sys-color-on-secondary-container); background: var(--md-sys-color-secondary-container); }
+/* Help is just before the chevron, which is at the end of the row that opens the list */
+.has-help .card-title .chevron { margin-inline-start: 48px; }
+.kind .help { position: absolute; inset-inline-end: 48px; color: var(--md-sys-color-tertiary); }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .25s ease-out, visibility .25s; }
+.fold.shut { grid-template-rows: 0fr; visibility: hidden; }
+.components { min-height: 0; overflow: hidden; }
+.card .components li { position: relative; overflow: hidden; }
+.card .components li::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto 16px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.component, .new { display: block; box-sizing: border-box; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; font: inherit; text-align: start; color: inherit; overflow-wrap: anywhere; }
+.card .components li { touch-action: pan-y; }
+.component { background: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (hover: hover) { .component:hover { background: color-mix(in srgb, currentColor 8%, transparent); } }
 .component strong { display: block; font-weight: 400; }
+.new { display: flex; align-items: center; gap: 12px; color: var(--md-sys-color-tertiary); background: none; }
+/* (past the end of their row, where they are cut off, and out of reach until they are pulled in) */
+.actions { position: absolute; z-index: 1; inset: 0 0 0 auto; display: flex; translate: 100% 0; visibility: hidden; transition: translate .2s ease-out, visibility .2s; }
+.open > .actions, .swiping > .actions { visibility: visible; }
+/* (shown at once, so that the focus can go to them) */
+.open > .actions { transition: translate .2s ease-out; }
+.swiping > .actions { transition: none; }
+.actions button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; width: 72px; padding: 0 4px; border: 0; font: inherit; }
+.card .actions small { display: block; }
+.actions small { font-size: .75rem; font-weight: 500; color: inherit; }
+.card .actions .icon { color: inherit; }
+.actions .edit { color: var(--md-sys-color-on-tertiary); background: var(--md-sys-color-tertiary); }
+.actions .delete { color: var(--md-sys-color-on-error); background: var(--md-sys-color-error); }
+@media (prefers-reduced-motion: reduce) { .card .chevron, .fold, .actions, .open > .actions { transition: none; } }
 .component small { -webkit-line-clamp: 4; white-space: pre-line; }
-.components .none { min-height: 56px; font-size: .875rem; color: var(--md-sys-color-on-surface-variant); }
+.delete-component { margin-inline-end: auto; color: var(--md-sys-color-error); }
 #delete::part(dialog) { max-width: min(400px, calc(100vw - 32px)); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
 #delete h2 { margin: 0 0 12px; font-size: 1.5rem; font-weight: 400; line-height: 2rem; overflow-wrap: anywhere; }
 #delete p { margin: 0; color: var(--md-sys-color-on-surface-variant); }

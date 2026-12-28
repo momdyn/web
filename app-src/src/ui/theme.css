@@ -25,9 +25,11 @@
   --md-sys-color-secondary-container: #dee0ff;
   --md-sys-color-on-secondary-container: #293ca0;
   --md-sys-color-tertiary: #106d20;
+  --md-sys-color-on-tertiary: #ffffff;
   --md-sys-color-tertiary-container: #9df898;
   --md-sys-color-on-tertiary-container: #005312;
   --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
   --md-sys-color-surface: #fff8f7;
   --md-sys-color-surface-container-low: #fff0f1;
   --md-sys-color-surface-container: #fcedee;
@@ -58,9 +60,11 @@
   --md-sys-color-secondary-container: #293ca0;
   --md-sys-color-on-secondary-container: #dee0ff;
   --md-sys-color-tertiary: #82db7e;
+  --md-sys-color-on-tertiary: #00390a;
   --md-sys-color-tertiary-container: #005312;
   --md-sys-color-on-tertiary-container: #9df898;
   --md-sys-color-error: #ffb4ab;
+  --md-sys-color-on-error: #690005;
   --md-sys-color-surface: #191212;
   --md-sys-color-surface-container-low: #211a1b;
   --md-sys-color-surface-container: #251e1f;
