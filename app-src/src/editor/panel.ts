@@ -250,7 +250,7 @@ export class EditorPanel {
     remove.addEventListener('click', () => void this.delete(kind, name, () => remove.focus()));
     actions.append(remove);
     row.addEventListener('keydown', (event) => { if (event.key === 'Delete') void this.delete(kind, name, () => row.focus()); });
-    const item = html('li', '', actions, row);
+    const item = html('li', '', row, actions); // (the actions after their row, as Tab goes)
     withActions(item, row, actions);
     return item;
   }

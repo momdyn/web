@@ -1434,6 +1434,20 @@ async function checkRows() {
   assert.equal(await page.locator('.form').count(), 0);
   await press(page, 'Edit Bob');
   await page.locator('.form').waitFor();
+  await press(page, 'Cancel');
+  // The menu key on a row takes the focus to its actions, one after the other, and Escape brings it back
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.querySelector('strong')?.textContent);
+  for (const key of ['ContextMenu', 'Shift+F10']) {
+    await component(page, 'Car').focus();
+    await page.keyboard.press(key);
+    await page.waitForTimeout(50);
+    assert.equal(await focused(), 'Edit Car', key);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(), 'Delete Car', key);
+    await page.keyboard.press('Escape');
+    assert.equal(await focused(), 'Car', key);
+  }
+  await edit(page, 'Bob');
   // The form deletes too, once that is confirmed, and what was typed goes with it
   await page.locator('.form input').first().fill('Robert');
   await press(page, 'Delete');

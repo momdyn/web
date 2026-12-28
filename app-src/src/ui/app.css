@@ -239,6 +239,8 @@ div.equation.whole-matrix { align-items: center; }
 /* (past the end of their row, where they are cut off, and out of reach until they are pulled in) */
 .actions { position: absolute; z-index: 1; inset: 0 0 0 auto; display: flex; translate: 100% 0; visibility: hidden; transition: translate .2s ease-out, visibility .2s; }
 .open > .actions, .swiping > .actions { visibility: visible; }
+/* (shown at once, so that the focus can go to them) */
+.open > .actions { transition: translate .2s ease-out; }
 .swiping > .actions { transition: none; }
 .actions button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; width: 72px; padding: 0 4px; border: 0; font: inherit; }
 .card .actions small { display: block; }
@@ -246,7 +248,7 @@ div.equation.whole-matrix { align-items: center; }
 .card .actions .icon { color: inherit; }
 .actions .edit { color: var(--md-sys-color-on-tertiary); background: var(--md-sys-color-tertiary); }
 .actions .delete { color: var(--md-sys-color-on-error); background: var(--md-sys-color-error); }
-@media (prefers-reduced-motion: reduce) { .card .chevron, .fold, .actions { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .card .chevron, .fold, .actions, .open > .actions { transition: none; } }
 .component small { -webkit-line-clamp: 4; white-space: pre-line; }
 .delete-component { margin-inline-end: auto; color: var(--md-sys-color-error); }
 #delete::part(dialog) { max-width: min(400px, calc(100vw - 32px)); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
