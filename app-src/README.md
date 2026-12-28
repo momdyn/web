@@ -92,6 +92,6 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 3. **Plots** (done): the coordinates, speeds and sensors over time, with a marker that goes with the diagram
 4. **Equations of motion** (done): shown as they are derived, then simplified one entry at a time.
 5. **The layout of the phone apps**: the bar with the tabs, the list, and their three examples beside ours, and the full report (done)
-6. **The editor** (done): components with their forms, settings, undo and redo, help, warnings, and downloads as a `.mbdz` file or a Python script. A new empty model, importing meshes and forms for mesh bodies are still to do.
+6. **The editor** (done): components with their forms, settings, undo and redo, help, warnings, and downloads as a `.mbdz` file or a Python script. A new model is made from "Create a New Model". Importing meshes and forms for mesh bodies are still to do.
 7. Saving models in the browser
 8. Help

@@ -1418,6 +1418,89 @@ async function checkTyped() {
   await context.close();
 }
 
+/** A new model: its settings are asked for, it is listed and opened, and can be built up to move */
+async function checkCreate() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const create = async () => {
+    await page.getByRole('button', { name: 'Open the list of models' }).click();
+    await press(page, 'Create a New Model');
+    await page.getByText('Specify settings for a new model').waitFor();
+  };
+  const sheet = page.locator('#create');
+  const name = sheet.locator('[data-key="model_name"]');
+  const gone = () => sheet.locator('.form').waitFor({ state: 'hidden' });
+  // Cancel makes nothing
+  await create();
+  assert.equal(await name.inputValue(), 'New Model');
+  if (shots) await page.screenshot({ path: join(shots, 'phone-create.png') });
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await gone();
+  assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
+  assert.equal(await page.locator('#opened button').count(), 0);
+  // A setting that means nothing keeps the sheet open
+  await create();
+  await sheet.locator('[data-key="time_duration"]').fill('0');
+  await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+  await sheet.getByText('Duration must be greater than zero.').waitFor();
+  await sheet.locator('[data-key="time_duration"]').fill('2');
+  await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+  await gone();
+  assert.equal(await page.locator('h1').textContent(), 'New Model');
+  // The next one has another name, and the one that is chosen
+  await create();
+  await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+  await gone();
+  assert.equal(await page.locator('h1').textContent(), 'New Model 2');
+  await create();
+  await name.fill('Swing');
+  await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+  await gone();
+  assert.equal(await page.locator('h1').textContent(), 'Swing');
+  assert.deepEqual(await page.locator('#opened button').allInnerTexts(), ['New Model', 'New Model 2', 'Swing']);
+  // Empty, it cannot move, which is said. With a joint and a body it does.
+  await step(page, 'refused');
+  await press(page, 'Edit the model');
+  await press(page, 'Joints');
+  await add(page, 'Revolute');
+  await page.locator('.form [data-key="name"]').fill('A');
+  await press(page, 'Done');
+  await press(page, 'Back');
+  await press(page, 'Bodies');
+  await add(page, 'Rigid Body Box');
+  await page.locator('.form [data-key="parent"]').selectOption('A');
+  for (const [key, value] of [['density', '100'], ['length', '1'], ['width', '0.2'], ['height', '0.2']]) await page.locator(`.form [data-key="${key}"]`).fill(value);
+  await press(page, 'Done');
+  await step(page, 'done');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The list of models of a wide window slides out and in, and its button has the icon of what it does */
+async function checkSidebar() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  const menu = page.locator('header #menu');
+  const left = () => page.locator('#sidebar').evaluate((sidebar) => sidebar.getBoundingClientRect().left);
+  const settled = () => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+  const icon = () => menu.locator('path').getAttribute('d');
+  assert.equal(await page.locator('#sidebar').evaluate((sidebar) => sidebar.getAnimations().length), 0); // (not as the page loads)
+  const shownIcon = await icon();
+  for (const isShown of [false, true]) {
+    // (looked at in the task of the click, as the moment that it takes is soon over)
+    const moving = await menu.evaluate((button) => { button.click(); return document.getElementById('sidebar').getAnimations().map((animation) => animation.transitionProperty); });
+    assert.ok(moving.includes('margin-left'), `${moving}`);
+    await settled();
+    assert.equal(await page.locator('#sidebar').isVisible(), isShown);
+    assert.equal(await icon() === shownIcon, isShown);
+    assert.equal(await menu.getAttribute('aria-expanded'), String(isShown));
+  }
+  assert.equal(await left(), 0);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** The lists of components on a phone: they open and close, and a component is edited by a tap, and has its actions behind a swipe or a long press */
 async function checkRows() {
   const context = await browser.newContext({ ...phone, colorScheme: 'dark' });
@@ -1716,7 +1799,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

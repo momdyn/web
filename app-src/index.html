@@ -26,7 +26,10 @@
         </div>
         <h2>Current model</h2>
         <ul class="card"><li class="row"><span class="icon" data-icon="view_in_ar"></span><span id="current-model"></span></li></ul>
-        <div class="card alone"><button id="open-file" class="row" type="button"><span class="icon" data-icon="file_download"></span><span>Import a Model</span></button></div>
+        <ul class="card alone">
+          <li><button id="create-model" class="row" type="button"><span class="icon" data-icon="add"></span><span>Create a New Model</span></button></li>
+          <li><button id="open-file" class="row" type="button"><span class="icon" data-icon="file_download"></span><span>Import a Model</span></button></li>
+        </ul>
         <input id="file" type="file" class="hidden" tabindex="-1" aria-hidden="true">
         <h2 id="examples-title">Examples</h2>
         <ul id="examples" class="card" aria-labelledby="examples-title"></ul>
@@ -141,6 +144,10 @@
       <div id="editor-page"></div>
     </aside>
   </div>
+  <wa-drawer id="create" placement="bottom" light-dismiss without-header label="Create a New Model">
+    <div class="sheet-head"><h2>Create</h2><p>Specify settings for a new model</p></div>
+    <div id="create-form"></div>
+  </wa-drawer>
   <wa-dialog id="delete" without-header light-dismiss label="Delete">
     <h2 id="delete-title"></h2>
     <p>This removes it from the model. Undo brings it back.</p>
