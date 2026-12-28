@@ -98,7 +98,13 @@ h1, #editor-title { font-size: 1.375rem; line-height: 1.75rem; }
 #drawer { --size: min(320px, 85vw); --spacing: 0; }
 #drawer::part(dialog) { background: var(--md-sys-color-surface-container-low); }
 @media (max-width: 839.98px) { #sidebar { display: none; } }
-@media (min-width: 840px) { #app.no-sidebar #sidebar { display: none; } }
+/* The sidebar of a wide window slides out and in */
+@media (min-width: 840px) {
+  #sidebar { transition: margin .25s ease-out, display .25s allow-discrete; }
+  #app.no-sidebar #sidebar { display: none; margin-inline-start: -320px; }
+  @starting-style { #app.slides #sidebar { margin-inline-start: -320px; } }
+}
+@media (prefers-reduced-motion: reduce) { #sidebar { transition: none !important; } }
 
 /* The report: one page that scrolls, with the title of each section at the top while it is read */
 #report { overflow: hidden auto; overflow-anchor: none; overscroll-behavior: contain; padding-bottom: calc(var(--bar) + 16px); scroll-padding: 56px 0 calc(var(--bar) + 8px); background: var(--md-sys-color-surface); }
@@ -251,6 +257,13 @@ div.equation.whole-matrix { align-items: center; }
 @media (prefers-reduced-motion: reduce) { .card .chevron, .fold, .actions, .open > .actions { transition: none; } }
 .component small { -webkit-line-clamp: 4; white-space: pre-line; }
 .delete-component { margin-inline-end: auto; color: var(--md-sys-color-error); }
+#create { --size: min(640px, 90dvh); --spacing: 0; }
+#create::part(dialog) { max-width: 640px; margin-inline: auto; border-radius: 28px 28px 0 0; background: var(--md-sys-color-surface); }
+#create::part(body) { display: flex; flex-direction: column; overflow: hidden; }
+.sheet-head { padding: 20px 24px 4px; color: var(--md-sys-color-primary); }
+.sheet-head h2 { margin: 0; font-size: 2rem; font-weight: 400; }
+.sheet-head p { margin: 4px 0 0; font-size: .875rem; font-weight: 500; }
+#create-form { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 #delete::part(dialog) { max-width: min(400px, calc(100vw - 32px)); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
 #delete h2 { margin: 0 0 12px; font-size: 1.5rem; font-weight: 400; line-height: 2rem; overflow-wrap: anywhere; }
 #delete p { margin: 0; color: var(--md-sys-color-on-surface-variant); }

@@ -50,7 +50,6 @@ const models = $('models');
 
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach((element) => setIcon(element, element.dataset.icon!));
 setIcon($('logo'), 'momdyn_logo');
-setIcon(menu, 'menu');
 setIcon($('view').querySelector('button')!, 'visibility');
 
 /** Says why there is no diagram, in its place */
@@ -760,6 +759,55 @@ function askToDelete(name: string): Promise<boolean> {
   });
 }
 
+// A new model: its settings are asked for first, in a sheet from the bottom, as on the phones
+const sheet = $<WaDrawer>('create');
+async function createModel(): Promise<void> {
+  drawer.open = false;
+  notice(null);
+  if (!canCalculate()) return notice(`This browser is too old to create models. It needs ${OLDEST}, or newer.`);
+  try {
+    library = await loadRules();
+  } catch (error) {
+    console.warn(error);
+    return notice('A model could not be created. Check the connection, and try again.');
+  }
+  const { Editor, rules } = library;
+  const editor = new Editor({ schema: 2, settings: {}, components: [] });
+  let isMade = false;
+  const form = new ComponentForm('Settings', undefined, {
+    fields: settingFields(editor.settings, rules.settingChoices()), waits: true, sections: settingSections,
+    names: () => [], speedChoices: () => Promise.resolve([]), colors: () => [], optionTitle: (_, value) => value,
+    apply: (values) => {
+      const problem = settingProblem(values);
+      if (problem || !Object.keys(values).length) return problem;
+      const outcome = editor.applySettings(values);
+      return outcome && !outcome.applied ? outcome.reason ?? 'The settings could not be used.' : null;
+    },
+    checked: () => Promise.resolve(null), commit: () => { isMade = true; }, cancel: () => {},
+  }, () => {
+    sheet.open = false;
+    if (isMade) addNew(editor);
+  });
+  form.element.setAttribute('aria-label', 'Settings of the new model');
+  form.element.querySelector('[type=submit]')!.textContent = 'Create';
+  $('create-form').replaceChildren(form.element);
+  sheet.open = true;
+}
+
+/** The new model goes to "My models", with a name that no other in the lists has, and is opened */
+function addNew(editor: Editor): void {
+  const taken = new Set([...buttons.keys()].map(nameOf));
+  const asked = editor.settings.model_name;
+  let name = asked;
+  for (let n = 2; taken.has(name); n += 1) name = `${asked} ${n}`;
+  if (name !== asked) editor.applySettings({ model_name: name });
+  const model: Model = { name, definition: JSON.parse(editor.definition) as Definition };
+  list(model, $('opened'), 'account_box', true);
+  $('opened-section').hidden = false;
+  open(model);
+}
+$('create-model').addEventListener('click', () => void createModel());
+
 // Files
 function notice(text: string | null): void {
   $('notice-text').textContent = text;
@@ -822,10 +870,14 @@ function placeModels(): void {
 function describeMenu(): void {
   const isShown = wide.matches ? !app.classList.contains('no-sidebar') : drawer.open;
   menu.setAttribute('aria-expanded', String(isShown));
+  setIcon(menu, isShown ? 'menu_open' : 'menu'); // (the icons of the Android app: open, it says that it closes)
   menu.setAttribute('aria-label', isShown ? 'Hide the list of models' : 'Open the list of models');
 }
 menu.addEventListener('click', () => {
-  if (wide.matches) app.classList.toggle('no-sidebar'); else drawer.open = !drawer.open;
+  if (wide.matches) {
+    app.classList.add('slides'); // (from now on, so that the sidebar does not slide in as the page loads)
+    app.classList.toggle('no-sidebar');
+  } else drawer.open = !drawer.open;
   describeMenu();
 });
 drawer.addEventListener('wa-after-hide', describeMenu);
