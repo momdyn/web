@@ -43,7 +43,8 @@ describe('bodies and loads', () => {
   it('writes the loads of joints, also those that the library gives as one text', () => {
     const blocks = loadBlocks({ user_loads: [], joint_loads: [
       { type: 'prismatic', name: ['P', 'P'], description: { text: 'Internal force' }, stiffness: 'k_P', damping: '0', vector: 'j', force: 'k_P*h_P' },
-      { plain: true, type: 'planar Moment', plain_name: 'M_N', plain_description: 'Internal moment', force: 'Moment = c*ω_N(t)*R.y' }] }, [{ name: 'k_P', value: 5, description: '', isOwned: true }]);
+      { plain: true, type: 'planar Moment', plain_name: 'M_N', plain_description: 'Internal moment', force: 'Moment = c*ω_N(t)*R.y' }] }, [{ name: 'k_P', value: 5, description: '', isOwned: true }],
+      [{ name: 'ω_N', symbol: 'ω_N', equals: null, initial: 0, description: '' }]);
     expect(blocks.map(({ title }) => title)).toEqual(['Joint Loads', 'Prismatic joint P', 'Planar Moment M_N']);
     expect(blocks[1]!.items.slice(1)).toEqual([{ kind: 'equation', symbol: 'k_P', label: 'Stiffness', right: null, value: 5 },
       { kind: 'equation', symbol: '', label: 'Force', right: ['k_P*h_P', 'k_P*h_P'] }, { kind: 'equation', symbol: '', label: 'Vector', right: ['j', 'j'] }]);

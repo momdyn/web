@@ -27,6 +27,14 @@ beforeAll(async () => {
   momdyn.usePyodide(python);
 }, 60000);
 
+describe('a load that is written as typed', () => {
+  it('drops the "(t)" of the states, and of nothing else', () => {
+    const states = ['q', 'θ_{Pin}'].map((name) => ({ name, symbol: name, equals: null, initial: 0, description: '' }));
+    const [, load] = loadBlocks({ joint_loads: [], user_loads: [{ type: 'moment', plain: true, force: 'Moment = sq(t) + 2*q(t) + θ_{Pin}(t) + sin(t)*(t)' }] }, [], states);
+    expect(load!.items[1]).toMatchObject({ label: 'Moment', right: ['sq(t) + 2*q + θ_{Pin} + sin(t)*(t)', expect.any(String)] });
+  });
+});
+
 describe('a mesh body, turned, moved and in centimeters', () => {
   it('is drawn where its model puts it, while it swings', () => {
     const name = `${sha256(wedge())}.stl`;
@@ -121,7 +129,7 @@ describe('the report of the examples', () => {
     const constants = mechanism.constants();
     const made = {
       symbols: symbolBlocks({ states: mechanism.states(), constants, bodies: mechanism.bodyConstants() }),
-      frames: frameBlocks(frames), points: pointBlocks(points), bodies: bodyBlocks(bodies), loads: loadBlocks(loads, constants),
+      frames: frameBlocks(frames), points: pointBlocks(points), bodies: bodyBlocks(bodies), loads: loadBlocks(loads, constants, Object.values(mechanism.states()).flat()),
     };
     const keys = Object.values(made).flat().map(({ key }) => key);
     expect(new Set(keys).size).toBe(keys.length);

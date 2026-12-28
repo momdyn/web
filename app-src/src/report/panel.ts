@@ -87,7 +87,7 @@ export class PartsPanel {
       case 'frames': return frameBlocks(part as Parts['frames']);
       case 'points': return pointBlocks(part as Parts['points']);
       case 'bodies': return bodyBlocks(part as Parts['bodies']);
-      case 'loads': return loadBlocks(part as Parts['loads'], this.symbols?.constants ?? []);
+      case 'loads': return loadBlocks(part as Parts['loads'], this.symbols?.constants ?? [], Object.values(this.symbols?.states ?? {}).flat());
     }
   }
 
