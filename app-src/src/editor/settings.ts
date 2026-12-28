@@ -24,12 +24,17 @@ export function settingFields(settings: Settings, choices: ReturnType<typeof rul
 export const settingSections = (): Section[] => GROUPS.map(([title, fields], index) =>
   ({ kind: 'main', index, title, hasValues: true, isCollapsible: false, fields: fields.map(([key, label]) => ({ key, title: label })) }));
 
+/** A title without its unit */
+const bare = (title: string) => title.replace(/ \(.*\)$/, '');
+/** What the library refuses of a setting, with the field named as the form names it: the library says `The gravity constant` */
+export const inFormWords = (reason: string): string => GROUPS.flatMap(([, fields]) => fields).reduce(
+  (words, [key, title]) => words.replace(`The ${key === 'tol' ? 'tolerance' : key.replaceAll('_', ' ')} must`, () => `${bare(title)} must`), reason);
 /** Settings that mean nothing at zero or below. (The library takes them. An empty one is the default, and what is no number it refuses itself.) */
 const POSITIVE: Key[] = ['time_duration', 'simulation_rate', 'approximate_size', 'playback_speed'];
 export function settingProblem(values: Arguments): string | null {
   for (const [key, title] of GROUPS.flatMap(([, fields]) => fields)) {
     const text = String(values[key] ?? '').trim();
-    if (POSITIVE.includes(key) && text !== '' && Number(text) <= 0) return `${title.replace(/ \(.*\)$/, '')} must be greater than zero.`;
+    if (POSITIVE.includes(key) && text !== '' && Number(text) <= 0) return `${bare(title)} must be greater than zero.`;
   }
   return null;
 }
