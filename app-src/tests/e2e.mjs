@@ -1459,8 +1459,16 @@ async function checkCreate() {
   await gone();
   assert.equal(await page.locator('h1').textContent(), 'Swing');
   assert.deepEqual(await page.locator('#opened button').allInnerTexts(), ['New Model', 'New Model 2', 'Swing']);
-  // Empty, it cannot move, which is said. With a joint and a body it does.
-  await step(page, 'refused');
+  // Empty, it says what to do first, as news and not as a fault. With a joint and a body it moves.
+  await step(page, 'empty');
+  assert.equal(await page.locator('#time').textContent(), 'Add a joint and a body to start');
+  assert.equal(await page.locator('#engine-text').textContent(), 'Add a joint and a body to start');
+  assert.equal(await page.locator('#engine .icon').evaluate((icon) => getComputedStyle(icon).color === getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-error')), false);
+  await show(page, 'Report');
+  await page.waitForFunction(() => document.getElementById('points-content').children.length > 0);
+  assert.match(await page.locator('#report').textContent(), /There are no equations yet\. Add a joint and a body to start\./);
+  assert.doesNotMatch(await page.locator('#report').textContent(), /generalized coordinates, so|could not be/);
+  await show(page, 'Diagram');
   await press(page, 'Edit the model');
   await press(page, 'Joints');
   await add(page, 'Revolute');
@@ -1497,6 +1505,13 @@ async function checkSidebar() {
     assert.equal(await menu.getAttribute('aria-expanded'), String(isShown));
   }
   assert.equal(await left(), 0);
+  // The sheet for a new model is in the middle of a wide window, and as narrow as its form
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await press(page, 'Create a New Model');
+  await page.locator('#create .form').waitFor();
+  await settled();
+  const box = await page.locator('#create').evaluate((sheet) => { const { left, width } = sheet.shadowRoot.querySelector('[part~=dialog]').getBoundingClientRect(); return [Math.round(left), Math.round(width)]; });
+  assert.deepEqual(box, [380, 640]);
   assert.deepEqual(problems, []);
   await context.close();
 }
