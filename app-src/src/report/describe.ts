@@ -97,14 +97,20 @@ export function bodyBlocks({ particles, general_rigid_bodies: general, solid_bod
   ];
 }
 
-/** [constants]: for the numbers of the stiffnesses and dampings */
-export function loadBlocks({ joint_loads: joints, user_loads: users }: Parts['loads'], constants: Constant[]): Block[] {
+/** The states of an expression without their "(t)". That of anything else stays, as in `sin(t)`. */
+const withoutTime = (expression: string, states: State[]) => states.reduce((written, { name, symbol }) => [name, symbol].reduce((part, state) => {
+  const bare = state.replace(/\(t\)$/, '');
+  return part.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\(t\\)`, 'gu'), () => bare);
+}, written), expression);
+
+/** [constants]: for the numbers of the stiffnesses and dampings. [states]: the coordinates and speeds of the model. */
+export function loadBlocks({ joint_loads: joints, user_loads: users }: Parts['loads'], constants: Constant[], states: State[] = []): Block[] {
   const values = new Map(constants.map(({ name, value }) => [name, value]));
   const block = (load: LoadItem, key: string, title: string): Block => {
     const { description, stiffness, damping, equilibrium, force, moment, vector } = load;
     if (load.plain) {
       const [, label = 'Force', is = ''] = /^(Force|Moment) = ([\s\S]*)$/.exec(force ?? '') ?? [];
-      return { key, title, items: [text(load.plain_description ?? ''), { kind: 'equation', symbol: '', label, right: same(is.replaceAll('(t)', '')) }] };
+      return { key, title, items: [text(load.plain_description ?? ''), { kind: 'equation', symbol: '', label, right: same(withoutTime(is, states)) }] };
     }
     const about = !description ? '' : 'text' in description ? description.text : description.expression[1];
     const items: Item[] = [text(about)];

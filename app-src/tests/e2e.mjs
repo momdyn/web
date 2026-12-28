@@ -1210,11 +1210,29 @@ async function checkEditor() {
   await show(page, 'Report');
   await page.locator('#bodies-content').getByRole('heading', { name: 'Good' }).waitFor({ timeout: 25000 });
   assert.equal(await page.locator('#editor').isVisible(), true);
+  // In a narrower window it is over the content, which waits behind it, with undo and redo on the panel
   await page.setViewportSize({ width: 1000, height: 800 });
-  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Bodies');
-  assert.equal(await page.locator('#report').isVisible(), false);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Cart and Pendulum');
+  await page.locator('#editor.over').waitFor();
+  assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
+  assert.equal(await page.locator('main').evaluate((main) => main.inert), true);
+  assert.equal(await page.locator('#editor #undo').isVisible(), true);
+  await page.locator('#editor-title').focus();
+  await page.keyboard.press('Escape');
+  await page.locator('#editor').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('header #undo').isVisible(), true);
+  assert.equal(await page.locator('main').evaluate((main) => main.inert), false);
+  // It slides in, a page further in comes from the right, and only there is a way back
+  await press(page, 'Edit the model');
+  const moving = (id) => page.evaluate((i) => document.getElementById(i).getAnimations().length, id);
+  assert.ok(await moving('editor') > 0, 'the panel did not slide');
+  assert.equal(await page.locator('#editor-back').isVisible(), false);
+  await press(page, 'Joints');
+  assert.ok(await moving('editor-page') > 0, 'the page did not slide');
+  assert.equal(await page.locator('#editor-back').isVisible(), true);
+  await press(page, 'Back');
+  assert.equal(await page.locator('#editor-back').isVisible(), false);
+  await page.mouse.click(100, 400); // (beside the panel)
+  await page.locator('#editor').waitFor({ state: 'hidden' });
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -1226,7 +1244,10 @@ async function checkForms() {
   const { page, problems } = await open(context, await serve({ speed: 4e6 }));
   await press(page, 'Edit the model');
   await page.getByRole('heading', { name: 'Edit model' }).waitFor();
-  assert.equal(await page.locator('#diagram').isVisible(), false);
+  // A sidebar at the right, with the diagram still seen beside it, and nothing to go back to
+  await page.waitForFunction(() => document.getElementById('editor').getBoundingClientRect().right <= innerWidth + 0.5);
+  assert.deepEqual(await page.locator('#editor').evaluate((panel) => { const box = panel.getBoundingClientRect(); return [box.left >= 40, Math.round(box.right) === innerWidth]; }), [true, true]);
+  assert.equal(await page.locator('#editor-back').isVisible(), false);
   const groups = await page.locator('.editor-menu .row').allInnerTexts();
   assert.deepEqual(groups, ['Settings', 'Export', 'Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']);
   let count = 0;
@@ -1259,19 +1280,17 @@ async function checkForms() {
   assert.equal(await page.getByLabel('Motion axis').evaluate((select) => select === document.activeElement), true);
   assert.equal(await page.getByLabel('Roll (about X)').isVisible(), false);
   // The name can be read, and in a low window the bar leaves its room to the form
-  assert.deepEqual(await page.evaluate(() => ['title', 'subtitle'].map((id) => { const line = document.getElementById(id); return [line.textContent, line.scrollWidth <= line.clientWidth]; })), [['Revolute Joint', true], ['Edit Pin', true]]);
+  assert.deepEqual(await page.evaluate(() => ['editor-title', 'editor-subtitle'].map((id) => { const line = document.getElementById(id); return [line.textContent, line.scrollWidth <= line.clientWidth]; })), [['Revolute Joint', true], ['Edit Pin', true]]);
   await page.setViewportSize({ width: 700, height: 390 });
-  assert.equal(await page.locator('#destinations').isVisible(), false);
   assert.ok((await page.locator('.form-body').evaluate((body) => body.closest('.form').querySelector('.form-foot').getBoundingClientRect().top - document.getElementById('editor-page').getBoundingClientRect().top)) > 240);
   await page.setViewportSize({ width: 320, height: 640 });
-  assert.equal(await page.locator('#destinations').isVisible(), true);
   await press(page, 'Origin');
   assert.equal(await page.getByLabel('Roll (about X)').isVisible(), true);
   await page.getByLabel('Motion axis').selectOption('+Z');
   await page.getByLabel('Initial position').fill('1');
   if (shots) await page.screenshot({ path: join(shots, 'phone-form.png') });
-  // Leaving by a tab keeps the form as one change, which is calculated when Python is there
-  await page.getByRole('tab', { name: 'Diagram' }).tap();
+  // Closing the panel keeps the form as one change, which is calculated when Python is there
+  await press(page, 'Close the panel');
   assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
   assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo Edited revolute joint Pin');
   await step(page, 'done');
@@ -1331,6 +1350,51 @@ async function checkForms() {
   await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
   await press(page, 'Undo Deleted rigid body mesh Part');
   await page.getByText('Rigid Body Mesh (1)').waitFor();
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The message at the top is there while something happens. The button left of the slider says how far the model is, and tries again. */
+async function checkStatus() {
+  const server = await serve({ speed: 4e6, stuck: true });
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems } = await open(context, server);
+  const button = () => page.evaluate(() => { const play = document.getElementById('play'); return [play.dataset.icon, play.disabled, play.getAttribute('aria-label')]; });
+  const message = page.locator('#engine');
+  // A recording plays while Python is on its way, which the message says
+  assert.deepEqual(await button(), ['play_arrow', false, 'Play the animation']);
+  assert.equal(await message.isVisible(), true);
+  // The buttons are in the middle of the row of the slider, and have a fill
+  const middles = await page.evaluate(() => [document.getElementById('play'), document.querySelector('#view button'), document.getElementById('seek').shadowRoot.querySelector('[part~=track]')]
+    .map((part) => { const box = part.getBoundingClientRect(); return box.top + box.height / 2; }));
+  assert.ok(middles.every((middle) => Math.abs(middle - middles[0]) <= 1), `not in one line: ${middles}`);
+  assert.notEqual(await page.locator('#view button').evaluate((b) => getComputedStyle(b).backgroundColor), 'rgba(0, 0, 0, 0)');
+  // And it goes away when all is well
+  await step(page, 'done');
+  assert.equal(await message.isVisible(), true);
+  await message.waitFor({ state: 'hidden', timeout: 4000 });
+  // Without a recording: the hourglass, then play
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Spinning Box/);
+  await page.waitForFunction(() => document.getElementById('play').dataset.icon === 'play_arrow');
+  // A calculation that is stopped: the button tries again, and no other one does
+  await page.getByRole('button', { name: 'Open the list of models' }).click();
+  await choose(page, /Double Pendulum/);
+  await page.waitForFunction(() => document.getElementById('play').dataset.icon === 'hourglass_top');
+  assert.deepEqual((await button()).slice(0, 2), ['hourglass_top', true]);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await step(page, 'halted');
+  assert.deepEqual(await button(), ['refresh', false, 'Calculate again']);
+  assert.equal(await page.locator('#retry').isVisible(), false);
+  await message.waitFor({ state: 'hidden', timeout: 6000 });
+  // Why a model cannot be animated stays in the place of the time
+  const loose = wedgeModel();
+  loose.components[1].args.parent = 'Nobody';
+  await page.locator('#file').setInputFiles(jsonFile('loose.json', loose));
+  await step(page, 'refused');
+  await message.waitFor({ state: 'hidden', timeout: 6000 });
+  assert.match(await page.locator('#time').textContent(), /Nobody/);
+  assert.deepEqual((await button()).slice(0, 2), ['play_disabled', true]);
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -1490,7 +1554,7 @@ function library() {
   })());
 }
 
-const checks = [checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

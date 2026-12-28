@@ -45,10 +45,14 @@ function button(className: string, icon: string | null, label: string, ...childr
   return element;
 }
 
+/** The milliseconds that a panel or page slides for, as in the styles */
+const SLIDE = 250;
+
 export class EditorPanel {
   private page: PageName = 'menu';
   private form: FormPage | null = null;
   private formKind = '';
+  private depth = 0; // of the page that is shown: the menu, a page, a form
   private readonly closed = new Map<string, boolean>(); // the cards that the user opened or closed
   private readonly content: HTMLElement;
 
@@ -67,6 +71,7 @@ export class EditorPanel {
   open(): void {
     if (this.isOpen) return;
     this.element.hidden = false;
+    this.depth = 0; // (the panel slides in, not its page)
     this.show('menu');
   }
   close(): void {
@@ -74,8 +79,9 @@ export class EditorPanel {
     this.leaveForm();
     this.page = 'menu';
     this.element.hidden = true;
-    this.content.replaceChildren();
     this.host.onChange();
+    // (its page is still seen while the panel slides out)
+    setTimeout(() => { if (!this.isOpen) this.content.replaceChildren(); }, SLIDE);
   }
   /** To the page before: from a form to the page of its kind, from a page to the menu, and from there out of the editor */
   back(): void {
@@ -116,6 +122,7 @@ export class EditorPanel {
     this.page = page;
     this.draw(true);
     this.host.onChange();
+    this.slide(page === 'menu' ? 0 : 1);
     this.host.focusTitle();
   }
 
@@ -135,8 +142,17 @@ export class EditorPanel {
     this.content.replaceChildren(this.form.element);
     this.content.scrollTop = 0;
     this.host.onChange();
+    this.slide(2);
     // (on a phone, the keyboard would come up over the form)
     if (matchMedia('(pointer: coarse)').matches) this.host.focusTitle(); else this.form.focus();
+  }
+
+  /** A page comes in from the side that it is on: further in from the right, and on the way back from the left */
+  private slide(depth: number): void {
+    const from = Math.sign(depth - this.depth);
+    this.depth = depth;
+    if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.content.animate([{ translate: `${from * 30}% 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: SLIDE, easing: 'ease-out' });
   }
 
   private draw(fromTop: boolean): void {

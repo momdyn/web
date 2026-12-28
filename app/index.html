@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-B0hJ_0Nk.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-tfEL7pli.css">
+  <script type="module" crossorigin src="./assets/index-D6EFgfHK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BtLBTN8Z.css">
 </head>
 <body>
   <div id="app">
@@ -41,7 +41,7 @@
     <main>
       <header>
         <button id="menu" class="icon-button" type="button" aria-label="Open the list of models" aria-expanded="false"></button>
-        <div class="titles"><h1 id="title" tabindex="-1">MOMDYN</h1><p id="subtitle" hidden></p></div>
+        <div class="titles"><h1 id="title">MOMDYN</h1></div>
         <button id="undo" class="icon-button" type="button" aria-label="Undo" title="Undo" disabled></button>
         <button id="redo" class="icon-button" type="button" aria-label="Redo" title="Redo" disabled></button>
         <button id="editor-toggle" class="icon-button" type="button" aria-label="Edit the model" title="Edit the model" aria-expanded="false" aria-controls="editor"></button>
@@ -131,11 +131,12 @@
         </div>
       </div>
     </main>
+    <div id="scrim" aria-hidden="true" hidden></div>
     <aside id="editor" aria-labelledby="editor-title" hidden>
       <div class="editor-bar">
         <button id="editor-back" class="icon-button" type="button" aria-label="Back" title="Back"></button>
         <div class="titles"><h2 id="editor-title" tabindex="-1">Edit model</h2><p id="editor-subtitle" hidden></p></div>
-        <button id="editor-close" class="icon-button" type="button" aria-label="Close the editor" title="Close the editor"></button>
+        <button id="editor-close" class="icon-button" type="button" aria-label="Close the panel" title="Close the panel"></button>
       </div>
       <div id="editor-page"></div>
     </aside>

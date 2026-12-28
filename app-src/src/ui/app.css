@@ -72,6 +72,9 @@ h1, #editor-title { font-size: 1.375rem; line-height: 1.75rem; }
 #engine wa-progress-bar { width: 220px; max-width: 100%; margin-top: 6px; --track-height: 4px; --track-color: var(--md-sys-color-primary-container); --indicator-color: var(--md-sys-color-primary); }
 #engine[data-step=done] .icon { color: var(--md-sys-color-tertiary); }
 #engine:is([data-step=failed], [data-step=refused], [data-step=unsupported]) .icon { color: var(--md-sys-color-error); }
+#engine { transition: opacity .25s, visibility .25s; }
+#engine.gone { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #engine { transition: none; } }
 
 #notice { display: flex; align-items: center; gap: 4px; max-width: min(560px, 100%); padding: 4px 4px 4px 16px; border-radius: var(--md-sys-shape-corner-small); color: var(--md-sys-color-surface); background: var(--md-sys-color-on-surface); }
 #notice p { flex: 1; margin: 8px 0; max-height: 30vh; overflow: auto; font-size: .875rem; overflow-wrap: anywhere; }
@@ -83,6 +86,11 @@ h1, #editor-title { font-size: 1.375rem; line-height: 1.75rem; }
 .controls-row { display: flex; align-items: center; gap: 12px; max-width: 840px; margin: 0 auto; }
 #time { margin: 0; text-align: center; font-size: .875rem; font-variant-numeric: tabular-nums; }
 #seek { flex: 1; --track-size: 12px; --thumb-width: 20px; --thumb-height: 20px; }
+/* (the track is in the middle of the row, without the room that a label would have) */
+#seek::part(slider) { margin-block: calc((var(--thumb-height) - var(--track-size)) / 2); }
+#controls .controls-row .icon-button, #play, #view .icon-button { color: var(--md-sys-color-on-secondary-container); background: var(--md-sys-color-secondary-container); }
+#play:disabled { color: var(--md-sys-color-on-surface-variant); background: var(--md-sys-color-surface-container-highest); opacity: .7; }
+@media (hover: hover) { #controls .controls-row .icon-button:hover:enabled { background: color-mix(in srgb, var(--md-sys-color-secondary-container), var(--md-sys-color-on-secondary-container) 10%); } }
 #seek::part(label) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 #seek::part(indicator), #seek::part(thumb) { background: var(--md-sys-color-tertiary); }
 #seek::part(track) { background: var(--md-sys-color-outline-variant); }
@@ -184,17 +192,21 @@ div.equation.whole-matrix { align-items: center; }
   #time { min-width: 6em; }
   #section-list { display: grid; grid-template-columns: 48px 48px; }
   .has-buttons { --strip: 104px; }
-  /* The diagram is small then: the message that all is well is only its icon */
-  #engine[data-step=done] { padding: 8px; }
-  #engine[data-step=done] > div { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 }
 
-/* The editor: a panel beside the content, or in its place, above the floating bar */
-#editor { flex: none; width: 400px; display: flex; flex-direction: column; background: var(--md-sys-color-surface); border-inline-start: 1px solid var(--md-sys-color-outline-variant); }
+/* The editor: a sidebar at the right that slides in and out. Over the content, where it is not beside it. */
+#editor { flex: none; width: 400px; display: flex; flex-direction: column; background: var(--md-sys-color-surface); border-inline-start: 1px solid var(--md-sys-color-outline-variant); padding-bottom: env(safe-area-inset-bottom); transition: margin .25s ease-out, translate .25s ease-out, display .25s allow-discrete; }
+#editor[hidden] { margin-inline-end: -400px; }
+@starting-style { #editor { margin-inline-end: -400px; } }
+#editor.over { position: fixed; z-index: 6; inset: 0 0 0 auto; width: min(400px, 100% - 48px); margin: 0; padding-inline-end: env(safe-area-inset-right); box-shadow: 0 0 24px rgb(0 0 0 / .3); }
+#editor.over[hidden] { translate: 100% 0; }
+@starting-style { #editor.over { margin: 0; translate: 100% 0; } }
+#scrim { position: fixed; z-index: 5; inset: 0; background: rgb(0 0 0 / .25); transition: opacity .25s, display .25s allow-discrete; }
+#scrim[hidden] { opacity: 0; }
+@starting-style { #scrim { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #editor, #scrim { transition: none; } }
+#editor > #notice { flex: none; margin: 0 8px 8px; }
 .editor-bar { flex: none; display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 0 8px; }
-#editor.in-place { position: absolute; z-index: 2; inset: 0; width: auto; border: 0; padding-bottom: calc(var(--bar) + var(--notice, 0px)); }
-#editor.in-place .editor-bar { display: none; }
-#content:has(> #editor:not([hidden])) > :not(#editor, #destinations) { visibility: hidden; }
 #editor-page { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: 24px; }
 #editor h3 { margin: 0; font-size: inherit; font-weight: inherit; }
 #editor-page > section:not(.card) > h3 { padding: 16px 16px 4px; font-size: .875rem; font-weight: 500; color: var(--md-sys-color-primary); }
@@ -254,9 +266,6 @@ div.equation.whole-matrix { align-items: center; }
 .refusal:empty { display: none; }
 .filled-button { min-height: 40px; padding: 8px 24px; border: 0; border-radius: 20px; font: inherit; font-weight: 500; color: var(--md-sys-color-on-primary); background: var(--md-sys-color-primary); cursor: pointer; }
 .filled-button.unready { color: var(--md-sys-color-on-surface); background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent); opacity: .7; }
-#content:has(> #editor:not([hidden])) > #messages { visibility: visible; z-index: 4; }
-#content:has(> #editor:not([hidden])) > #messages > #engine { display: none; }
-#content:has(> #editor:not([hidden])) #notice { margin-top: auto; }
 
 .warning { display: flex; gap: 12px; margin: 12px 12px 0; padding: 12px 16px; border-radius: var(--md-sys-shape-corner-medium); font-size: .875rem; overflow-wrap: anywhere; color: var(--md-sys-color-on-tertiary-container); background: var(--md-sys-color-tertiary-container); }
 .warning .icon { flex: none; }
@@ -267,8 +276,3 @@ div.equation.whole-matrix { align-items: center; }
 #help::part(dialog) { max-width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
 #help h3 { margin: 16px 0 0; font-size: 1rem; font-weight: 500; }
 #help p { margin: 8px 0; overflow-wrap: anywhere; }
-/* In a low window, a form has the room of the bar too */
-@media (max-height: 499.98px) {
-  #content:has(> #editor:not([hidden]) .form) { --bar: env(safe-area-inset-bottom, 0px); }
-  #content:has(> #editor:not([hidden]) .form) > #destinations { display: none; }
-}

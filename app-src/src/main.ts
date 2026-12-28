@@ -51,8 +51,7 @@ const models = $('models');
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach((element) => setIcon(element, element.dataset.icon!));
 setIcon($('logo'), 'momdyn_logo');
 setIcon(menu, 'menu');
-setIcon(play, 'play_arrow');
-setIcon($('view').querySelector('button')!, 'view_in_ar');
+setIcon($('view').querySelector('button')!, 'visibility');
 
 /** Says why there is no diagram, in its place */
 function tell(): void {
@@ -90,12 +89,33 @@ const player = new Player(
     $('time').textContent = `${time.toFixed(2)} / ${player.duration.toFixed(2)}${player.speed === 1 ? '' : ` at ${Number(player.speed.toPrecision(3))}× speed`}`;
   },
   (isPlaying) => {
-    setIcon(play, isPlaying ? 'pause' : 'play_arrow');
-    play.setAttribute('aria-label', isPlaying ? 'Pause the animation' : 'Play the animation');
+    describePlay();
     if (!isPlaying) plots.show(player.time, false);
   },
 );
-play.addEventListener('click', () => player.toggle());
+play.addEventListener('click', () => (play.dataset.state === 'retry' ? retry() : player.toggle()));
+/** Whether there is a simulation, or a recording, to play */
+let isAnimated = false;
+/**
+ * The button at the left of the slider says how far the model is, as in the phone apps: the equations are made, it is simulated, or it can be
+ * played. It tries again where that is all that is left to do.
+ */
+function describePlay(): void {
+  const { step = 'working' } = $('engine').dataset;
+  const [state, icon, label] = isAnimated
+    ? (player.isPlaying ? ['play', 'pause', 'Pause the animation'] : ['play', 'play_arrow', 'Play the animation'])
+    : step === 'halted' || step === 'failed' ? ['retry', 'refresh', step === 'halted' ? 'Calculate again' : 'Try again']
+      : step !== 'working' ? ['off', 'play_disabled', 'Play the animation, not available']
+        : $('engine-text').textContent === 'Simulating' ? ['busy', 'hourglass_bottom', 'Simulating, the animation is not ready']
+          : ['busy', 'hourglass_top', 'Preparing the equations, the animation is not ready'];
+  play.disabled = state === 'busy' || state === 'off';
+  play.title = label!;
+  play.setAttribute('aria-label', label!);
+  if (play.dataset.icon === icon) return;
+  play.dataset.state = state;
+  play.dataset.icon = icon;
+  setIcon(play, icon!);
+}
 /** The simulation waits while a time is chosen, and goes on afterwards if it was playing */
 let goesOn = false;
 function hold(isHeld: boolean): void {
@@ -126,7 +146,7 @@ report.addEventListener('scroll', () => { if (!report.hidden) place = report.scr
 const tabs = new Tabs($('destinations'), (id) => {
   const isReport = id === 'report-tab';
   $('content').dataset.page = isReport ? 'report' : 'diagram';
-  if (!isBeside.matches) editorPanel.close(); // (it is in the place of what was asked for)
+  if (!isBeside.matches) editorPanel.close(); // (it covers what was asked for)
   if (isReport) {
     player.pause(); // (what plays is not seen there)
     report.scrollTop = place;
@@ -212,8 +232,10 @@ function unload(): void {
   player.load(null);
   plots.load(null);
   seek.value = 0;
-  seek.disabled = play.disabled = true;
+  seek.disabled = true;
+  isAnimated = false;
   $('time').textContent = '';
+  describePlay();
 }
 
 /** The calculation that runs: for which opening of a model, and since when */
@@ -263,7 +285,9 @@ function playable(simulation: Plotted, goesOn = false): void {
   if (goesOn) player.exchange(simulation); else player.load(simulation, speed);
   const length = simulation.times[simulation.times.length - 1] ?? 0;
   viewer?.makeRoom(Array.from({ length: 60 }, (_, i) => coordinatesAt(simulation, (i / 59) * length)), coordinatesAt(simulation, player.time));
-  seek.disabled = play.disabled = false;
+  seek.disabled = false;
+  isAnimated = true;
+  describePlay();
 }
 
 /** The diagram, the equations, and the simulation of the model that is open. A recording is shown until they are there. */
@@ -654,7 +678,7 @@ function showHelp(kind: string): void {
   $<WaDialog>('help').open = true;
 }
 
-// The panel of the editor: beside the content on a very wide window, otherwise in its place
+// The panel of the editor: a sidebar at the right, beside the content on a very wide window, and over it on others
 const isBeside = matchMedia('(min-width: 1200px)');
 const editorPanel = new EditorPanel($('editor'), {
   model: () => ({ definition: live, keys: edit().editor.keys }),
@@ -671,36 +695,46 @@ const editorPanel = new EditorPanel($('editor'), {
   help: showHelp,
   warnings: () => library!.rules.warnings(live),
   onChange: describeEditor,
-  focusTitle: () => $(isInPlace() ? 'title' : 'editor-title').focus({ preventScroll: true }),
+  focusTitle: () => $('editor-title').focus({ preventScroll: true }),
 }, askToDelete);
-function isInPlace(): boolean { return editorPanel.isOpen && !isBeside.matches; }
+/** Whether the panel is over the content, which then waits behind it */
+const isOver = () => editorPanel.isOpen && !isBeside.matches;
 
 function describeEditor(): void {
-  const { title, subtitle, isOpen, hasBack } = editorPanel;
-  const inPlace = isInPlace();
-  if (inPlace) player.pause();
-  $('title').textContent = inPlace ? title : nameOf(current);
-  $('subtitle').textContent = $('editor-subtitle').textContent = subtitle;
-  $('subtitle').hidden = !inPlace || !subtitle;
+  const { title, subtitle, isOpen, hasBack, hasForm } = editorPanel;
+  const over = isOver();
+  if (over) player.pause();
+  $('title').textContent = nameOf(current);
   $('editor-title').textContent = title;
+  $('editor-subtitle').textContent = subtitle;
   $('editor-subtitle').hidden = !subtitle;
   $('editor-back').hidden = !hasBack;
-  $('undo').hidden = $('redo').hidden = inPlace && editorPanel.hasForm; // (they wait for the form, and its title needs the room)
+  $('scrim').hidden = !over;
+  document.querySelector('main')!.inert = $('sidebar').inert = over;
+  // Undo, redo and messages go where they can be reached: on the panel while it covers their places
+  const history = [$('undo'), $('redo')];
+  if (over) $('editor-close').before(...history); else $('editor-toggle').before(...history);
+  history.forEach((button) => { button.hidden = over && hasForm; }); // (they wait for the form, and its title needs the room)
+  (over ? $('editor') : $('messages')).append($('notice'));
   $('editor-toggle').setAttribute('aria-expanded', String(isOpen));
   const label = isOpen ? 'Close the editor' : 'Edit the model';
   $('editor-toggle').setAttribute('aria-label', label);
   $('editor-toggle').title = label;
-  describeMenu();
 }
 function placeEditor(): void {
-  $('editor').classList.toggle('in-place', !isBeside.matches);
-  (isBeside.matches ? app : $('content')).append($('editor'));
+  $('editor').classList.toggle('over', !isBeside.matches);
   describeEditor();
 }
 isBeside.addEventListener('change', placeEditor);
 for (const [id, icon] of [['editor-toggle', 'panel_right'], ['editor-back', 'arrow_back'], ['editor-close', 'close']] as const) setIcon($(id), icon);
 $('editor-back').addEventListener('click', () => editorPanel.back());
-$('editor-close').addEventListener('click', () => { editorPanel.close(); $('editor-toggle').focus(); });
+function closeEditor(): void {
+  editorPanel.close();
+  $('editor-toggle').focus();
+}
+$('editor-close').addEventListener('click', closeEditor);
+$('scrim').addEventListener('click', closeEditor);
+$('editor').addEventListener('keydown', (event) => { if (event.key === 'Escape' && isOver()) closeEditor(); });
 $('editor-toggle').addEventListener('click', async () => {
   if (editorPanel.isOpen) return editorPanel.close();
   if (!canCalculate()) return notice(`This browser is too old to edit models. It needs ${OLDEST}, or newer.`);
@@ -731,8 +765,6 @@ function notice(text: string | null): void {
   $('notice-text').textContent = text;
   $('notice').hidden = text === null;
 }
-// (the editor ends above the message, where it is in the place of the content)
-new ResizeObserver(() => $('content').style.setProperty('--notice', `${$('notice').offsetHeight ? $('notice').offsetHeight + 12 : 0}px`)).observe($('notice'));
 setIcon($('notice-close'), 'close');
 $('notice-close').addEventListener('click', () => notice(null));
 
@@ -788,18 +820,11 @@ function placeModels(): void {
   describeMenu();
 }
 function describeMenu(): void {
-  if (isInPlace()) {
-    setIcon(menu, 'arrow_back');
-    menu.removeAttribute('aria-expanded');
-    return menu.setAttribute('aria-label', editorPanel.hasBack ? 'Back' : 'Close the editor');
-  }
-  setIcon(menu, 'menu');
   const isShown = wide.matches ? !app.classList.contains('no-sidebar') : drawer.open;
   menu.setAttribute('aria-expanded', String(isShown));
   menu.setAttribute('aria-label', isShown ? 'Hide the list of models' : 'Open the list of models');
 }
 menu.addEventListener('click', () => {
-  if (isInPlace()) return editorPanel.back();
   if (wide.matches) app.classList.toggle('no-sidebar'); else drawer.open = !drawer.open;
   describeMenu();
 });
@@ -824,6 +849,7 @@ function pill(step: string, text: string, title = '', part?: number): void {
     failed: 'There are no equations, as Python could not be started.', unsupported: 'There are no equations, as this browser is too old to derive them.',
   }[step] ?? 'The equations come when they are derived.');
   const isOver = ['done', 'refused', 'failed', 'halted', 'held', 'unsupported'].includes(step);
+  const isNews = $('engine').dataset.step !== step || $('engine-text').textContent !== text;
   $('engine').dataset.step = step;
   if ($('engine-text').textContent !== text) $('engine-text').textContent = text; // (a screen reader says each change)
   $('engine').title = title;
@@ -831,9 +857,21 @@ function pill(step: string, text: string, title = '', part?: number): void {
   bar.hidden = isOver;
   bar.indeterminate = part === undefined || part >= 1;
   if (part !== undefined) bar.value = Math.round(part * 100);
-  $('retry').hidden = step !== 'failed' && step !== 'halted';
+  // The button of the message is for where that of the slider is taken, to play a recording
+  const hasRetry = (step === 'failed' || step === 'halted') && isAnimated;
+  $('retry').hidden = !hasRetry;
   $('retry').textContent = step === 'halted' ? 'Calculate again' : 'Try again';
+  // Why there is nothing to play stays in the place of the time, when the message has gone
+  if (step === 'refused' && !isAnimated) $('time').textContent = text.length > 160 ? `${text.slice(0, 157)}...` : text;
+  describePlay();
+  if (!isNews) return;
+  // A message goes away after a moment, as in the phone apps. One about work that goes on stays, and one with a button to press.
+  clearTimeout(fading);
+  $('engine').classList.remove('gone');
+  const lasts = step === 'done' ? 2000 : step === 'unsupported' ? 8000 : 4000;
+  if (isOver && !hasRetry) fading = window.setTimeout(() => $('engine').classList.add('gone'), lasts);
 }
+let fading = 0;
 function working(text: string, part?: number): void {
   if (engine.state.step === 'ready' && !isHalted) pill('working', text, '', part);
 }
@@ -861,12 +899,13 @@ function describeEngine(state: EngineState): void {
       return tell();
   }
 }
-$('retry').addEventListener('click', () => {
+function retry(): void {
   if (!isHalted) return engine.restart();
   isHalted = false;
   if (engine.state.step === 'failed') return engine.restart();
   describeEngine(engine.state); // which calculates it, if Python is ready
-});
+}
+$('retry').addEventListener('click', retry);
 
 /** Keeps the files of Python in the browser, as GitHub Pages lets them expire after ten minutes */
 async function keepFiles(): Promise<void> {
