@@ -1076,6 +1076,23 @@ async function checkSections() {
 const press = (page, name, exact = true) => page.getByRole('button', { name, exact }).click();
 const row = (page, name) => page.locator('.component').filter({ hasText: name }).innerText();
 const refused = (page) => page.locator('.refusal').textContent();
+/** The headers of the lists of components: each kind and how many there are of it */
+const kinds = (page) => page.locator('.card-title .kind-name').evaluateAll((all) => all.map((e) => `${e.firstChild.textContent} (${e.lastChild.textContent})`));
+const counted = (page, kind, count) => page.waitForFunction(([k, n]) => [...document.querySelectorAll('.kind-name')].some((e) => e.firstChild.textContent === k && e.lastChild.textContent === n), [kind, String(count)]);
+const component = (page, name) => page.locator('.component').filter({ has: page.locator('strong').getByText(name, { exact: true }) });
+/** A press on a component edits it */
+const edit = (page, name) => component(page, name).first().click();
+/** Deletes from the list, by the actions that a right click shows */
+const remove = async (page, name) => {
+  await component(page, name).first().click({ button: 'right' });
+  await page.getByRole('button', { name: `Delete ${name}`, exact: true }).first().click();
+};
+/** A new one, from the line at the end of the list of its kind, which is opened for it */
+const add = async (page, kind) => {
+  const title = page.locator('.card-title').filter({ has: page.locator('.kind-name', { hasText: new RegExp(`^${kind}\\d+$`) }) });
+  if (await title.getAttribute('aria-expanded') === 'false') await title.click();
+  await press(page, `New ${kind}`);
+};
 
 /** A component is changed in its form, and the diagram follows. The example stays, and its copy has the changes and their history. */
 async function checkEditor() {
@@ -1084,11 +1101,11 @@ async function checkEditor() {
   await step(page, 'done');
   await press(page, 'Edit the model');
   await press(page, 'Bodies');
-  assert.deepEqual(await page.locator('.card-title').allInnerTexts(), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)']);
+  assert.deepEqual(await kinds(page), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)']);
   assert.equal(await row(page, 'Car'), 'Car\n0.6 × 0.3 × 0.4\nDensity 25');
 
   // Typing: the diagram follows, with the camera where it is, and the rest waits
-  await press(page, 'Edit Car');
+  await edit(page, 'Car');
   assert.equal(await page.locator('#editor-title').textContent(), 'Rigid Body Box');
   const before = await page.locator('#stage').screenshot();
   await page.getByLabel('Color').selectOption('Red');
@@ -1113,7 +1130,7 @@ async function checkEditor() {
   assert.equal(await page.locator('#undo').isEnabled(), false);
 
   // Done makes one change of it, at once, also within the pause
-  await press(page, 'Edit Car');
+  await edit(page, 'Car');
   await page.getByLabel('Length').fill('1');
   await page.waitForTimeout(600);
   await page.getByLabel('Width').fill('0.5');
@@ -1132,7 +1149,7 @@ async function checkEditor() {
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+y');
   assert.match(await row(page, 'Car'), /1 × 0\.5/);
-  await press(page, 'Edit Car');
+  await edit(page, 'Car');
   await page.getByLabel('Length').fill('3');
   await page.keyboard.press('Control+z');
   assert.equal(await page.getByLabel('Length').inputValue(), '1');
@@ -1143,7 +1160,7 @@ async function checkEditor() {
   assert.match(await row(page, 'Car'), /0\.6 × 0\.3/);
   assert.equal(await page.locator('#undo').isEnabled(), false);
   // An open form is kept when another model is opened
-  await press(page, 'Edit Rod');
+  await edit(page, 'Rod');
   await page.getByLabel('Radius').fill('0.1');
   await page.locator('#opened button').click();
   assert.match(await row(page, 'Car'), /1 × 0\.5/);
@@ -1155,23 +1172,23 @@ async function checkEditor() {
   await step(page, 'done');
 
   // Deleting asks first, and what was attached to a joint goes to the inertial frame.
-  await press(page, 'Delete Car');
+  await remove(page, 'Car');
   await page.getByRole('dialog', { name: 'Delete Car?' }).waitFor();
   await page.locator('#delete-no').click();
   await page.waitForFunction(() => !document.getElementById('delete').open);
   assert.equal(await page.locator('.component').count(), 3);
-  await press(page, 'Delete Car');
+  await remove(page, 'Car');
   await page.locator('#delete-yes').click();
-  await page.getByText('Rigid Body Box (0)').waitFor();
+  await counted(page, 'Rigid Body Box', 0);
   await step(page, 'done');
   assert.match(await page.locator('#diagram').getAttribute('aria-label'), /^(?!.*box)/);
   await press(page, 'Undo Deleted rigid body box Car');
-  await page.getByText('Rigid Body Box (1)').waitFor();
+  await counted(page, 'Rigid Body Box', 1);
   await page.locator('#editor-back').click();
   await press(page, 'Joints');
-  await press(page, 'Delete Cart');
+  await remove(page, 'Cart');
   await page.locator('#delete-yes').click();
-  await page.getByText('Prismatic (0)').waitFor();
+  await counted(page, 'Prismatic', 0);
   assert.equal(await row(page, 'Pin'), 'Pin\nMotion axis +Z\nInitial position 0.2');
   await step(page, 'done');
   await press(page, 'Undo Deleted prismatic joint Cart');
@@ -1180,7 +1197,7 @@ async function checkEditor() {
   // A new component. What only the engine refuses goes back to the last good one, and Done says why.
   await page.locator('#editor-back').click();
   await press(page, 'Bodies');
-  await press(page, 'New Particle');
+  await add(page, 'Particle');
   await page.waitForTimeout(500);
   assert.match(await page.locator('.refusal').getAttribute('class'), /hint/);
   await page.getByLabel('Mass').fill('2');
@@ -1201,7 +1218,7 @@ async function checkEditor() {
   assert.equal(await page.locator('#editor b').count(), 0);
   await page.getByLabel('Name').fill('Good');
   await press(page, 'Done');
-  await page.getByText('Particle (2)').waitFor();
+  await counted(page, 'Particle', 2);
   assert.match(await page.locator('#undo').getAttribute('title'), /^Undo Created particle Good$/);
   await step(page, 'done');
   assert.equal(workers.length, 1, 'Python was started again');
@@ -1254,7 +1271,7 @@ async function checkForms() {
   for (const group of groups.slice(2)) {
     await press(page, group);
     for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new))) {
-      await press(page, `New ${kind}`);
+      await add(page, kind);
       const said = await page.evaluate(() => {
         const inputs = [...document.querySelectorAll('.form input, .form select')];
         const page = document.getElementById('editor-page');
@@ -1263,7 +1280,7 @@ async function checkForms() {
       assert.ok(said.inputs > 0, `${kind} has no inputs`);
       assert.deepEqual([said.unnamed, said.wide], [[], [0, 0]], kind);
       await press(page, 'Cancel');
-      assert.ok((await page.locator('.card-title').allInnerTexts()).some((title) => title.startsWith(`${kind} (`)));
+      assert.ok((await kinds(page)).some((title) => title.startsWith(`${kind} (`)));
       count += 1;
     }
     await press(page, 'Back');
@@ -1272,7 +1289,7 @@ async function checkForms() {
   assert.equal(await page.locator('#undo').isEnabled(), false);
   // The titles follow what is chosen, and a section without values is closed
   await press(page, 'Joints');
-  await press(page, 'Edit Pin');
+  await edit(page, 'Pin');
   await page.getByText('Rotation Z', { exact: true }).waitFor();
   await page.getByLabel('Motion axis').focus();
   await page.getByLabel('Motion axis').selectOption('+X');
@@ -1303,23 +1320,23 @@ async function checkForms() {
   await step(page, 'done');
   await press(page, 'Edit the model');
   await press(page, 'Loads');
-  await press(page, 'Edit tKC_a->p');
+  await edit(page, 'tKC_a->p');
   assert.equal(await page.getByLabel('Stiffness (k)').inputValue(), 'k_y');
   await page.getByLabel('Stiffness (k)').fill('900');
   await press(page, 'Done');
   await page.locator('.component').filter({ hasText: 'Stiffness (k) 900' }).waitFor();
   await press(page, 'Back');
   await press(page, 'Classic');
-  await press(page, 'Edit ω');
+  await edit(page, 'ω');
   await page.waitForFunction(() => document.querySelector('datalist[id$=list]')?.options.length > 0, null, { timeout: 15000 });
   await press(page, 'Cancel');
   // What cannot be deleted stays, and the reason is said
-  await page.getByRole('button', { name: 'Delete x', exact: true }).first().click(); // (the coordinate, which a speed is made of: there is a vector x too)
+  await remove(page, 'x'); // (the coordinate, which a speed is made of: there is a vector x too)
   await page.locator('#delete-yes').click();
   await page.locator('#notice-text').getByText(/^Could not delete the generalized coordinate/).waitFor();
   assert.equal(await page.locator('.component').filter({ hasText: 'Initial 1.5' }).count() > 0, true);
   // A parameter that others use can be deleted
-  await press(page, 'Delete k_y');
+  await remove(page, 'k_y');
   await page.locator('#delete-yes').click();
   await page.waitForFunction(() => document.getElementById('undo').title.startsWith('Undo Deleted'));
   await step(page, 'done');
@@ -1329,7 +1346,7 @@ async function checkForms() {
   await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
   await press(page, 'Back');
   await press(page, 'Joints');
-  await press(page, 'Edit A');
+  await edit(page, 'A');
   await page.getByLabel('Initial position').fill('1.2');
   await press(page, 'Done');
   await step(page, 'done');
@@ -1338,18 +1355,99 @@ async function checkForms() {
   // It can only be deleted here
   await press(page, 'Back');
   await press(page, 'Bodies');
-  await page.getByText('Rigid Body Mesh (1)').waitFor();
+  await counted(page, 'Rigid Body Mesh', 1);
   assert.equal(await row(page, 'Part'), 'Part\nParent A\nAttach at mesh_origin\nDensity 1000'); // (and not its file or its measurements)
   assert.equal(await page.getByRole('button', { name: /New Rigid Body Mesh|Edit Part/ }).count(), 0);
   await page.locator('.component').filter({ hasText: 'Part' }).click();
   await page.getByText('Mesh bodies cannot be edited here yet.').waitFor();
   if (shots) await page.screenshot({ path: join(shots, 'phone-mesh.png') });
   assert.equal(await page.locator('.form').count(), 0);
-  await press(page, 'Delete Part');
+  await remove(page, 'Part');
   await page.locator('#delete-yes').click();
   await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
   await press(page, 'Undo Deleted rigid body mesh Part');
-  await page.getByText('Rigid Body Mesh (1)').waitFor();
+  await counted(page, 'Rigid Body Mesh', 1);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The lists of components on a phone: they open and close, and a component is edited by a tap, and has its actions behind a swipe or a long press */
+async function checkRows() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'dark' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  await page.waitForTimeout(400);
+  // A list that closes does so over a moment, and then nothing of it can be reached
+  const height = () => page.locator('.fold').first().evaluate((fold) => fold.getBoundingClientRect().height);
+  const title = page.locator('.card-title').first();
+  const opened = await height();
+  await title.tap();
+  await page.waitForTimeout(100);
+  const between = await height();
+  assert.ok(between > 0 && between < opened, `${between} of ${opened}`);
+  await page.waitForTimeout(300);
+  assert.equal(await height(), 0);
+  assert.equal(await page.getByRole('button', { name: 'New Particle' }).isVisible(), false);
+  await title.tap();
+  await page.getByRole('button', { name: 'New Particle' }).waitFor();
+  await page.waitForTimeout(400);
+  // The chevron is at the far end of its row, and help just before it
+  const [head, chevron, help] = await Promise.all(['.card-head', '.card-head .chevron', '.card-head .help'].map((of) => page.locator(of).first().boundingBox()));
+  assert.ok(head.x + head.width - chevron.x - chevron.width <= 20 && help.x + help.width <= chevron.x + 1);
+
+  const client = await context.newCDPSession(page);
+  const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+  const shown = (name) => page.getByRole('button', { name: `Delete ${name}`, exact: true }).isVisible();
+  const at = async (name) => { const box = await component(page, name).boundingBox(); return [box.x + box.width * 0.7, box.y + box.height / 2]; };
+  const swipe = async (name, by) => {
+    const [x, y] = await at(name);
+    await touch('touchStart', [x, y]);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [x + (by * i) / 6, y]);
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+  };
+  // A swipe shows edit and delete, one row at a time, and the other way or a tap puts them away without opening the form
+  assert.equal(await shown('Bob'), false);
+  await swipe('Bob', -150);
+  assert.equal(await shown('Bob'), true);
+  assert.equal(await page.getByRole('button', { name: 'Edit Bob', exact: true }).isVisible(), true);
+  await swipe('Car', -150);
+  assert.deepEqual([await shown('Bob'), await shown('Car')], [false, true]);
+  await swipe('Car', 150);
+  assert.equal(await shown('Car'), false);
+  await swipe('Car', -150);
+  await component(page, 'Car').tap({ position: { x: 160, y: 20 } });
+  await page.waitForTimeout(300);
+  assert.equal(await shown('Car'), false);
+  assert.equal(await page.locator('.form').count(), 0);
+  // So does a long press
+  await touch('touchStart', await at('Bob'));
+  await page.waitForTimeout(700);
+  await touch('touchEnd');
+  await page.waitForTimeout(300);
+  assert.equal(await shown('Bob'), true);
+  assert.equal(await page.locator('.form').count(), 0);
+  await press(page, 'Edit Bob');
+  await page.locator('.form').waitFor();
+  // The form deletes too, once that is confirmed, and what was typed goes with it
+  await page.locator('.form input').first().fill('Robert');
+  await press(page, 'Delete');
+  await page.getByRole('dialog', { name: 'Delete Bob?' }).waitFor();
+  await page.locator('#delete-no').click();
+  await page.locator('#delete').getByRole('button').first().waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('.form input').first().inputValue(), 'Robert');
+  await press(page, 'Delete');
+  await page.locator('#delete-yes').click();
+  await counted(page, 'Particle', 0);
+  assert.equal(await component(page, 'Robert').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'New Particle' }).isVisible(), true); // (the list stays open)
+  await press(page, 'Undo Deleted particle Bob');
+  await counted(page, 'Particle', 1);
+  // A new one has nothing to delete
+  await add(page, 'Particle');
+  assert.equal(await page.getByRole('button', { name: 'Delete', exact: true }).count(), 0);
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -1483,7 +1581,7 @@ async function checkDownloads() {
   await page.waitForFunction(() => document.querySelector('h1').textContent === 'Wedge');
   await page.locator('#editor-back').click();
   await press(page, 'Joints');
-  await press(page, 'Edit A');
+  await edit(page, 'A');
   await page.getByLabel('Initial position').fill('1');
   await press(page, 'Done');
   await page.locator('#editor-back').click();
@@ -1511,7 +1609,7 @@ async function checkDownloads() {
   assert.match(await page.locator('#help-content').innerText(), /first_angle \(str or numeric\) First rotation angle/);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('help').open);
-  await press(page, 'New Parameter');
+  await add(page, 'Parameter');
   await page.getByLabel('Name').fill('unused');
   await press(page, 'Done');
   await page.locator('.warning').getByText('The parameter unused is not used by anything in the model.').waitFor();
@@ -1519,14 +1617,14 @@ async function checkDownloads() {
     { type: 'revolute_joint', args: { name: 'A', dof: [{ rate: 1 }] } }, { type: 'rigid_rotation', args: { name: 'R', parent: 'A', rotation_sequence: 'XXY', first_angle: 0.1 } },
     { type: 'body_box', args: { name: 'B', parent: 'R', density: 1, length: 1, width: 1, height: 1 } }] }));
   await step(page, 'refused');
-  await press(page, 'New Parameter');
+  await add(page, 'Parameter');
   await page.getByLabel('Name').fill('k');
   await press(page, 'Done');
   await page.locator('.refusal').getByText(/not an approved type/).waitFor();
   await press(page, 'Cancel');
   assert.equal(await page.locator('.component').filter({ hasText: 'k' }).count(), 0);
   // Such a model can be put right
-  await press(page, 'Edit R');
+  await edit(page, 'R');
   await page.getByLabel('Rotation sequence').selectOption('ZYX');
   await press(page, 'Done');
   await step(page, 'done');
@@ -1554,7 +1652,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

@@ -125,7 +125,13 @@ export class ComponentForm implements FormPage {
     this.host.commit();
     this.done();
   }
-  private cancel(): void {
+  offerDelete(run: (stay: () => void) => void): void {
+    const button = html('button', 'text-button delete-component', 'Delete');
+    button.type = 'button';
+    button.addEventListener('click', () => run(() => button.focus()));
+    this.element.querySelector('.dialog-buttons')!.prepend(button);
+  }
+  cancel(): void {
     this.isOver = true;
     clearTimeout(this.pause);
     this.host.cancel();
