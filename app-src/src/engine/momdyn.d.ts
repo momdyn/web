@@ -115,7 +115,7 @@ export interface Change {
  * only a mistake of the caller throws (`badRequest`), or a `definition` that cannot be read.
  *
  * `values` are those of `rules.create` and `rules.edit`, or the texts of the fields as they were typed: a number where a quantity goes becomes a
- * number, and `q(t)` becomes `q`. For an edit, send only the fields that differ from what the form opened with, so that the others stay as they are
+ * number, and `q(t)` becomes `q`, but `sin(t)` stays. For an edit, send only the fields that differ from what the form opened with, so that the others stay as they are
  * stored. When `parent` changes, send `point` too, also if it is empty, or it is left out. A name is the key of the component (`rules.rows` with `keys`).
  *
  * A mesh body (`body_mesh`) has its file and its measurements in `mesh` and `properties`, as objects or as the text that `rules.formFields` gives. They are

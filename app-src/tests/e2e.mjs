@@ -1356,7 +1356,7 @@ async function checkForms() {
   await press(page, 'Back');
   await press(page, 'Bodies');
   await counted(page, 'Rigid Body Mesh', 1);
-  assert.equal(await row(page, 'Part'), 'Part\nParent A\nAttach at mesh_origin\nDensity 1000'); // (and not its file or its measurements)
+  assert.equal(await row(page, 'Part'), 'Part\nParent A\nAttach at Origin of the mesh\nDensity 1000'); // (and not its file or its measurements)
   assert.equal(await page.getByRole('button', { name: /New Rigid Body Mesh|Edit Part/ }).count(), 0);
   await page.locator('.component').filter({ hasText: 'Part' }).click();
   await page.getByText('Mesh bodies cannot be edited here yet.').waitFor();
@@ -1367,6 +1367,53 @@ async function checkForms() {
   await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
   await press(page, 'Undo Deleted rigid body mesh Part');
   await counted(page, 'Rigid Body Mesh', 1);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** What is typed with "(t)" or a remainder is kept as it is, and moves the model as worked out by hand */
+async function checkTyped() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  await context.addInitScript(() => {
+    const Plain = window.Worker;
+    window.Worker = class extends Plain {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', ({ data }) => { if (data?.result?.states) window.solved = data.result; });
+      }
+    };
+  });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  // A mass that slides along x, and a box that turns about z, with a moment of inertia of 6 (1 + 1) / 12 = 1
+  await page.locator('#file').setInputFiles(jsonFile('typed.json', { schema: 2, settings: { model_name: 'Typed', time_duration: 3 }, components: [
+    { type: 'prismatic_joint', args: { name: 'S', axis: '+X', dof: [{ initial: 0.9, rate: 0 }] } },
+    { type: 'particle', args: { name: 'P', mass: 1, parent: 'S' } },
+    { type: 'revolute_joint', args: { name: 'A', axis: '+Z', dof: [{ initial: 0, rate: 0 }] } },
+    { type: 'body_box', args: { name: 'B', parent: 'A', density: 6, length: 1, width: 1, height: 1 } },
+  ] }));
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Typed');
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Loads');
+  const field = (key) => page.locator(`.form [data-key="${key}"]`);
+  for (const [kind, values] of [['External Moment', { frame: 'A', moment: '5 + sin(t)', z: '1' }], ['External Force', { point: 's', force: '1 - 2*(t % 4)', x: '1' }]]) {
+    await add(page, kind);
+    for (const [key, value] of Object.entries(values)) {
+      if (await field(key).evaluate((input) => input.tagName === 'SELECT')) await field(key).selectOption({ label: value });
+      else await field(key).fill(value);
+    }
+    await press(page, 'Done');
+    await page.locator('.component').last().waitFor();
+    await page.locator('.kind', { hasText: kind }).locator('.component').click();
+    for (const [key, value] of Object.entries(values)) if (key !== 'point') assert.equal(await field(key).inputValue(), value);
+    await press(page, 'Cancel');
+  }
+  await step(page, 'done');
+  // At the end: the angle is 5t²/2 + t − sin t, and the mass, for which the force is 1 − 2t while t is less than 4, is at 0.9 + t²/2 − t³/3 = −3.6
+  await page.waitForFunction(() => window.solved?.names.length === 4 && Math.abs(window.solved.states.at(-4) + window.solved.states.at(-3)) > 1);
+  const last = await page.evaluate(() => Object.fromEntries(window.solved.names.map((name, i) => [name, window.solved.states[window.solved.states.length - window.solved.names.length + i]])));
+  for (const [name, value] of [['θ_A(t)', 22.5 + 3 - Math.sin(3)], ['h_S(t)', -3.6]]) assert.ok(Math.abs(last[name] - value) < 2e-3, `${name} is ${last[name]} and not ${value}`);
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -1406,7 +1453,7 @@ async function checkRows() {
     await touch('touchStart', [x, y]);
     for (let i = 1; i <= 6; i++) await touch('touchMove', [x + (by * i) / 6, y]);
     await touch('touchEnd');
-    await page.waitForTimeout(300);
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
   };
   // A swipe shows edit and delete, one row at a time, and the other way or a tap puts them away without opening the form
   assert.equal(await shown('Bob'), false);
@@ -1669,7 +1716,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
