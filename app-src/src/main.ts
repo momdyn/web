@@ -17,7 +17,7 @@ import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { MESH } from './editor/pages';
-import { endsEarly, mechanics, settingFields, settingProblem, settingSections } from './editor/settings';
+import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState, RequestName, Requests } from './engine/protocol';
@@ -600,7 +600,10 @@ function settingsForm(done: () => void): ComponentForm {
   return new ComponentForm('Settings', undefined, {
     fields, waits: true, sections: settingSections, names: () => [], speedChoices: () => Promise.resolve([]), colors: () => [],
     optionTitle: (_, value) => value,
-    apply: (values) => settingProblem(values) ?? (Object.keys(values).length ? change(() => editor.applySettings(values)) : null),
+    apply: (values) => {
+      const reason = settingProblem(values) ?? (Object.keys(values).length ? change(() => editor.applySettings(values)) : null);
+      return reason && inFormWords(reason);
+    },
     checked: checkedChange, commit: () => {}, cancel: () => {},
   }, done);
 }
@@ -763,6 +766,8 @@ function askToDelete(name: string): Promise<boolean> {
 
 // A new model: its settings are asked for first, in a sheet from the bottom, as on the phones
 const sheet = $<WaDrawer>('create');
+// (its form goes with it: the fields of the settings must be on the page once)
+sheet.addEventListener('wa-after-hide', (event) => { if (event.target === sheet && !sheet.open) $('create-form').replaceChildren(); });
 async function createModel(): Promise<void> {
   drawer.open = false;
   notice(null);
@@ -783,7 +788,8 @@ async function createModel(): Promise<void> {
       const problem = settingProblem(values);
       if (problem || !Object.keys(values).length) return problem;
       const outcome = editor.applySettings(values);
-      return outcome && !outcome.applied ? outcome.reason ?? 'The settings could not be used.' : null;
+      // (nothing is being changed here, so only what is wrong is said)
+      return outcome && !outcome.applied ? inFormWords(outcome.reason ?? 'The settings could not be used.').replace(/^Could not change the settings\. /, '') : null;
     },
     checked: () => Promise.resolve(null), commit: () => { isMade = true; }, cancel: () => {},
   }, () => {

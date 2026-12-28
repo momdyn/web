@@ -1444,6 +1444,18 @@ async function checkCreate() {
   await sheet.locator('[data-key="time_duration"]').fill('0');
   await sheet.getByRole('button', { name: 'Create', exact: true }).click();
   await sheet.getByText('Duration must be greater than zero.').waitFor();
+  // A number that cannot be used is refused with a reason, in the words of the form, and the sheet stays
+  for (const [key, title, typed] of [['time_duration', 'Duration', ['1e999', 'NaN', 'Infinity']], ['gravity_constant', 'Gravitational acceleration', ['1e999']]]) {
+    for (const value of typed) {
+      await sheet.locator(`[data-key="${key}"]`).fill(value);
+      if (key !== 'time_duration') await sheet.locator('[data-key="time_duration"]').fill('2');
+      await sheet.getByRole('button', { name: 'Create', exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('#create .refusal').textContent !== '');
+      assert.equal(await sheet.locator('.refusal').textContent(), `${title} must be a number that can be used, not "${value}"`);
+      assert.equal(await sheet.locator('.form').isVisible(), true);
+    }
+  }
+  await sheet.locator('[data-key="gravity_constant"]').fill('0');
   await sheet.locator('[data-key="time_duration"]').fill('2');
   await sheet.getByRole('button', { name: 'Create', exact: true }).click();
   await gone();
@@ -1458,6 +1470,17 @@ async function checkCreate() {
   await sheet.getByRole('button', { name: 'Create', exact: true }).click();
   await gone();
   assert.equal(await page.locator('h1').textContent(), 'Swing');
+  // So are those of the settings of a model
+  await press(page, 'Edit the model');
+  await press(page, 'Settings');
+  for (const [key, title, good] of [['time_duration', 'Duration', '1'], ['gravity_constant', 'Gravitational acceleration', '0']]) {
+    await page.locator(`#editor [data-key="${key}"]`).fill('1e999');
+    await press(page, 'Done');
+    await page.getByText(`Could not change the settings. ${title} must be a number that can be used, not "1e999"`).waitFor();
+    await page.locator(`#editor [data-key="${key}"]`).fill(good);
+  }
+  await press(page, 'Cancel');
+  await press(page, 'Close the panel');
   assert.deepEqual(await page.locator('#opened button').allInnerTexts(), ['New Model', 'New Model 2', 'Swing']);
   // Empty, it says what to do first, as news and not as a fault. With a joint and a body it moves.
   await step(page, 'empty');
@@ -1677,7 +1700,7 @@ async function checkDownloads() {
   // What is wrong is refused, and nothing is changed by a cancel
   await page.getByLabel('Duration (s)').fill('long');
   await press(page, 'Done');
-  await page.locator('.refusal').getByText(/Not a number: long/).waitFor();
+  await page.locator('.refusal').getByText('Could not change the settings. Duration must be a number, not "long"').waitFor();
   await page.getByLabel('Duration (s)').fill('0');
   await press(page, 'Done');
   await page.locator('.refusal').getByText('Duration must be greater than zero.').waitFor();
