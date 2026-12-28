@@ -222,7 +222,6 @@ div.equation.whole-matrix { align-items: center; }
 .card .chevron { color: var(--md-sys-color-on-surface-variant); transition: rotate .2s; }
 [aria-expanded=true] > .chevron { rotate: 180deg; }
 .count { display: inline-block; box-sizing: border-box; min-width: 18px; height: 18px; margin-inline-start: 4px; padding: 0 5px; vertical-align: super; border-radius: 9px; font-size: .6875rem; font-weight: 500; line-height: 18px; text-align: center; color: var(--md-sys-color-on-secondary-container); background: var(--md-sys-color-secondary-container); }
-.count.none { color: var(--md-sys-color-on-surface-variant); background: var(--md-sys-color-surface-container-highest); }
 /* Help is just before the chevron, which is at the end of the row that opens the list */
 .has-help .card-title .chevron { margin-inline-start: 48px; }
 .kind .help { position: absolute; inset-inline-end: 48px; color: var(--md-sys-color-tertiary); }
@@ -241,7 +240,9 @@ div.equation.whole-matrix { align-items: center; }
 .actions { position: absolute; z-index: 1; inset: 0 0 0 auto; display: flex; translate: 100% 0; visibility: hidden; transition: translate .2s ease-out, visibility .2s; }
 .open > .actions, .swiping > .actions { visibility: visible; }
 .swiping > .actions { transition: none; }
-.actions button { display: grid; place-items: center; width: 64px; padding: 0; border: 0; }
+.actions button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; width: 72px; padding: 0 4px; border: 0; font: inherit; }
+.card .actions small { display: block; }
+.actions small { font-size: .75rem; font-weight: 500; color: inherit; }
 .card .actions .icon { color: inherit; }
 .actions .edit { color: var(--md-sys-color-on-tertiary); background: var(--md-sys-color-tertiary); }
 .actions .delete { color: var(--md-sys-color-on-error); background: var(--md-sys-color-error); }

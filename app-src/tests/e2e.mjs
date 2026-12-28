@@ -1077,8 +1077,8 @@ const press = (page, name, exact = true) => page.getByRole('button', { name, exa
 const row = (page, name) => page.locator('.component').filter({ hasText: name }).innerText();
 const refused = (page) => page.locator('.refusal').textContent();
 /** The headers of the lists of components: each kind and how many there are of it */
-const kinds = (page) => page.locator('.card-title .kind-name').evaluateAll((all) => all.map((e) => `${e.firstChild.textContent} (${e.lastChild.textContent})`));
-const counted = (page, kind, count) => page.waitForFunction(([k, n]) => [...document.querySelectorAll('.kind-name')].some((e) => e.firstChild.textContent === k && e.lastChild.textContent === n), [kind, String(count)]);
+const kinds = (page) => page.locator('.card-title .kind-name').evaluateAll((all) => all.map((e) => `${e.firstChild.textContent} (${e.querySelector('.count')?.textContent ?? 0})`));
+const counted = (page, kind, count) => page.waitForFunction(([k, n]) => [...document.querySelectorAll('.kind-name')].some((e) => e.firstChild.textContent === k && (e.querySelector('.count')?.textContent ?? '0') === n), [kind, String(count)]);
 const component = (page, name) => page.locator('.component').filter({ has: page.locator('strong').getByText(name, { exact: true }) });
 /** A press on a component edits it */
 const edit = (page, name) => component(page, name).first().click();
@@ -1089,7 +1089,7 @@ const remove = async (page, name) => {
 };
 /** A new one, from the line at the end of the list of its kind, which is opened for it */
 const add = async (page, kind) => {
-  const title = page.locator('.card-title').filter({ has: page.locator('.kind-name', { hasText: new RegExp(`^${kind}\\d+$`) }) });
+  const title = page.locator('.card-title').filter({ has: page.locator('.kind-name', { hasText: new RegExp(`^${kind}\\d*$`) }) });
   if (await title.getAttribute('aria-expanded') === 'false') await title.click();
   await press(page, `New ${kind}`);
 };
@@ -1413,6 +1413,9 @@ async function checkRows() {
   await swipe('Bob', -150);
   assert.equal(await shown('Bob'), true);
   assert.equal(await page.getByRole('button', { name: 'Edit Bob', exact: true }).isVisible(), true);
+  assert.deepEqual(await page.locator('.open .actions button').allInnerTexts(), ['Edit', 'Delete']);
+  // A kind that there is none of has no badge
+  assert.equal(await page.locator('.kind-name', { hasText: 'General Rigid Body' }).locator('.count').count(), 0);
   await swipe('Car', -150);
   assert.deepEqual([await shown('Bob'), await shown('Car')], [false, true]);
   await swipe('Car', 150);

@@ -50,6 +50,14 @@ function button(className: string, icon: string | null, label: string, ...childr
   return element;
 }
 
+/** One of the actions of a row: an icon over its word. Its label says what it acts on, too. */
+function actionButton(className: string, icon: string, word: string, name: string): HTMLButtonElement {
+  const element = button(className, icon, '', html('small', '', word));
+  element.title = `${word} ${name}`;
+  element.setAttribute('aria-label', element.title);
+  return element;
+}
+
 /** The milliseconds that a panel or page slides for, as in the styles */
 const SLIDE = 250;
 
@@ -203,8 +211,8 @@ export class EditorPanel {
     const chevron = html('span', 'icon chevron');
     setIcon(chevron, 'expand_more');
     const hasHelp = kind !== MESH && this.host.hasHelp(kind);
-    const count = html('sup', rows.length ? 'count' : 'count none', String(rows.length));
-    const title = button('card-title', null, '', html('span', 'kind-name', kind, count), chevron);
+    const count = rows.length ? [html('sup', 'count', String(rows.length))] : [];
+    const title = button('card-title', null, '', html('span', 'kind-name', kind, ...count), chevron);
     title.setAttribute('aria-controls', list.id);
     const fold = html('div', 'fold', list);
     const toggle = () => {
@@ -234,11 +242,11 @@ export class EditorPanel {
     row.addEventListener('click', edit);
     const actions = html('div', 'actions');
     if (kind !== MESH) {
-      const action = button('edit', 'edit', `Edit ${name}`);
+      const action = actionButton('edit', 'edit', 'Edit', name);
       action.addEventListener('click', edit);
       actions.append(action);
     }
-    const remove = button('delete', 'delete', `Delete ${name}`);
+    const remove = actionButton('delete', 'delete', 'Delete', name);
     remove.addEventListener('click', () => void this.delete(kind, name, () => remove.focus()));
     actions.append(remove);
     row.addEventListener('keydown', (event) => { if (event.key === 'Delete') void this.delete(kind, name, () => row.focus()); });
