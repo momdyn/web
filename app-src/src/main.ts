@@ -19,6 +19,9 @@ import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
 import { csv, plotImages } from './plots/images';
+import type { Imported } from './mesh/import';
+import { MeshSection, newMeshTexts } from './mesh/section';
+import { importedFiles, importedShapes, keepMesh } from './mesh/store';
 import { componentsAt, type Found } from './diagram/pick';
 import { formTitle, MESH, PAGES } from './editor/pages';
 import { type Choice, CHOICES, loadOptions, saveOptions } from './diagram/options';
@@ -299,8 +302,9 @@ function requestCalculation(): void {
 function showScene(scene: SceneDescription, keepsView = false): void {
   const { settings } = live;
   canvas.setAttribute('aria-label', inWords(scene.objects));
-  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, current.meshes, keepsView);
-  const boxes = withoutShape(scene.objects, current.meshes);
+  const meshes = new Map([...importedShapes, ...(current.meshes ?? [])]);
+  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView);
+  const boxes = withoutShape(scene.objects, meshes);
   if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
 }
 
@@ -608,7 +612,10 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   const fields = (name === null ? rules.newFormFields(kind, kind === 'Frame' ? 'Body' : undefined) : rules.formFields(definition, kind, name, keys)) ?? [];
   editor.beginSession();
   describeHistory();
+  const file = kind === MESH && name === null ? chosenMesh : null;
   return new ComponentForm(kind, name, {
+    ...(file && { preset: newMeshTexts(file, (rules.pickerNames(definition, 'all_parents') ?? []).concat(rules.rows(definition, MESH, keys).map((row) => row.name))) }),
+    ...(kind === MESH && { extra: (texts) => new MeshSection(texts, chooseMeshFile) }),
     fields,
     sections: (texts) => rules.formSections(kind, texts),
     names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
@@ -660,6 +667,32 @@ async function whenFree<N extends 'speedChoices' | 'script'>(name: N, given: Req
   return askBetween(name, given);
 }
 
+// The 3D file of a mesh body is chosen, read and measured before its form opens
+let chosenMesh: Imported | null = null;
+const meshChooser = $<HTMLInputElement>('mesh-file');
+meshChooser.accept = '.stl,.obj,.glb';
+let useMesh: ((file: Imported) => void) | null = null;
+function chooseMeshFile(use: (file: Imported) => void): void {
+  useMesh = use;
+  meshChooser.value = ''; // so that the same file can be chosen again
+  meshChooser.click();
+}
+meshChooser.addEventListener('change', async () => {
+  const [file, use, of] = [meshChooser.files?.[0], useMesh, generation];
+  if (!file || !use) return;
+  notice(null);
+  try {
+    const { importMesh } = await import('./mesh/import'); // (the loaders are fetched when a file is chosen)
+    const imported = await importMesh(file.name, new Uint8Array(await file.arrayBuffer()));
+    if (of !== generation && !editorPanel.hasForm) return; // (another model was opened meanwhile)
+    keepMesh(imported);
+    use(imported);
+  } catch (error) {
+    console.warn(error);
+    notice(error instanceof FileError ? error.message : `${file.name} could not be read.`);
+  }
+});
+
 // Downloads. They are made in the browser, and nothing is sent.
 function download(file: Blob, name: string): void {
   const link = document.createElement('a');
@@ -694,7 +727,7 @@ function exportPage(): HTMLElement {
     choice('Save File', `The model as a .mbdz file, which this page and the MOMDYN apps open.${live.components.some(({ type }) => type === 'body_mesh') ? ' The files of its meshes are in it.' : ''}`, async () => {
       const mine = edit();
       const { definition } = mine.editor;
-      const { file, missing } = await writeModel(definition, current.archive);
+      const { file, missing } = await writeModel(definition, current.archive, new Date(), importedFiles);
       download(file, fileName(nameOf(current), 'mbdz'));
       mine.saved = definition;
       return `The file was downloaded.${missing.length ? ` It is without ${missing.join(', ')}, which was not in the file that the model came from.` : ''}`;
@@ -738,6 +771,10 @@ const editorPanel = new EditorPanel($('editor'), {
   model: () => ({ definition: live, keys: edit().editor.keys }),
   rows: (definition, kind, keys) => library!.rules.rows(definition, kind, keys),
   say: notice,
+  chooseMesh: (then) => chooseMeshFile((file) => {
+    chosenMesh = file;
+    then();
+  }),
   form: componentForm,
   remove: async (kind, name) => {
     const reason = change(() => edit().editor.delete(typeOf(kind), name));
@@ -850,7 +887,7 @@ async function pick(keys: string[]): Promise<void> {
     library!.rules.rows(live, kind, edit().editor.keys).map(({ name, summary }): Found => ({ kind, name, summary })));
   const found = componentsAt(keys, all);
   if (!found.length) return unpick();
-  if (isBeside.matches && found[0]!.kind !== MESH) return editPicked(found[0]!);
+  if (isBeside.matches) return editPicked(found[0]!);
   picked = { found, keys, at: 0 };
   showPicked();
 }

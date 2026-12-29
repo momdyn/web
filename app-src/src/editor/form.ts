@@ -26,6 +26,10 @@ export interface FormHost {
   checked(): Promise<string | null>;
   commit(): void;
   cancel(): void;
+  /** Texts that a new component starts with, besides those of its fields */
+  preset?: Record<string, string>;
+  /** A part of the form that is not made of its fields, and reads and changes them */
+  extra?(texts: { get(key: string): string; put(values: Record<string, string>): void }): { element: HTMLElement; changed(key: string): void };
 }
 
 let count = 0; // for ids
@@ -48,6 +52,7 @@ export class ComponentForm implements FormPage {
   private pause = 0;
   private isOver = false;
   private isTouched = false;
+  private extra: ReturnType<NonNullable<FormHost['extra']>> | null = null;
 
   /** [name]: of the component that is edited, or null for a new one. The settings are a form without either. */
   constructor(readonly kind: string, name: string | null | undefined, private readonly host: FormHost, private readonly done: () => void) {
@@ -67,8 +72,15 @@ export class ComponentForm implements FormPage {
     this.element.append(this.body, html('div', 'form-foot', this.refusal, html('div', 'dialog-buttons', cancel, this.finishing)));
     this.element.addEventListener('submit', (event) => { event.preventDefault(); void this.finish(); });
     this.element.setAttribute('aria-label', this.title);
+    if (name === null && host.preset) for (const [key, text] of Object.entries(host.preset)) this.assign(key, text);
+    this.extra = host.extra?.({ get: (key) => this.texts.get(key) ?? '', put: (values) => this.put(values) }) ?? null;
+    if (this.extra) this.element.prepend(this.extra.element);
     this.arrange();
-    if (name === null) this.tell(host.apply({})); // a new one is there at once
+    if (name === null) { // a new one is there at once
+      this.made = JSON.stringify(this.values);
+      this.tell(host.apply(this.values));
+      if (this.refusal.textContent) this.made = '';
+    }
   }
 
   focus(): void { this.body.querySelector<HTMLElement>('input, select')?.focus({ preventScroll: true }); }
@@ -89,6 +101,23 @@ export class ComponentForm implements FormPage {
 
   private get values(): Arguments { return changedValues(this.opened, this.texts); }
 
+  private assign(key: string, text: string): void {
+    this.texts.set(key, text);
+    this.setters.get(key)?.(text);
+  }
+  /** Changes several fields at once, and makes that soon */
+  private put(values: Record<string, string>): void {
+    for (const [key, text] of Object.entries(values)) this.assign(key, text);
+    this.isTouched = true;
+    this.arrange();
+    this.schedule();
+    this.extra?.changed('');
+  }
+  private schedule(): void {
+    clearTimeout(this.pause);
+    if (!this.host.waits) this.pause = window.setTimeout(() => this.make(), PAUSE);
+  }
+
   private set(key: string, text: string): void {
     if (this.texts.get(key) === text) return;
     this.texts.set(key, text);
@@ -99,8 +128,8 @@ export class ComponentForm implements FormPage {
       this.setters.get('point')?.('');
     }
     this.arrange();
-    clearTimeout(this.pause);
-    if (!this.host.waits) this.pause = window.setTimeout(() => this.make(), PAUSE);
+    this.schedule();
+    this.extra?.changed(key);
   }
 
   /** Makes what was typed to the model */

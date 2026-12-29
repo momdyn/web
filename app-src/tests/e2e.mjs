@@ -1101,7 +1101,7 @@ async function checkEditor() {
   await step(page, 'done');
   await press(page, 'Edit the model');
   await press(page, 'Bodies');
-  assert.deepEqual(await kinds(page), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)']);
+  assert.deepEqual(await kinds(page), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)', 'Rigid Body Mesh (0)']);
   assert.equal(await row(page, 'Car'), 'Car\n0.6 × 0.3 × 0.4\nDensity 25');
 
   // Typing: the diagram follows, with the camera where it is, and the rest waits
@@ -1270,7 +1270,7 @@ async function checkForms() {
   let count = 0;
   for (const group of groups.slice(2)) {
     await press(page, group);
-    for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new))) {
+    for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new).filter((each) => each !== 'Rigid Body Mesh'))) { // (which starts with a file)
       await add(page, kind);
       const said = await page.evaluate(() => {
         const inputs = [...document.querySelectorAll('.form input, .form select')];
@@ -1352,19 +1352,18 @@ async function checkForms() {
   await step(page, 'done');
   assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 mesh body/);
   assert.equal(await page.locator('#notice').isVisible(), false);
-  // It can only be deleted here
+  // Its form says what the file is
   await press(page, 'Back');
   await press(page, 'Bodies');
   await counted(page, 'Rigid Body Mesh', 1);
   assert.equal(await row(page, 'Part'), 'Part\nParent A\nAttach at Origin of the mesh\nDensity 1000'); // (and not its file or its measurements)
-  assert.equal(await page.getByRole('button', { name: /New Rigid Body Mesh|Edit Part/ }).count(), 0);
-  await page.locator('.component').filter({ hasText: 'Part' }).click();
-  await page.getByText('Mesh bodies cannot be edited here yet.').waitFor();
+  await edit(page, 'Part');
+  await page.locator('.mesh-shape').getByText('part.usdz').waitFor();
   if (shots) await page.screenshot({ path: join(shots, 'phone-mesh.png') });
-  assert.equal(await page.locator('.form').count(), 0);
+  await press(page, 'Cancel');
   await remove(page, 'Part');
   await page.locator('#delete-yes').click();
-  await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
+  await counted(page, 'Rigid Body Mesh', 0);
   await press(page, 'Undo Deleted rigid body mesh Part');
   await counted(page, 'Rigid Body Mesh', 1);
   assert.deepEqual(problems, []);
@@ -1414,6 +1413,71 @@ async function checkTyped() {
   await page.waitForFunction(() => window.solved?.names.length === 4 && Math.abs(window.solved.states.at(-4) + window.solved.states.at(-3)) > 1);
   const last = await page.evaluate(() => Object.fromEntries(window.solved.names.map((name, i) => [name, window.solved.states[window.solved.states.length - window.solved.names.length + i]])));
   for (const [name, value] of [['θ_A(t)', 22.5 + 3 - Math.sin(3)], ['h_S(t)', -3.6]]) assert.ok(Math.abs(last[name] - value) < 2e-3, `${name} is ${last[name]} and not ${value}`);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A body with the shape of a 3D file: the file is chosen and measured, its unit and the mass are set, and it is saved with the model */
+async function checkMesh() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  const choose = async (name, buffer) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), name === null ? add(page, 'Rigid Body Mesh') : press(page, 'Replace file…')]);
+    await chooser.setFiles({ name: name ?? 'other.obj', mimeType: '', buffer });
+  };
+  // What cannot be a body is refused with a reason
+  await choose(null, Buffer.from('nothing'));
+  await page.getByText(/Choose an STL, OBJ, or GLB file|could not be read|no surface/).first().waitFor();
+  assert.equal(await page.locator('.form').count(), 0);
+  const stl = async () => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), press(page, 'New Rigid Body Mesh')]);
+    await chooser.setFiles({ name: 'my wedge.stl', mimeType: '', buffer: wedge() });
+  };
+  await stl();
+  const field = (key) => page.locator(`.form [data-key="${key}"]`);
+  const facts = page.locator('.mesh-shape dl');
+  await page.locator('.mesh-shape').waitFor();
+  assert.equal(await field('name').inputValue(), 'my_wedge');
+  assert.equal(await field('density').inputValue(), '1000');
+  assert.match(await facts.innerText(), /my wedge\.stl[\s\S]*20 × 10 × 6 mm/);
+  await page.locator('.mesh-unit select').selectOption({ label: 'Centimeters' });
+  assert.match(await facts.innerText(), /200 × 100 × 60 mm[\s\S]*0\.6 kg/);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-mesh-new.png') });
+  // A typed mass starts with what was calculated
+  await field('mass_source').selectOption('explicit');
+  assert.equal(await field('mass').inputValue(), '0.6');
+  assert.equal(await field('density').isVisible(), false);
+  await page.locator('.mesh-unit select').selectOption({ label: 'Meters' }); // (and follows the file while it is what was calculated)
+  assert.equal(await field('mass').inputValue(), '600000');
+  await page.locator('.mesh-unit select').selectOption({ label: 'Centimeters' });
+  await field('mass_source').selectOption('density');
+  await field('parent').selectOption('Pin');
+  await press(page, 'Done');
+  await counted(page, 'Rigid Body Mesh', 1);
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 mesh body/);
+  assert.equal(await page.locator('#notice').isVisible(), false); // (its shape is drawn, not a box)
+  // Another file for it
+  await edit(page, 'my_wedge');
+  await choose(undefined, Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n'));
+  await page.locator('.mesh-shape').getByText('other.obj').waitFor();
+  await press(page, 'Cancel');
+  // The downloaded model has the file in it, and opens with its shape
+  await press(page, 'Back');
+  await press(page, 'Export');
+  const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Save File')]);
+  const saved = readFileSync(await download.path());
+  assert.ok(saved.includes(`assets/${sha256(wedge())}.stl`));
+  await page.getByText('The file was downloaded.', { exact: true }).waitFor();
+  await page.reload();
+  await step(page, 'done');
+  await page.locator('#file').setInputFiles({ name: 'back.mbdz', mimeType: '', buffer: saved });
+  await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
+  await step(page, 'done');
+  assert.equal(await page.locator('#notice').isVisible(), false);
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -2015,7 +2079,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
