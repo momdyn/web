@@ -1,5 +1,5 @@
 // The 3D view: it draws only when something has changed, so a still diagram costs nothing.
-import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Sphere, Spherical, Texture, Vector3, WebGLRenderer } from 'three';
+import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type MeshStandardMaterial, PerspectiveCamera, Quaternion, Raycaster, Scene, Sphere, Spherical, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Triangles } from '../files/stl';
 import { formula } from '../equations/formula';
@@ -42,10 +42,55 @@ export class Viewer {
     this.controls.enableDamping = !matchMedia('(prefers-reduced-motion: reduce)').matches; // (the view glides to a stop)
     this.controls.addEventListener('change', () => this.redraw());
     this.controls.addEventListener('start', () => { this.follows = false; });
-    canvas.addEventListener('dblclick', () => this.showEverything());
+    canvas.addEventListener('dblclick', () => { clearTimeout(this.tap); this.showEverything(); });
+    this.listenForTaps();
     canvas.addEventListener('keydown', (event) => this.key(event));
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
     this.resize();
+  }
+
+  /** Told the keys of the objects under a tap, nearest first: none for a tap beside everything */
+  onTap: (keys: string[]) => void = () => {};
+  private tap = 0;
+
+  private listenForTaps(): void {
+    let down: { x: number; y: number; at: number } | null = null;
+    this.canvas.addEventListener('pointerdown', (event) => { down = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : null; });
+    this.canvas.addEventListener('pointerup', (event) => {
+      if (!down || !event.isPrimary || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6 || event.timeStamp - down.at > 500) return;
+      down = null;
+      const box = this.canvas.getBoundingClientRect();
+      const [x, y] = [event.clientX - box.left, event.clientY - box.top];
+      clearTimeout(this.tap);
+      // (after the time in which a second tap would come: two of them show everything)
+      this.tap = window.setTimeout(() => this.onTap(this.keysAt(x, y)), 250);
+    });
+  }
+
+  private keysAt(x: number, y: number): string[] {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
+    const seen = this.parts.filter(({ object }) => object.visible);
+    const hits = ray.intersectObjects(seen.map(({ object }) => object), true)
+      .map(({ object }) => seen.find((part) => part.object === object || part.object.getObjectById(object.id))!);
+    // Small things, and thin ones, are taken too when the tap is near them
+    const near = seen.map((part) => {
+      const at = part.object.localToWorld(new Vector3(part.item.kind === 'vector' || part.item.kind === 'spring' ? 0.5 : 0, 0, 0)).project(this.camera);
+      return { part, distance: Math.hypot(((at.x + 1) / 2) * width - x, ((1 - at.y) / 2) * height - y) };
+    }).filter(({ distance }) => distance < 24).sort((a, b) => a.distance - b.distance).map(({ part }) => part);
+    return [...new Set([...hits, ...near].map(({ item }) => item.key))];
+  }
+
+  /** Lights up the objects with these keys */
+  highlight(keys: string[]): void {
+    for (const { item, object } of this.parts) {
+      object.traverse((each) => {
+        if (each instanceof Mesh) (each.material as MeshStandardMaterial).emissive.set(keys.includes(item.key) ? '#7a6a20' : '#000000');
+      });
+    }
+    this.canvas.dataset.highlighted = keys.join('|');
+    this.redraw();
   }
 
   setBackground(color: string): void {

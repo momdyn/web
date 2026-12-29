@@ -19,8 +19,9 @@ import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
 import { csv, plotImages } from './plots/images';
+import { componentsAt, type Found } from './diagram/pick';
+import { formTitle, MESH, PAGES } from './editor/pages';
 import { type Choice, CHOICES, loadOptions, saveOptions } from './diagram/options';
-import { MESH } from './editor/pages';
 import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
@@ -220,6 +221,7 @@ const rows = new Map<Model, () => void>(); // which write their names and descri
 const nameOf = ({ name, definition }: Model) => name ?? definition.settings.model_name ?? 'Model';
 function open(model: Model): void {
   editorPanel.leaveForm(); // (which keeps what was changed in the model before)
+  unpick();
   const { recording } = model;
   current = model;
   live = model.definition;
@@ -487,6 +489,7 @@ function follow({ definition }: Change): void {
     return editorPanel.refresh();
   }
   generation += 1;
+  unpick(); // (it may be of a part that is gone)
   if (live.settings.gravity_direction !== before.settings.gravity_direction) isNew = true; // (which way is up)
   isHeld = editor.isEditing;
   isHalted = goesOn = showsRecording = hasEquations = false;
@@ -752,6 +755,7 @@ const editorPanel = new EditorPanel($('editor'), {
 const isOver = () => editorPanel.isOpen && !isBeside.matches;
 
 function describeEditor(): void {
+  if (editorPanel.isOpen && picked) unpick();
   const { title, subtitle, isOpen, hasBack, hasForm } = editorPanel;
   const over = isOver();
   if (over) player.pause();
@@ -810,6 +814,59 @@ function askToDelete(name: string): Promise<boolean> {
     dialog.addEventListener('wa-after-hide', () => resolve(isSure), { once: true });
   });
 }
+
+// What is tapped in the diagram, as on the iPhone: a card says what it is, and leads to its form. Where the editor is beside, the form opens.
+let picked: { found: Found[]; keys: string[]; at: number } | null = null;
+function unpick(): void {
+  picked = null;
+  $('picked').hidden = true;
+  viewer?.highlight([]);
+}
+function showPicked(): void {
+  if (!picked) return;
+  const { kind, name, summary } = picked.found[picked.at]!;
+  $('picked-name').textContent = name;
+  $('picked-kind').textContent = formTitle(kind);
+  $('picked-summary').textContent = summary || 'Every value is at its default.';
+  $('picked-next').hidden = picked.found.length < 2;
+  $('picked').hidden = false;
+  viewer?.highlight(picked.keys.filter((key) => componentsAt([key], picked!.found).includes(picked!.found[picked!.at]!)));
+}
+function editPicked(found: Found): void {
+  unpick();
+  editorPanel.editComponent(found.kind, found.name);
+}
+async function pick(keys: string[]): Promise<void> {
+  if (!keys.length || !canCalculate()) return unpick();
+  const of = generation;
+  try {
+    library = await loadRules();
+  } catch (error) {
+    console.warn(error);
+    return notice('The part could not be looked up. Check the connection, and try again.');
+  }
+  if (of !== generation || editorPanel.hasForm) return; // (a form that is open is finished first)
+  const all = Object.values(PAGES).flatMap(({ kinds = [] }) => kinds).flatMap((kind) =>
+    library!.rules.rows(live, kind, edit().editor.keys).map(({ name, summary }): Found => ({ kind, name, summary })));
+  const found = componentsAt(keys, all);
+  if (!found.length) return unpick();
+  if (isBeside.matches && found[0]!.kind !== MESH) return editPicked(found[0]!);
+  picked = { found, keys, at: 0 };
+  showPicked();
+}
+if (viewer) viewer.onTap = (keys) => void pick(keys);
+for (const [id, icon] of [['picked-close', 'close'], ['picked-next', 'unfold_more'], ['picked-edit', 'edit']] as const) setIcon($(id), icon);
+$('picked-close').addEventListener('click', () => { unpick(); canvas.focus(); });
+$('picked-next').addEventListener('click', () => {
+  if (!picked) return;
+  picked.at = (picked.at + 1) % picked.found.length;
+  showPicked();
+});
+$('picked-edit').addEventListener('click', () => {
+  const found = picked?.found[picked.at];
+  if (found) editPicked(found);
+});
+$('picked').addEventListener('keydown', (event) => { if (event.key === 'Escape') { unpick(); canvas.focus(); } });
 
 // The help, at the right end of the bar
 const guide = $<WaDrawer>('guide');

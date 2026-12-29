@@ -1418,6 +1418,63 @@ async function checkTyped() {
   await context.close();
 }
 
+/** A tap on a part of the diagram says what it is, and leads to its form. Where the editor is beside, it opens. */
+async function checkPick() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const highlighted = () => page.locator('#diagram').evaluate((canvas) => canvas.dataset.highlighted ?? '');
+  // Where a part is drawn is read from its label
+  const at = async (label) => page.locator('.labels > span').filter({ hasText: new RegExp(`^${label}$`) }).evaluate((span) => {
+    const box = document.getElementById('diagram').getBoundingClientRect();
+    const [x, y] = span.style.translate.split(' ').map(parseFloat);
+    return [box.left + x, box.top + y];
+  });
+  await press(page, 'View options');
+  await page.getByRole('menuitemcheckbox', { name: 'Names', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const card = page.locator('#picked');
+  await page.touchscreen.tap(...await at('wall'));
+  await card.waitFor();
+  assert.equal(await page.locator('#picked-name').textContent(), 'Wall'); // (the component that made the point wall)
+  assert.ok((await page.locator('#picked-summary').textContent()).length > 0);
+  assert.match(await highlighted(), /wall/);
+  await press(page, 'Close');
+  assert.equal(await card.isVisible(), false);
+  assert.equal(await highlighted(), '');
+  // A body, whose card leads to its form
+  const [x, y] = await at('tip');
+  await page.touchscreen.tap(x, y);
+  await card.waitFor();
+  if (shots) await page.screenshot({ path: join(shots, 'phone-picked.png') });
+  assert.equal(await page.locator('#picked-name').textContent(), 'Bob');
+  assert.equal(await page.locator('#picked-kind').textContent(), 'Particle');
+  await page.locator('#picked-edit').tap();
+  await page.locator('#editor .form').waitFor();
+  assert.equal(await page.locator('#editor-title').textContent(), 'Particle');
+  assert.equal(await page.locator('.form [data-key="name"]').inputValue(), 'Bob');
+  assert.equal(await card.isVisible(), false);
+  await press(page, 'Cancel');
+  await press(page, 'Close the panel');
+  // A tap beside everything says nothing, and a drag turns the view and picks nothing
+  await page.touchscreen.tap(x, y);
+  await card.waitFor();
+  await page.touchscreen.tap(30, 150);
+  await card.waitFor({ state: 'hidden' });
+  // On a wide window the form opens at once
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await press(page, 'View options');
+  await page.getByRole('menuitem', { name: 'Show everything' }).click();
+  await page.waitForTimeout(500);
+  await page.mouse.click(...await at('tip'));
+  await page.locator('#editor .form').waitFor();
+  assert.equal(await page.locator('.form [data-key="name"]').inputValue(), 'Bob');
+  assert.equal(await card.isVisible(), false);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** The results of a simulation are downloaded: the numbers, and the plots as pictures */
 async function checkResults() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light', acceptDownloads: true });
@@ -1958,7 +2015,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

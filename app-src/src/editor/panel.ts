@@ -139,6 +139,13 @@ export class EditorPanel {
     this.host.focusTitle();
   }
 
+  /** Opens the panel at the form of a component, as from the diagram */
+  editComponent(kind: string, name: string): void {
+    this.open();
+    this.show(pageOf(kind));
+    this.openForm(kind, name);
+  }
+
   private openForm(kind: string, name: string | null): void {
     this.showForm(kind, (done) => this.host.form(kind, name, done), `[data-new="${kind}"]`);
     const form = this.form;

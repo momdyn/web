@@ -57,6 +57,15 @@
             <p id="keys" class="hidden">Drag to orbit, pinch or scroll to zoom, double tap to see everything. With the keyboard: arrows, plus, minus, and zero.</p>
             <p id="message" class="message" role="alert" hidden></p>
           </div>
+          <section id="picked" aria-label="What was tapped" hidden>
+            <div class="picked-head">
+              <button id="picked-close" class="icon-button" type="button" aria-label="Close" title="Close"></button>
+              <div aria-live="polite"><h2 id="picked-name"></h2><p id="picked-kind"></p></div>
+              <button id="picked-next" class="icon-button" type="button" aria-label="Next part here" title="Next part here"></button>
+              <button id="picked-edit" class="icon-button" type="button" aria-label="Edit" title="Edit"></button>
+            </div>
+            <p id="picked-summary"></p>
+          </section>
           <div id="controls">
             <p id="time" aria-hidden="true">0.00 / 0.00</p>
             <div class="controls-row">
