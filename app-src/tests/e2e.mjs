@@ -1418,6 +1418,42 @@ async function checkTyped() {
   await context.close();
 }
 
+/** What the diagram shows and names is chosen in its menu, and kept */
+async function checkView() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const labels = () => page.locator('.labels > span:not([hidden])').allTextContents().then((all) => all.sort());
+  const shown = () => page.locator('#diagram').evaluate((canvas) => [Number(canvas.dataset.shown), Number(canvas.dataset.objects)]);
+  const choose = async (name) => {
+    await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    await page.waitForTimeout(100);
+  };
+  // As the apps start: everything drawn, and the coordinates named
+  assert.deepEqual(await labels(), ['hCart', 'θPin']);
+  const [all, objects] = await shown();
+  assert.equal(all, objects);
+  await press(page, 'View options');
+  assert.deepEqual(await page.locator('#view wa-dropdown-item[type=checkbox]').evaluateAll((items) => items.map((item) => `${item.textContent}${item.checked ? '+' : ''}`)),
+    ['Points+', 'Vectors+', 'Frames+', 'Coordinates+', 'Names', 'Masses', 'Springs and dampers']);
+  await choose('Masses');
+  await choose('Springs and dampers'); // (the menu stays for the next one)
+  assert.deepEqual(await labels(), ['hCart', 'mBob', 'mCar', 'mRod', 'ks.Spring', 'θPin'].sort());
+  await choose('Points');
+  await choose('Frames');
+  await choose('Coordinates');
+  assert.ok((await shown())[0] < objects);
+  await choose('Names');
+  assert.ok((await labels()).some((label) => label === 'Pin' || label.startsWith('r')), `${await labels()}`);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-view.png') });
+  const chosen = [await labels(), (await shown())[0]];
+  await page.reload();
+  await step(page, 'done');
+  assert.deepEqual([await labels(), (await shown())[0]], chosen);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** The help, from the end of the bar: links to the website, and the documentation of every kind of component, a page further in at a time */
 async function checkHelp() {
   const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'light' });
@@ -1895,7 +1931,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

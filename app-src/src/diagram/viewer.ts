@@ -2,8 +2,10 @@
 import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, PerspectiveCamera, Quaternion, Scene, Sphere, Spherical, Texture, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Triangles } from '../files/stl';
+import { formula } from '../equations/formula';
 import { cornersOf, framing } from './framing';
-import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
+import { Kinematics, type ObjectItem, type Placement, type SceneDescription, upward } from './kinematics';
+import { isDrawn, type Label, labelsOf, loadOptions, type ViewOptions } from './options';
 import { put, shape } from './shapes';
 
 const VIEW = new Vector3(0.5, 0.35, 1).normalize(); // from the side and a little above, as in the phone apps
@@ -22,7 +24,15 @@ export class Viewer {
   private inset = 0; // how much of the foot is covered by the controls that are drawn over it
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
 
+  private options: ViewOptions = loadOptions();
+  private placement: Placement | null = null;
+  private labels: { label: Label; element: HTMLElement }[] = [];
+  private readonly written = document.createElement('div'); // the labels, over the picture
+
   constructor(private readonly canvas: HTMLCanvasElement) {
+    this.written.className = 'labels';
+    this.written.setAttribute('aria-hidden', 'true');
+    canvas.after(this.written);
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     const sun = new DirectionalLight('#ffffff', 2.2);
     sun.position.set(2, 5, 4);
@@ -62,6 +72,14 @@ export class Viewer {
       return { item, object, corners: box.isEmpty() ? [] : cornersOf(box) };
     });
     this.model.add(...this.parts.map(({ object }) => object));
+    this.labels = labelsOf(description).map((label) => {
+      const element = document.createElement('span');
+      element.className = `math ${label.kind}`;
+      element.append(formula(label.text)); // (names come from models, and are only ever text)
+      return { label, element };
+    });
+    this.written.replaceChildren(...this.labels.map(({ element }) => element));
+    this.applyOptions();
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
     this.reach = [];
     const before = this.model.scale.x;
@@ -78,8 +96,46 @@ export class Viewer {
   move(q: ArrayLike<number>): void {
     if (!this.kinematics) return;
     const placement = this.kinematics.place(q);
+    this.placement = placement;
     for (const { item, object } of this.parts) put(object, item, this.kinematics, placement);
     this.redraw();
+  }
+
+  setOptions(options: ViewOptions): void {
+    this.options = options;
+    this.applyOptions();
+    this.redraw();
+  }
+
+  private applyOptions(): void {
+    for (const { item, object } of this.parts) object.visible = isDrawn(item, this.options);
+  }
+
+  /** Where a label is, in the world: at an object, half way along one that is a line, or half way between two points */
+  private place({ object, point }: Label): Vector3 | null {
+    if (object !== undefined) {
+      const part = this.parts[object];
+      return part ? part.object.localToWorld(new Vector3(part.item.kind === 'vector' || part.item.kind === 'spring' ? 0.5 : 0, 0, 0)) : null;
+    }
+    const middle = this.placement?.position(point![0]).clone().add(this.placement.position(point![1])).multiplyScalar(0.5);
+    return middle ? this.model.localToWorld(middle) : null;
+  }
+
+  /** Puts each label beside what it names, where that is seen */
+  private write(): void {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const taken: { x: number; y: number; width: number }[] = [];
+    for (const { label, element } of this.labels) {
+      const at = this.options[label.kind] ? this.place(label) : null;
+      const seen = at?.project(this.camera);
+      element.hidden = !seen || !(Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 && seen.z < 1);
+      if (element.hidden) continue;
+      // One that would be over another goes below it: much is at the same place in a diagram
+      const spot = { x: ((seen!.x + 1) / 2) * width, y: ((1 - seen!.y) / 2) * height, width: element.offsetWidth };
+      while (taken.some((other) => Math.abs(other.y - spot.y) < 17 && spot.x < other.x + other.width && other.x < spot.x + spot.width)) spot.y += 17;
+      taken.push(spot);
+      element.style.translate = `${spot.x}px ${spot.y}px`;
+    }
   }
 
   /** Points around everything that is drawn, where it is now */
@@ -169,6 +225,8 @@ export class Viewer {
   private draw(): void {
     if (!this.canvas.clientWidth) return;
     this.renderer.render(this.scene, this.camera);
+    this.write();
+    this.canvas.dataset.shown = String(this.parts.filter(({ object }) => object.visible).length);
     this.canvas.dataset.objects = String(this.parts.length); // (says what is in the picture, for the tests)
   }
 
@@ -181,6 +239,9 @@ export class Viewer {
     });
     this.model.clear();
     this.parts = [];
+    this.labels = [];
+    this.placement = null;
+    this.written.replaceChildren();
     this.kinematics = null;
     this.redraw();
   }

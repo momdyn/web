@@ -1,5 +1,6 @@
 import '@awesome.me/webawesome/dist/styles/themes/default.css';
 import '@awesome.me/webawesome/dist/components/dialog/dialog.js';
+import '@awesome.me/webawesome/dist/components/divider/divider.js';
 import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
 import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
@@ -17,6 +18,7 @@ import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
+import { type Choice, CHOICES, loadOptions, saveOptions } from './diagram/options';
 import { MESH } from './editor/pages';
 import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
@@ -137,8 +139,29 @@ canvas.addEventListener('keydown', (event) => {
 });
 $('view').addEventListener('wa-select', (event) => {
   const { value } = (event as CustomEvent<{ item: WaDropdownItem }>).detail.item;
-  if (value === 'everything') viewer?.showEverything(); else viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
+  if (value === 'everything') return viewer?.showEverything();
+  if (value === 'in' || value === 'out') return viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
+  // One of what is shown or labeled. The menu stays, for the next one.
+  event.preventDefault();
+  options = { ...options, [value]: !options[value as Choice] };
+  saveOptions(options);
+  describeOptions();
+  viewer?.setOptions(options);
 });
+let options = loadOptions();
+function describeOptions(): void {
+  $('view').querySelectorAll<WaDropdownItem>('wa-dropdown-item').forEach((item) => { if (Object.hasOwn(options, item.value)) item.checked = options[item.value as Choice]; });
+}
+for (const [group, choices] of Object.entries(CHOICES)) {
+  $('view').append(document.createElement('wa-divider'), html('h3', 'menu-title', group), ...choices.map(([key, title]) => {
+    const item = document.createElement('wa-dropdown-item') as WaDropdownItem;
+    item.type = 'checkbox';
+    item.value = key;
+    item.textContent = title;
+    item.checked = options[key];
+    return item;
+  }));
+}
 
 // The diagram and the report, of which one is shown. The other stays as it is: the time, the camera, and the place in the report.
 let place = 0;
