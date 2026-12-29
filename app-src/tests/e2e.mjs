@@ -1,6 +1,6 @@
 // Opens the built app in Chromium, on a desktop and a phone size, and says how long it takes.
 //   npm run build && npm run e2e [folder for the screenshots]
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
@@ -1101,7 +1101,7 @@ async function checkEditor() {
   await step(page, 'done');
   await press(page, 'Edit the model');
   await press(page, 'Bodies');
-  assert.deepEqual(await kinds(page), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)']);
+  assert.deepEqual(await kinds(page), ['Particle (1)', 'General Rigid Body (0)', 'Rigid Body Box (1)', 'Rigid Body Cylinder (1)', 'Rigid Body Cone (0)', 'Rigid Body Mesh (0)']);
   assert.equal(await row(page, 'Car'), 'Car\n0.6 × 0.3 × 0.4\nDensity 25');
 
   // Typing: the diagram follows, with the camera where it is, and the rest waits
@@ -1270,7 +1270,7 @@ async function checkForms() {
   let count = 0;
   for (const group of groups.slice(2)) {
     await press(page, group);
-    for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new))) {
+    for (const kind of await page.locator('[data-new]').evaluateAll((all) => all.map((b) => b.dataset.new).filter((each) => each !== 'Rigid Body Mesh'))) { // (which starts with a file)
       await add(page, kind);
       const said = await page.evaluate(() => {
         const inputs = [...document.querySelectorAll('.form input, .form select')];
@@ -1352,19 +1352,18 @@ async function checkForms() {
   await step(page, 'done');
   assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 mesh body/);
   assert.equal(await page.locator('#notice').isVisible(), false);
-  // It can only be deleted here
+  // Its form says what the file is
   await press(page, 'Back');
   await press(page, 'Bodies');
   await counted(page, 'Rigid Body Mesh', 1);
   assert.equal(await row(page, 'Part'), 'Part\nParent A\nAttach at Origin of the mesh\nDensity 1000'); // (and not its file or its measurements)
-  assert.equal(await page.getByRole('button', { name: /New Rigid Body Mesh|Edit Part/ }).count(), 0);
-  await page.locator('.component').filter({ hasText: 'Part' }).click();
-  await page.getByText('Mesh bodies cannot be edited here yet.').waitFor();
+  await edit(page, 'Part');
+  await page.locator('.mesh-shape').getByText('part.usdz').waitFor();
   if (shots) await page.screenshot({ path: join(shots, 'phone-mesh.png') });
-  assert.equal(await page.locator('.form').count(), 0);
+  await press(page, 'Cancel');
   await remove(page, 'Part');
   await page.locator('#delete-yes').click();
-  await page.waitForFunction(() => !document.getElementById('editor-page').textContent.includes('Rigid Body Mesh'));
+  await counted(page, 'Rigid Body Mesh', 0);
   await press(page, 'Undo Deleted rigid body mesh Part');
   await counted(page, 'Rigid Body Mesh', 1);
   assert.deepEqual(problems, []);
@@ -1414,6 +1413,250 @@ async function checkTyped() {
   await page.waitForFunction(() => window.solved?.names.length === 4 && Math.abs(window.solved.states.at(-4) + window.solved.states.at(-3)) > 1);
   const last = await page.evaluate(() => Object.fromEntries(window.solved.names.map((name, i) => [name, window.solved.states[window.solved.states.length - window.solved.names.length + i]])));
   for (const [name, value] of [['θ_A(t)', 22.5 + 3 - Math.sin(3)], ['h_S(t)', -3.6]]) assert.ok(Math.abs(last[name] - value) < 2e-3, `${name} is ${last[name]} and not ${value}`);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A body with the shape of a 3D file: the file is chosen and measured, its unit and the mass are set, and it is saved with the model */
+async function checkMesh() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  const choose = async (name, buffer) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), name === null ? add(page, 'Rigid Body Mesh') : press(page, 'Replace file…')]);
+    await chooser.setFiles({ name: name ?? 'other.obj', mimeType: '', buffer });
+  };
+  // What cannot be a body is refused with a reason
+  await choose(null, Buffer.from('nothing'));
+  await page.getByText(/Choose an STL, OBJ, or GLB file|could not be read|no surface/).first().waitFor();
+  assert.equal(await page.locator('.form').count(), 0);
+  const stl = async () => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), press(page, 'New Rigid Body Mesh')]);
+    await chooser.setFiles({ name: 'my wedge.stl', mimeType: '', buffer: wedge() });
+  };
+  await stl();
+  const field = (key) => page.locator(`.form [data-key="${key}"]`);
+  const facts = page.locator('.mesh-shape dl');
+  await page.locator('.mesh-shape').waitFor();
+  assert.equal(await field('name').inputValue(), 'my_wedge');
+  assert.equal(await field('density').inputValue(), '1000');
+  assert.match(await facts.innerText(), /my wedge\.stl[\s\S]*20 × 10 × 6 mm/);
+  await page.locator('.mesh-unit select').selectOption({ label: 'Centimeters' });
+  assert.match(await facts.innerText(), /200 × 100 × 60 mm[\s\S]*0\.6 kg/);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-mesh-new.png') });
+  // A typed mass starts with what was calculated
+  await field('mass_source').selectOption('explicit');
+  assert.equal(await field('mass').inputValue(), '0.6');
+  assert.equal(await field('density').isVisible(), false);
+  await page.locator('.mesh-unit select').selectOption({ label: 'Meters' }); // (and follows the file while it is what was calculated)
+  assert.equal(await field('mass').inputValue(), '600000');
+  await page.locator('.mesh-unit select').selectOption({ label: 'Centimeters' });
+  await field('mass_source').selectOption('density');
+  await field('parent').selectOption('Pin');
+  await press(page, 'Done');
+  await counted(page, 'Rigid Body Mesh', 1);
+  await step(page, 'done');
+  assert.match(await page.locator('#diagram').getAttribute('aria-label'), /1 mesh body/);
+  assert.equal(await page.locator('#notice').isVisible(), false); // (its shape is drawn, not a box)
+  // Another file for it
+  await edit(page, 'my_wedge');
+  await choose(undefined, Buffer.from('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n'));
+  await page.locator('.mesh-shape').getByText('other.obj').waitFor();
+  await press(page, 'Cancel');
+  // The downloaded model has the file in it, and opens with its shape
+  await press(page, 'Back');
+  await press(page, 'Export');
+  const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Save File')]);
+  const saved = readFileSync(await download.path());
+  assert.ok(saved.includes(`assets/${sha256(wedge())}.stl`));
+  await page.getByText('The file was downloaded.', { exact: true }).waitFor();
+  await page.reload();
+  await step(page, 'done');
+  await page.locator('#file').setInputFiles({ name: 'back.mbdz', mimeType: '', buffer: saved });
+  await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
+  await step(page, 'done');
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** A tap on a part of the diagram says what it is, and leads to its form. Where the editor is beside, it opens. */
+async function checkPick() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const highlighted = () => page.locator('#diagram').evaluate((canvas) => canvas.dataset.highlighted ?? '');
+  // Where a part is drawn is read from its label
+  const at = async (label) => page.locator('.labels > span').filter({ hasText: new RegExp(`^${label}$`) }).evaluate((span) => {
+    const box = document.getElementById('diagram').getBoundingClientRect();
+    const [x, y] = span.style.translate.split(' ').map(parseFloat);
+    return [box.left + x, box.top + y];
+  });
+  await press(page, 'View options');
+  await page.getByRole('menuitemcheckbox', { name: 'Names', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const card = page.locator('#picked');
+  await page.touchscreen.tap(...await at('wall'));
+  await card.waitFor();
+  assert.equal(await page.locator('#picked-name').textContent(), 'Wall'); // (the component that made the point wall)
+  assert.ok((await page.locator('#picked-summary').textContent()).length > 0);
+  assert.match(await highlighted(), /wall/);
+  await press(page, 'Close');
+  assert.equal(await card.isVisible(), false);
+  assert.equal(await highlighted(), '');
+  // A body, whose card leads to its form
+  const [x, y] = await at('tip');
+  await page.touchscreen.tap(x, y);
+  await card.waitFor();
+  if (shots) await page.screenshot({ path: join(shots, 'phone-picked.png') });
+  assert.equal(await page.locator('#picked-name').textContent(), 'Bob');
+  assert.equal(await page.locator('#picked-kind').textContent(), 'Particle');
+  await page.locator('#picked-edit').tap();
+  await page.locator('#editor .form').waitFor();
+  assert.equal(await page.locator('#editor-title').textContent(), 'Particle');
+  assert.equal(await page.locator('.form [data-key="name"]').inputValue(), 'Bob');
+  assert.equal(await card.isVisible(), false);
+  await press(page, 'Cancel');
+  await press(page, 'Close the panel');
+  // A tap beside everything says nothing, and a drag turns the view and picks nothing
+  await page.touchscreen.tap(x, y);
+  await card.waitFor();
+  await page.touchscreen.tap(30, 150);
+  await card.waitFor({ state: 'hidden' });
+  // On a wide window the form opens at once
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await press(page, 'View options');
+  await page.getByRole('menuitem', { name: 'Show everything' }).click();
+  await page.waitForTimeout(500);
+  await page.mouse.click(...await at('tip'));
+  await page.locator('#editor .form').waitFor();
+  assert.equal(await page.locator('.form [data-key="name"]').inputValue(), 'Bob');
+  assert.equal(await card.isVisible(), false);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The results of a simulation are downloaded: the numbers, and the plots as pictures */
+async function checkResults() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Export');
+  const save = async (name) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), press(page, name)]);
+    return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
+  };
+  const data = await save('Simulation Data (CSV)');
+  assert.equal(data.name, 'Cart and Pendulum simulation.csv');
+  const lines = data.bytes.toString().trim().split('\n');
+  assert.equal(lines[0], 'Time [sec],h_{Cart}(t),θ_{Pin}(t),v_{Cart}(t),ω_{Pin}(t)');
+  assert.deepEqual(lines[1].split(',').map(Number), [0, 0.4, 0.2, 0, 0]);
+  assert.ok(lines.length > 100 && lines.every((line) => line.split(',').length === 5));
+  assert.equal(Number(lines.at(-1).split(',')[0]), 10);
+  const plots = await save('Plot Images');
+  assert.equal(plots.name, 'Cart and Pendulum plots.zip');
+  for (const name of ['Generalized Coordinates.png', 'Generalized Speeds.png']) assert.ok(plots.bytes.includes(name), name);
+  assert.ok(plots.bytes.includes(Buffer.from([0x89, 0x50, 0x4e, 0x47])));
+  if (shots) execFileSync('python3', ['-I', '-c', 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', (writeFileSync(join(shots, 'plots.zip'), plots.bytes), join(shots, 'plots.zip')), shots]);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** What the diagram shows and names is chosen in its menu, and kept */
+async function checkView() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const labels = () => page.locator('.labels > span:not([hidden])').allTextContents().then((all) => all.sort());
+  const shown = () => page.locator('#diagram').evaluate((canvas) => [Number(canvas.dataset.shown), Number(canvas.dataset.objects)]);
+  const choose = async (name) => {
+    await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    await page.waitForTimeout(100);
+  };
+  // As the apps start: everything drawn, and the coordinates named
+  assert.deepEqual(await labels(), ['hCart', 'θPin']);
+  const [all, objects] = await shown();
+  assert.equal(all, objects);
+  await press(page, 'View options');
+  assert.deepEqual(await page.locator('#view wa-dropdown-item[type=checkbox]').evaluateAll((items) => items.map((item) => `${item.textContent}${item.checked ? '+' : ''}`)),
+    ['Points+', 'Vectors+', 'Frames+', 'Coordinates+', 'Names', 'Masses', 'Springs and dampers']);
+  await choose('Masses');
+  await choose('Springs and dampers'); // (the menu stays for the next one)
+  assert.deepEqual(await labels(), ['hCart', 'mBob', 'mCar', 'mRod', 'ks.Spring', 'θPin'].sort());
+  await choose('Points');
+  await choose('Frames');
+  await choose('Coordinates');
+  assert.ok((await shown())[0] < objects);
+  await choose('Names');
+  assert.ok((await labels()).some((label) => label === 'Pin' || label.startsWith('r')), `${await labels()}`);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-view.png') });
+  const chosen = [await labels(), (await shown())[0]];
+  await page.reload();
+  await step(page, 'done');
+  assert.deepEqual([await labels(), (await shown())[0]], chosen);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+/** The help, from the end of the bar: links to the website, and the documentation of every kind of component, a page further in at a time */
+async function checkHelp() {
+  const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  // At the right end of the bar, and the bar still fits
+  const [button, width] = await Promise.all([page.locator('#guide-open').boundingBox(), page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])]);
+  assert.ok(width[0] === width[1] && button.x + button.width > width[0] - 20, `${[button.x, ...width]}`);
+  // The name of the model has room to be read: what there is nothing of to undo takes none
+  assert.ok((await page.locator('h1').boundingBox()).width > 140);
+  assert.equal(await page.locator('header #undo').isVisible(), false);
+  await press(page, 'Open help');
+  const sheet = page.locator('#guide');
+  const title = () => page.locator('#guide-title').textContent();
+  const rows = () => sheet.locator('.row').allInnerTexts();
+  await sheet.getByText('Getting started using MOMDYN').waitFor();
+  assert.deepEqual(await rows(), ['Documentation Site', 'Pendulum Tutorial', 'Oscillator Tutorial', 'Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']);
+  // The links open beside the app, to pages that the website has
+  const links = await sheet.locator('a.row').evaluateAll((all) => all.map((link) => [link.getAttribute('href'), link.target, link.rel]));
+  assert.deepEqual(links, ['../docs/', '../docs/tutorials/pendulum/', '../docs/tutorials/oscillator/'].map((href) => [href, '_blank', 'noopener']));
+  for (const [href] of links) assert.ok(existsSync(new URL(`${href.slice(3)}index.html`, new URL('../../', import.meta.url))), href);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-help.png') });
+  await press(page, 'Joints');
+  assert.equal(await title(), 'Joints');
+  assert.equal((await rows())[1], 'Revolute');
+  await press(page, 'Revolute');
+  await sheet.locator('.guide-text').getByText('parent', { exact: true }).waitFor();
+  assert.equal(await title(), 'Revolute');
+  assert.ok((await sheet.locator('.guide-text p').count()) > 5);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-help-revolute.png') });
+  await press(page, 'Back');
+  assert.equal(await title(), 'Joints');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.to), 'Revolute');
+  await press(page, 'Back');
+  assert.equal(await title(), 'Help');
+  // Every component of the groups says its help, but four sensors, for which the library has none yet
+  const without = [];
+  for (const group of ['Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']) {
+    await press(page, group);
+    for (const kind of await rows()) {
+      await press(page, kind);
+      await page.waitForFunction(() => document.querySelector('.guide-text').textContent !== 'Loading…');
+      if ((await sheet.locator('.guide-text').textContent()).includes('There is no help')) without.push(kind);
+      await press(page, 'Back');
+    }
+    await press(page, 'Back');
+  }
+  assert.deepEqual(without, ['Velocity Sensor', 'Accelerometer', 'DCM Sensor', 'Rate Gyro']);
+  // Closing, and opening again from the first page
+  await press(page, 'Loads');
+  await page.keyboard.press('Escape');
+  await sheet.getByText('External Force').waitFor({ state: 'hidden' });
+  await press(page, 'Open help');
+  assert.equal(await title(), 'Help');
+  await press(page, 'Close help');
+  await sheet.getByText('Getting started using MOMDYN').waitFor({ state: 'hidden' });
   assert.deepEqual(problems, []);
   await context.close();
 }
@@ -1551,11 +1794,10 @@ async function checkRows() {
   const height = () => page.locator('.fold').first().evaluate((fold) => fold.getBoundingClientRect().height);
   const title = page.locator('.card-title').first();
   const opened = await height();
-  await title.tap();
-  await page.waitForTimeout(100);
-  const between = await height();
-  assert.ok(between > 0 && between < opened, `${between} of ${opened}`);
-  await page.waitForTimeout(300);
+  // (looked at in the task of the press, as the moment that it takes is soon over)
+  const moving = await title.evaluate((button) => { button.click(); return button.closest('.kind').querySelector('.fold').getAnimations().map((animation) => animation.transitionProperty); });
+  assert.ok(opened > 0 && moving.includes('grid-template-rows'), `${moving}`);
+  await page.waitForTimeout(400);
   assert.equal(await height(), 0);
   assert.equal(await page.getByRole('button', { name: 'New Particle' }).isVisible(), false);
   await title.tap();
@@ -1837,7 +2079,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

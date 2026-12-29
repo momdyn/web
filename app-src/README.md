@@ -35,6 +35,8 @@ page                                         web worker
   src/equations/   the equations of motion, as text
   src/editor/      the panel of the editor, its pages and forms
   src/report/      the other sections of the report, and its buttons
+  src/mesh/        reads and measures the 3D files of mesh bodies
+  src/help/        the Help sheet: links to the website, and the documentation of the components
   src/files/       opens .mbdz and JSON
   src/engine/client.ts   <-- messages -->
 ```
@@ -92,6 +94,6 @@ These versions are the first with [garbage collection in WebAssembly](https://ca
 3. **Plots** (done): the coordinates, speeds and sensors over time, with a marker that goes with the diagram
 4. **Equations of motion** (done): shown as they are derived, then simplified one entry at a time.
 5. **The layout of the phone apps**: the bar with the tabs, the list, and their three examples beside ours, and the full report (done)
-6. **The editor** (done): components with their forms, settings, undo and redo, help, warnings, and downloads as a `.mbdz` file or a Python script. A new model is made from "Create a New Model". Importing meshes and forms for mesh bodies are still to do.
+6. **The editor** (done): components with their forms, settings, undo and redo, help, warnings, and downloads as a `.mbdz` file or a Python script. A new model is made from "Create a New Model". Mesh bodies are made from STL, OBJ or GLB files (`src/mesh/`). The diagram's view menu chooses what is shown and labeled, a tap on a part says what it is, and the results download as CSV and PNG.
 7. Saving models in the browser
 8. Help

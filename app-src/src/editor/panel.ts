@@ -21,6 +21,8 @@ export interface Host {
   /** Makes the form for a new component, or for the one with a [name]. [done]: it was closed by its own buttons. */
   form(kind: string, name: string | null, done: () => void): FormPage;
   remove(kind: string, name: string): Promise<void>;
+  /** Asks for the 3D file of a new mesh body, and calls [then] when it has been read */
+  chooseMesh(then: () => void): void;
   /** A message for the user */
   say(text: string): void;
   /** The form of the settings of the model */
@@ -139,6 +141,13 @@ export class EditorPanel {
     this.host.focusTitle();
   }
 
+  /** Opens the panel at the form of a component, as from the diagram */
+  editComponent(kind: string, name: string): void {
+    this.open();
+    this.show(pageOf(kind));
+    this.openForm(kind, name);
+  }
+
   private openForm(kind: string, name: string | null): void {
     this.showForm(kind, (done) => this.host.form(kind, name, done), `[data-new="${kind}"]`);
     const form = this.form;
@@ -176,10 +185,7 @@ export class EditorPanel {
     const { kinds } = PAGES[this.page];
     if (kinds) {
       const { definition, keys } = this.host.model();
-      this.content.replaceChildren(...kinds.flatMap((kind) => {
-        const rows = this.host.rows(definition, kind, keys);
-        return kind === MESH && !rows.length ? [] : [this.card(kind, rows)];
-      }));
+      this.content.replaceChildren(...kinds.map((kind) => this.card(kind, this.host.rows(definition, kind, keys))));
     } else this.content.replaceChildren(...(this.page === 'export' ? [this.host.exports()] : this.menu()));
     if (this.page !== 'export') this.content.prepend(...this.host.warnings().map((text) => {
       const icon = html('span', 'icon');
@@ -210,7 +216,7 @@ export class EditorPanel {
     const isClosed = () => this.closed.get(kind) ?? rows.length === 0;
     const chevron = html('span', 'icon chevron');
     setIcon(chevron, 'expand_more');
-    const hasHelp = kind !== MESH && this.host.hasHelp(kind);
+    const hasHelp = this.host.hasHelp(kind);
     const count = rows.length ? [html('sup', 'count', String(rows.length))] : [];
     const title = button('card-title', null, '', html('span', 'kind-name', kind, ...count), chevron);
     title.setAttribute('aria-controls', list.id);
@@ -225,12 +231,11 @@ export class EditorPanel {
     help.addEventListener('click', () => this.host.help(kind));
 
     for (const { name, summary } of rows) list.append(this.componentRow(kind, name, summary));
-    if (kind !== MESH) {
-      const add = button('new', 'add', '', html('span', '', `New ${kind}`));
-      add.dataset.new = kind;
-      add.addEventListener('click', () => this.openForm(kind, null));
-      list.append(html('li', '', add));
-    }
+    const add = button('new', 'add', '', html('span', '', `New ${kind}`));
+    add.dataset.new = kind;
+    // (the body of a 3D file starts with the file)
+    add.addEventListener('click', () => { if (kind === MESH) this.host.chooseMesh(() => this.openForm(kind, null)); else this.openForm(kind, null); });
+    list.append(html('li', '', add));
     toggle();
     return html('section', hasHelp ? 'card kind has-help' : 'card kind', html('div', 'card-head', html('h3', '', title), ...(hasHelp ? [help] : [])), fold);
   }
@@ -238,14 +243,12 @@ export class EditorPanel {
   /** A press edits a component. Its actions are behind it, see `withActions`. */
   private componentRow(kind: string, name: string, summary: string): HTMLElement {
     const row = button('component', null, '', html('strong', '', name), ...(summary ? [html('small', '', summary)] : []));
-    const edit = () => { if (kind === MESH) this.host.say('Mesh bodies cannot be edited here yet.'); else this.openForm(kind, name); };
+    const edit = () => this.openForm(kind, name);
     row.addEventListener('click', edit);
     const actions = html('div', 'actions');
-    if (kind !== MESH) {
-      const action = actionButton('edit', 'edit', 'Edit', name);
-      action.addEventListener('click', edit);
-      actions.append(action);
-    }
+    const action = actionButton('edit', 'edit', 'Edit', name);
+    action.addEventListener('click', edit);
+    actions.append(action);
     const remove = actionButton('delete', 'delete', 'Delete', name);
     remove.addEventListener('click', () => void this.delete(kind, name, () => remove.focus()));
     actions.append(remove);

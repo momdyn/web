@@ -3,7 +3,7 @@
 export type PageName = 'menu' | 'settings' | 'export' | 'classic' | 'joints' | 'bodies' | 'loads' | 'sensors' | 'form';
 export interface Page { title: string; icon?: string; group?: 'Controls' | 'Components'; kinds?: string[] }
 
-/** A body with the shape of a 3D file, which cannot be imported here yet: it is only shown and deleted */
+/** A body with the shape of a 3D file */
 export const MESH = 'Rigid Body Mesh';
 
 export const PAGES: Record<PageName, Page> = {

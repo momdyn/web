@@ -42,7 +42,7 @@ export function writeZip(entries: [path: string, content: Uint8Array<ArrayBuffer
  * [json]: the definition as the library writes it. [archive]: the file that the model was opened from, which has the files of its meshes.
  * Gives the names of those that are missing too: the model works without them, and a box is drawn.
  */
-export async function writeModel(json: string, archive: Uint8Array<ArrayBuffer> | undefined, now = new Date()): Promise<{ file: Blob; missing: string[] }> {
+export async function writeModel(json: string, archive: Uint8Array<ArrayBuffer> | undefined, now = new Date(), added?: Map<string, Uint8Array<ArrayBuffer>>): Promise<{ file: Blob; missing: string[] }> {
   const definition = JSON.parse(json) as Definition;
   const files: [string, Uint8Array<ArrayBuffer>][] = [['model.json', new TextEncoder().encode(json)]];
   const missing: string[] = [];
@@ -54,7 +54,7 @@ export async function writeModel(json: string, archive: Uint8Array<ArrayBuffer> 
       if (typeof name !== 'string' || done.has(name)) continue;
       done.add(name);
       const hash = ASSET.exec(name)?.[1];
-      const content = hash && zip ? await zip.read(`assets/${name}`, LIMITS.unpacked).catch(() => null) : null;
+      const content = added?.get(name) ?? (hash && zip ? await zip.read(`assets/${name}`, LIMITS.unpacked).catch(() => null) : null);
       if (content && (await sha256(content)) === hash) files.push([`assets/${name}`, content]);
       else missing.push(typeof mesh?.filename === 'string' ? mesh.filename : name);
     }

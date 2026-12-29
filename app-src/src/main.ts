@@ -1,5 +1,6 @@
 import '@awesome.me/webawesome/dist/styles/themes/default.css';
 import '@awesome.me/webawesome/dist/components/dialog/dialog.js';
+import '@awesome.me/webawesome/dist/components/divider/divider.js';
 import '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import '@awesome.me/webawesome/dist/components/dropdown/dropdown.js';
 import '@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js';
@@ -16,7 +17,14 @@ import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
-import { MESH } from './editor/pages';
+import { HelpSheet } from './help/sheet';
+import { csv, plotImages } from './plots/images';
+import type { Imported } from './mesh/import';
+import { MeshSection, newMeshTexts } from './mesh/section';
+import { importedFiles, importedShapes, keepMesh } from './mesh/store';
+import { componentsAt, type Found } from './diagram/pick';
+import { formTitle, MESH, PAGES } from './editor/pages';
+import { type Choice, CHOICES, loadOptions, saveOptions } from './diagram/options';
 import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
@@ -27,7 +35,7 @@ import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
 import { type Definition, examples, first, type Model } from './examples';
 import { readModel } from './files/modelFile';
-import { fileName, writeModel } from './files/writeModel';
+import { fileName, writeModel, writeZip } from './files/writeModel';
 import { FileError } from './files/zip';
 import { html } from './report/writing';
 import type { Plotted } from './plots/curves';
@@ -136,8 +144,29 @@ canvas.addEventListener('keydown', (event) => {
 });
 $('view').addEventListener('wa-select', (event) => {
   const { value } = (event as CustomEvent<{ item: WaDropdownItem }>).detail.item;
-  if (value === 'everything') viewer?.showEverything(); else viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
+  if (value === 'everything') return viewer?.showEverything();
+  if (value === 'in' || value === 'out') return viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
+  // One of what is shown or labeled. The menu stays, for the next one.
+  event.preventDefault();
+  options = { ...options, [value]: !options[value as Choice] };
+  saveOptions(options);
+  describeOptions();
+  viewer?.setOptions(options);
 });
+let options = loadOptions();
+function describeOptions(): void {
+  $('view').querySelectorAll<WaDropdownItem>('wa-dropdown-item').forEach((item) => { if (Object.hasOwn(options, item.value)) item.checked = options[item.value as Choice]; });
+}
+for (const [group, choices] of Object.entries(CHOICES)) {
+  $('view').append(document.createElement('wa-divider'), html('h3', 'menu-title', group), ...choices.map(([key, title]) => {
+    const item = document.createElement('wa-dropdown-item') as WaDropdownItem;
+    item.type = 'checkbox';
+    item.value = key;
+    item.textContent = title;
+    item.checked = options[key];
+    return item;
+  }));
+}
 
 // The diagram and the report, of which one is shown. The other stays as it is: the time, the camera, and the place in the report.
 let place = 0;
@@ -195,6 +224,7 @@ const rows = new Map<Model, () => void>(); // which write their names and descri
 const nameOf = ({ name, definition }: Model) => name ?? definition.settings.model_name ?? 'Model';
 function open(model: Model): void {
   editorPanel.leaveForm(); // (which keeps what was changed in the model before)
+  unpick();
   const { recording } = model;
   current = model;
   live = model.definition;
@@ -272,8 +302,9 @@ function requestCalculation(): void {
 function showScene(scene: SceneDescription, keepsView = false): void {
   const { settings } = live;
   canvas.setAttribute('aria-label', inWords(scene.objects));
-  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, current.meshes, keepsView);
-  const boxes = withoutShape(scene.objects, current.meshes);
+  const meshes = new Map([...importedShapes, ...(current.meshes ?? [])]);
+  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView);
+  const boxes = withoutShape(scene.objects, meshes);
   if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
 }
 
@@ -325,6 +356,7 @@ async function calculate(): Promise<void> {
     working('Simulating');
     const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
     if (isStale()) return;
+    results = { of: mine, simulation };
     playable(simulation, isRecorded);
     const stopped = endsEarly(simulation.times[simulation.times.length - 1] ?? 0, live.settings.time_duration);
     if (stopped) notice([$('notice-text').textContent, stopped].filter(Boolean).join(' '));
@@ -461,6 +493,7 @@ function follow({ definition }: Change): void {
     return editorPanel.refresh();
   }
   generation += 1;
+  unpick(); // (it may be of a part that is gone)
   if (live.settings.gravity_direction !== before.settings.gravity_direction) isNew = true; // (which way is up)
   isHeld = editor.isEditing;
   isHalted = goesOn = showsRecording = hasEquations = false;
@@ -579,7 +612,10 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   const fields = (name === null ? rules.newFormFields(kind, kind === 'Frame' ? 'Body' : undefined) : rules.formFields(definition, kind, name, keys)) ?? [];
   editor.beginSession();
   describeHistory();
+  const file = kind === MESH && name === null ? chosenMesh : null;
   return new ComponentForm(kind, name, {
+    ...(file && { preset: newMeshTexts(file, (rules.pickerNames(definition, 'all_parents') ?? []).concat(rules.rows(definition, MESH, keys).map((row) => row.name))) }),
+    ...(kind === MESH && { extra: (texts) => new MeshSection(texts, chooseMeshFile) }),
     fields,
     sections: (texts) => rules.formSections(kind, texts),
     names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
@@ -631,6 +667,32 @@ async function whenFree<N extends 'speedChoices' | 'script'>(name: N, given: Req
   return askBetween(name, given);
 }
 
+// The 3D file of a mesh body is chosen, read and measured before its form opens
+let chosenMesh: Imported | null = null;
+const meshChooser = $<HTMLInputElement>('mesh-file');
+meshChooser.accept = '.stl,.obj,.glb';
+let useMesh: ((file: Imported) => void) | null = null;
+function chooseMeshFile(use: (file: Imported) => void): void {
+  useMesh = use;
+  meshChooser.value = ''; // so that the same file can be chosen again
+  meshChooser.click();
+}
+meshChooser.addEventListener('change', async () => {
+  const [file, use, of] = [meshChooser.files?.[0], useMesh, generation];
+  if (!file || !use) return;
+  notice(null);
+  try {
+    const { importMesh } = await import('./mesh/import'); // (the loaders are fetched when a file is chosen)
+    const imported = await importMesh(file.name, new Uint8Array(await file.arrayBuffer()));
+    if (of !== generation && !editorPanel.hasForm) return; // (another model was opened meanwhile)
+    keepMesh(imported);
+    use(imported);
+  } catch (error) {
+    console.warn(error);
+    notice(error instanceof FileError ? error.message : `${file.name} could not be read.`);
+  }
+});
+
 // Downloads. They are made in the browser, and nothing is sent.
 function download(file: Blob, name: string): void {
   const link = document.createElement('a');
@@ -639,6 +701,14 @@ function download(file: Blob, name: string): void {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
+/** The last simulation, and of which opening of a model: what the files of results are made from */
+let results: { of: number; simulation: Plotted } | null = null;
+/** The results of the model as it is now */
+function resultsNow(): Plotted {
+  if (results?.of !== generation) throw new Error('The model has no finished simulation. Try again when it has one.');
+  return results.simulation;
+}
+
 function exportPage(): HTMLElement {
   const said = html('p', 'words');
   said.setAttribute('role', 'status');
@@ -657,7 +727,7 @@ function exportPage(): HTMLElement {
     choice('Save File', `The model as a .mbdz file, which this page and the MOMDYN apps open.${live.components.some(({ type }) => type === 'body_mesh') ? ' The files of its meshes are in it.' : ''}`, async () => {
       const mine = edit();
       const { definition } = mine.editor;
-      const { file, missing } = await writeModel(definition, current.archive);
+      const { file, missing } = await writeModel(definition, current.archive, new Date(), importedFiles);
       download(file, fileName(nameOf(current), 'mbdz'));
       mine.saved = definition;
       return `The file was downloaded.${missing.length ? ` It is without ${missing.join(', ')}, which was not in the file that the model came from.` : ''}`;
@@ -667,17 +737,30 @@ function exportPage(): HTMLElement {
       const name = fileName(nameOf(current), 'py');
       download(new Blob([await whenFree('script', { definition: edit().editor.definition })], { type: 'text/x-python' }), name);
       return 'The file was downloaded.';
+    }),
+    choice('Simulation Data (CSV)', 'The coordinates, speeds and sensors at each time step, for a spreadsheet or a script.', async () => {
+      download(new Blob([csv(resultsNow())], { type: 'text/csv' }), fileName(`${nameOf(current)} simulation`, 'csv'));
+      return 'The file was downloaded.';
+    }),
+    choice('Plot Images', 'The plots as PNG pictures, one for each group of curves. More than one come together in a zip file.', async () => {
+      const images = await plotImages(resultsNow());
+      if (!images.length) return 'There are no curves to draw.';
+      if (images.length === 1) download(new Blob([images[0]![1]], { type: 'image/png' }), fileName(`${nameOf(current)} plots`, 'png'));
+      else download(new Blob([writeZip(images)], { type: 'application/zip' }), fileName(`${nameOf(current)} plots`, 'zip'));
+      return 'The file was downloaded.';
     }), said);
 }
 /** Whether something was changed since it was opened or downloaded */
 const isUnsaved = () => [...edits.values()].some(({ editor, saved }) => editor.definition !== saved);
 addEventListener('beforeunload', (event) => { if (isUnsaved()) event.preventDefault(); });
 
+/** The documentation of a kind of component, to be read */
+const helpText = (doc: string) => helpBlocks(doc).map((block) => {
+  if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
+  return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
+});
 function showHelp(kind: string): void {
-  $('help-content').replaceChildren(...helpBlocks(library!.rules.help(kind) ?? '').map((block) => {
-    if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
-    return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
-  }));
+  $('help-content').replaceChildren(...helpText(library!.rules.help(kind) ?? ''));
   $<WaDialog>('help').label = kind;
   $<WaDialog>('help').open = true;
 }
@@ -688,6 +771,10 @@ const editorPanel = new EditorPanel($('editor'), {
   model: () => ({ definition: live, keys: edit().editor.keys }),
   rows: (definition, kind, keys) => library!.rules.rows(definition, kind, keys),
   say: notice,
+  chooseMesh: (then) => chooseMeshFile((file) => {
+    chosenMesh = file;
+    then();
+  }),
   form: componentForm,
   remove: async (kind, name) => {
     const reason = change(() => edit().editor.delete(typeOf(kind), name));
@@ -705,6 +792,7 @@ const editorPanel = new EditorPanel($('editor'), {
 const isOver = () => editorPanel.isOpen && !isBeside.matches;
 
 function describeEditor(): void {
+  if (editorPanel.isOpen && picked) unpick();
   const { title, subtitle, isOpen, hasBack, hasForm } = editorPanel;
   const over = isOver();
   if (over) player.pause();
@@ -763,6 +851,73 @@ function askToDelete(name: string): Promise<boolean> {
     dialog.addEventListener('wa-after-hide', () => resolve(isSure), { once: true });
   });
 }
+
+// What is tapped in the diagram, as on the iPhone: a card says what it is, and leads to its form. Where the editor is beside, the form opens.
+let picked: { found: Found[]; keys: string[]; at: number } | null = null;
+function unpick(): void {
+  picked = null;
+  $('picked').hidden = true;
+  viewer?.highlight([]);
+}
+function showPicked(): void {
+  if (!picked) return;
+  const { kind, name, summary } = picked.found[picked.at]!;
+  $('picked-name').textContent = name;
+  $('picked-kind').textContent = formTitle(kind);
+  $('picked-summary').textContent = summary || 'Every value is at its default.';
+  $('picked-next').hidden = picked.found.length < 2;
+  $('picked').hidden = false;
+  viewer?.highlight(picked.keys.filter((key) => componentsAt([key], picked!.found).includes(picked!.found[picked!.at]!)));
+}
+function editPicked(found: Found): void {
+  unpick();
+  editorPanel.editComponent(found.kind, found.name);
+}
+async function pick(keys: string[]): Promise<void> {
+  if (!keys.length || !canCalculate()) return unpick();
+  const of = generation;
+  try {
+    library = await loadRules();
+  } catch (error) {
+    console.warn(error);
+    return notice('The part could not be looked up. Check the connection, and try again.');
+  }
+  if (of !== generation || editorPanel.hasForm) return; // (a form that is open is finished first)
+  const all = Object.values(PAGES).flatMap(({ kinds = [] }) => kinds).flatMap((kind) =>
+    library!.rules.rows(live, kind, edit().editor.keys).map(({ name, summary }): Found => ({ kind, name, summary })));
+  const found = componentsAt(keys, all);
+  if (!found.length) return unpick();
+  if (isBeside.matches) return editPicked(found[0]!);
+  picked = { found, keys, at: 0 };
+  showPicked();
+}
+if (viewer) viewer.onTap = (keys) => void pick(keys);
+for (const [id, icon] of [['picked-close', 'close'], ['picked-next', 'unfold_more'], ['picked-edit', 'edit']] as const) setIcon($(id), icon);
+$('picked-close').addEventListener('click', () => { unpick(); canvas.focus(); });
+$('picked-next').addEventListener('click', () => {
+  if (!picked) return;
+  picked.at = (picked.at + 1) % picked.found.length;
+  showPicked();
+});
+$('picked-edit').addEventListener('click', () => {
+  const found = picked?.found[picked.at];
+  if (found) editPicked(found);
+});
+$('picked').addEventListener('keydown', (event) => { if (event.key === 'Escape') { unpick(); canvas.focus(); } });
+
+// The help, at the right end of the bar
+const guide = $<WaDrawer>('guide');
+const helpSheet = new HelpSheet(guide, () => { guide.open = false; }, async (kind) => {
+  if (!canCalculate()) throw new Error(`This browser is too old to show this help. It needs ${OLDEST}, or newer.`);
+  const loaded = await loadRules().catch(() => { throw new Error('The help could not be loaded. Check the connection, and try again.'); });
+  const doc = loaded.rules.help(kind);
+  return doc === null ? null : helpText(doc);
+});
+setIcon($('guide-open'), 'help_outline');
+$('guide-open').addEventListener('click', () => {
+  helpSheet.reset();
+  guide.open = true;
+});
 
 // A new model: its settings are asked for first, in a sheet from the bottom, as on the phones
 const sheet = $<WaDrawer>('create');

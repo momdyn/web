@@ -48,6 +48,7 @@
         <button id="undo" class="icon-button" type="button" aria-label="Undo" title="Undo" disabled></button>
         <button id="redo" class="icon-button" type="button" aria-label="Redo" title="Redo" disabled></button>
         <button id="editor-toggle" class="icon-button" type="button" aria-label="Edit the model" title="Edit the model" aria-expanded="false" aria-controls="editor"></button>
+        <button id="guide-open" class="icon-button" type="button" aria-label="Open help" title="Open help" aria-haspopup="dialog"></button>
       </header>
       <div id="content">
         <section id="diagram-page" role="tabpanel" aria-labelledby="diagram-tab">
@@ -56,13 +57,22 @@
             <p id="keys" class="hidden">Drag to orbit, pinch or scroll to zoom, double tap to see everything. With the keyboard: arrows, plus, minus, and zero.</p>
             <p id="message" class="message" role="alert" hidden></p>
           </div>
+          <section id="picked" aria-label="What was tapped" hidden>
+            <div class="picked-head">
+              <button id="picked-close" class="icon-button" type="button" aria-label="Close" title="Close"></button>
+              <div aria-live="polite"><h2 id="picked-name"></h2><p id="picked-kind"></p></div>
+              <button id="picked-next" class="icon-button" type="button" aria-label="Next part here" title="Next part here"></button>
+              <button id="picked-edit" class="icon-button" type="button" aria-label="Edit" title="Edit"></button>
+            </div>
+            <p id="picked-summary"></p>
+          </section>
           <div id="controls">
             <p id="time" aria-hidden="true">0.00 / 0.00</p>
             <div class="controls-row">
               <button id="play" class="icon-button" type="button" aria-label="Play the animation" disabled></button>
               <wa-slider id="seek" min="0" max="1" step="0.001" value="0" label="Time in the simulation" disabled></wa-slider>
               <wa-dropdown id="view" placement="top-end">
-                <button slot="trigger" class="icon-button" type="button" aria-label="Re-orient view"></button>
+                <button slot="trigger" class="icon-button" type="button" aria-label="View options" title="View options"></button>
                 <wa-dropdown-item value="everything">Show everything</wa-dropdown-item>
                 <wa-dropdown-item value="in">Zoom in</wa-dropdown-item>
                 <wa-dropdown-item value="out">Zoom out</wa-dropdown-item>
@@ -142,11 +152,19 @@
         <button id="editor-close" class="icon-button" type="button" aria-label="Close the panel" title="Close the panel"></button>
       </div>
       <div id="editor-page"></div>
+      <input id="mesh-file" type="file" class="hidden" tabindex="-1" aria-hidden="true">
     </aside>
   </div>
   <wa-drawer id="create" placement="bottom" light-dismiss without-header label="Create a New Model">
     <div class="sheet-head"><h2>Create</h2><p>Specify settings for a new model</p></div>
     <div id="create-form"></div>
+  </wa-drawer>
+  <wa-drawer id="guide" placement="bottom" light-dismiss without-header label="Help">
+    <div class="guide-head">
+      <button id="guide-back" class="icon-button" type="button"></button>
+      <h2 id="guide-title" tabindex="-1">Help</h2>
+    </div>
+    <div id="guide-page"></div>
   </wa-drawer>
   <wa-dialog id="delete" without-header light-dismiss label="Delete">
     <h2 id="delete-title"></h2>
