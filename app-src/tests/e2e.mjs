@@ -1592,7 +1592,12 @@ async function checkView() {
   await choose('Coordinates');
   assert.ok((await shown())[0] < objects);
   await choose('Names');
-  assert.ok((await labels()).some((label) => label === 'Pin' || label.startsWith('r')), `${await labels()}`);
+  assert.ok((await labels()).some((label) => label.startsWith('r')), `${await labels()}`);
+  // What is not shown is not named: the points and frames are off, and the vectors are not
+  assert.deepEqual((await labels()).filter((label) => ['tip', 'wall', 'cart', 'origin', 'inertial', 'Pin'].includes(label)), []);
+  await choose('Vectors');
+  assert.deepEqual((await labels()).filter((label) => label.startsWith('r') || label.startsWith('ρ')), []);
+  await choose('Vectors');
   if (shots) await page.screenshot({ path: join(shots, 'phone-view.png') });
   const chosen = [await labels(), (await shown())[0]];
   await page.reload();

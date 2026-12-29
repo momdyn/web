@@ -1,6 +1,6 @@
 // A 3D file that is made the shape of a body, as in the phone apps: an STL, OBJ or GLB file is read and measured, and kept with a plain copy
 // of its triangles. Nothing in such a file is run, and nothing that it refers to is fetched.
-import { Mesh } from 'three';
+import { Mesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
@@ -22,13 +22,19 @@ export interface Imported {
   unit: number; // what the file is most likely in
 }
 
-/** A GLB file without its pictures and materials, of which only the shape is used. One that refers to other files is refused. */
-function shapeOnly(bytes: Uint8Array<ArrayBuffer>): ArrayBuffer {
+/** How a shape can be packed, which this page does not unpack */
+const COMPRESSIONS = ['KHR_draco_mesh_compression', 'EXT_meshopt_compression', 'KHR_meshopt_compression'];
+
+/** A GLB file without its pictures and materials, of which only the shape is used, with the matrices that its nodes are given by */
+function shapeOnly(bytes: Uint8Array<ArrayBuffer>): { glb: ArrayBuffer; matrices: (number[] | undefined)[] } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const length = bytes.length >= 20 ? view.getUint32(12, true) : -1;
   if (length < 0 || view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a || 20 + length > bytes.length) throw new Error('not a GLB file');
   const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length))) as Record<string, any>;
-  if ((json.buffers ?? []).some((buffer: { uri?: unknown }) => buffer.uri !== undefined)) throw new Error('refers to other files');
+  if ((json.extensionsRequired ?? []).some((name: string) => COMPRESSIONS.includes(name))) throw new FileError('The shape is compressed. Export it again without compression.');
+  if ((json.buffers ?? []).some((buffer: { uri?: unknown }) => typeof buffer.uri === 'string' && !buffer.uri.startsWith('data:'))) {
+    throw new FileError('A part of the model is in another file. Export it as one GLB file.');
+  }
   delete json.images;
   delete json.textures;
   delete json.samplers;
@@ -44,7 +50,23 @@ function shapeOnly(bytes: Uint8Array<ArrayBuffer>): ArrayBuffer {
   const header = new DataView(result.buffer);
   header.setUint32(8, result.length, true);
   header.setUint32(12, padded, true);
-  return result.buffer;
+  return { glb: result.buffer, matrices: (json.nodes ?? []).map((node: { matrix?: number[] }) => node.matrix) };
+}
+
+/**
+ * The scene of a GLB file. A node that is given by a matrix is placed by that matrix as it is, as the phone apps do: the loader takes it apart
+ * into a turn and a stretch, which loses a shear.
+ */
+async function sceneOf(bytes: Uint8Array<ArrayBuffer>): Promise<Object3D> {
+  const { glb, matrices } = shapeOnly(bytes);
+  const { scene, parser } = await new GLTFLoader().parseAsync(glb, '');
+  scene.traverse((object) => {
+    const matrix = matrices[parser.associations.get(object)?.nodes ?? -1];
+    if (!matrix) return;
+    object.matrix.fromArray(matrix);
+    object.matrixAutoUpdate = false;
+  });
+  return scene;
 }
 
 /** The corners of all the triangles of a file, where its own transforms put them */
@@ -52,7 +74,7 @@ async function cornersOf(extension: string, bytes: Uint8Array<ArrayBuffer>): Pro
   const buffer = bytes.slice().buffer;
   if (extension === 'stl') return new Float32Array(new STLLoader().parse(buffer).getAttribute('position').array);
   const root = extension === 'obj' ? new OBJLoader().parse(new TextDecoder().decode(bytes))
-    : (await new GLTFLoader().parseAsync(shapeOnly(bytes), '')).scene;
+    : await sceneOf(bytes);
   root.updateMatrixWorld(true);
   const parts: Float32Array[] = [];
   let total = 0;
@@ -62,6 +84,14 @@ async function cornersOf(extension: string, bytes: Uint8Array<ArrayBuffer>): Pro
     const position = geometry.getAttribute('position');
     const corners = new Float32Array(3 * position.count);
     for (let i = 0; i < position.count; i++) corners.set([position.getX(i), position.getY(i), position.getZ(i)], 3 * i);
+    // A mirrored part has its triangles facing inward: two corners of each change places
+    if (object.matrixWorld.determinant() < 0) {
+      for (let t = 0; t < corners.length; t += 9) {
+        const second = corners.slice(t + 3, t + 6);
+        corners.copyWithin(t + 3, t + 6, t + 9);
+        corners.set(second, t + 6);
+      }
+    }
     total += corners.length;
     if (total > 9 * MOST_TRIANGLES) throw new FileError(TOO_MANY);
     parts.push(corners);
