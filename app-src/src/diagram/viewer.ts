@@ -171,7 +171,9 @@ export class Viewer {
     const { clientWidth: width, clientHeight: height } = this.canvas;
     const taken: { x: number; y: number; width: number }[] = [];
     for (const { label, element } of this.labels) {
-      const at = this.options[label.kind] ? this.place(label) : null;
+      // (the name of what is not shown is not written either)
+      const isHidden = label.kind === 'names' && !this.parts[label.object!]?.object.visible;
+      const at = this.options[label.kind] && !isHidden ? this.place(label) : null;
       const seen = at?.project(this.camera);
       element.hidden = !seen || !(Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 && seen.z < 1);
       if (element.hidden) continue;
