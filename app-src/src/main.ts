@@ -18,6 +18,7 @@ import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
+import { csv, plotImages } from './plots/images';
 import { type Choice, CHOICES, loadOptions, saveOptions } from './diagram/options';
 import { MESH } from './editor/pages';
 import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, settingSections } from './editor/settings';
@@ -30,7 +31,7 @@ import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
 import { type Definition, examples, first, type Model } from './examples';
 import { readModel } from './files/modelFile';
-import { fileName, writeModel } from './files/writeModel';
+import { fileName, writeModel, writeZip } from './files/writeModel';
 import { FileError } from './files/zip';
 import { html } from './report/writing';
 import type { Plotted } from './plots/curves';
@@ -349,6 +350,7 @@ async function calculate(): Promise<void> {
     working('Simulating');
     const simulation = await engine.ask('simulate', {}, (part) => { if (!isStale()) working('Simulating', part); });
     if (isStale()) return;
+    results = { of: mine, simulation };
     playable(simulation, isRecorded);
     const stopped = endsEarly(simulation.times[simulation.times.length - 1] ?? 0, live.settings.time_duration);
     if (stopped) notice([$('notice-text').textContent, stopped].filter(Boolean).join(' '));
@@ -663,6 +665,14 @@ function download(file: Blob, name: string): void {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
+/** The last simulation, and of which opening of a model: what the files of results are made from */
+let results: { of: number; simulation: Plotted } | null = null;
+/** The results of the model as it is now */
+function resultsNow(): Plotted {
+  if (results?.of !== generation) throw new Error('The model has no finished simulation. Try again when it has one.');
+  return results.simulation;
+}
+
 function exportPage(): HTMLElement {
   const said = html('p', 'words');
   said.setAttribute('role', 'status');
@@ -690,6 +700,17 @@ function exportPage(): HTMLElement {
       if (engine.state.step !== 'ready') said.textContent = 'Waiting for Python';
       const name = fileName(nameOf(current), 'py');
       download(new Blob([await whenFree('script', { definition: edit().editor.definition })], { type: 'text/x-python' }), name);
+      return 'The file was downloaded.';
+    }),
+    choice('Simulation Data (CSV)', 'The coordinates, speeds and sensors at each time step, for a spreadsheet or a script.', async () => {
+      download(new Blob([csv(resultsNow())], { type: 'text/csv' }), fileName(`${nameOf(current)} simulation`, 'csv'));
+      return 'The file was downloaded.';
+    }),
+    choice('Plot Images', 'The plots as PNG pictures, one for each group of curves. More than one come together in a zip file.', async () => {
+      const images = await plotImages(resultsNow());
+      if (!images.length) return 'There are no curves to draw.';
+      if (images.length === 1) download(new Blob([images[0]![1]], { type: 'image/png' }), fileName(`${nameOf(current)} plots`, 'png'));
+      else download(new Blob([writeZip(images)], { type: 'application/zip' }), fileName(`${nameOf(current)} plots`, 'zip'));
       return 'The file was downloaded.';
     }), said);
 }

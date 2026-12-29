@@ -1,6 +1,6 @@
 // Opens the built app in Chromium, on a desktop and a phone size, and says how long it takes.
 //   npm run build && npm run e2e [folder for the screenshots]
-import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, normalize } from 'node:path';
@@ -1418,6 +1418,33 @@ async function checkTyped() {
   await context.close();
 }
 
+/** The results of a simulation are downloaded: the numbers, and the plots as pictures */
+async function checkResults() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Export');
+  const save = async (name) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), press(page, name)]);
+    return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
+  };
+  const data = await save('Simulation Data (CSV)');
+  assert.equal(data.name, 'Cart and Pendulum simulation.csv');
+  const lines = data.bytes.toString().trim().split('\n');
+  assert.equal(lines[0], 'Time [sec],h_{Cart}(t),θ_{Pin}(t),v_{Cart}(t),ω_{Pin}(t)');
+  assert.deepEqual(lines[1].split(',').map(Number), [0, 0.4, 0.2, 0, 0]);
+  assert.ok(lines.length > 100 && lines.every((line) => line.split(',').length === 5));
+  assert.equal(Number(lines.at(-1).split(',')[0]), 10);
+  const plots = await save('Plot Images');
+  assert.equal(plots.name, 'Cart and Pendulum plots.zip');
+  for (const name of ['Generalized Coordinates.png', 'Generalized Speeds.png']) assert.ok(plots.bytes.includes(name), name);
+  assert.ok(plots.bytes.includes(Buffer.from([0x89, 0x50, 0x4e, 0x47])));
+  if (shots) execFileSync('python3', ['-I', '-c', 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', (writeFileSync(join(shots, 'plots.zip'), plots.bytes), join(shots, 'plots.zip')), shots]);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** What the diagram shows and names is chosen in its menu, and kept */
 async function checkView() {
   const context = await browser.newContext({ ...phone, colorScheme: 'light' });
@@ -1931,7 +1958,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
