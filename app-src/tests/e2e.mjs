@@ -1606,9 +1606,9 @@ async function checkView() {
 async function checkHelp() {
   const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'light' });
   const { page, problems } = await open(context, await serve());
-  // At the right end of the bar, and the bar still fits
-  const [button, width] = await Promise.all([page.locator('#guide-open').boundingBox(), page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])]);
-  assert.ok(width[0] === width[1] && button.x + button.width > width[0] - 20, `${[button.x, ...width]}`);
+  // The panel's button is at the right end of the bar, with help just before it, and the bar still fits
+  const [panel, button, width] = await Promise.all([page.locator('#editor-toggle').boundingBox(), page.locator('#guide-open').boundingBox(), page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])]);
+  assert.ok(width[0] === width[1] && panel.x + panel.width > width[0] - 20 && button.x + button.width <= panel.x + 1, `${[button.x, panel.x, ...width]}`);
   // The name of the model has room to be read: what there is nothing of to undo takes none
   assert.ok((await page.locator('h1').boundingBox()).width > 140);
   assert.equal(await page.locator('header #undo').isVisible(), false);

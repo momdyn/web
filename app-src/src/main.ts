@@ -805,7 +805,7 @@ function describeEditor(): void {
   document.querySelector('main')!.inert = $('sidebar').inert = over;
   // Undo, redo and messages go where they can be reached: on the panel while it covers their places
   const history = [$('undo'), $('redo')];
-  if (over) $('editor-close').before(...history); else $('editor-toggle').before(...history);
+  if (over) $('editor-close').before(...history); else $('guide-open').before(...history); // (help, then the panel, stay at the end)
   history.forEach((button) => { button.hidden = over && hasForm; }); // (they wait for the form, and its title needs the room)
   (over ? $('editor') : $('messages')).append($('notice'));
   $('editor-toggle').setAttribute('aria-expanded', String(isOpen));
