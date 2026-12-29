@@ -35,6 +35,7 @@ page                                         web worker
   src/equations/   the equations of motion, as text
   src/editor/      the panel of the editor, its pages and forms
   src/report/      the other sections of the report, and its buttons
+  src/help/        the Help sheet: links to the website, and the documentation of the components
   src/files/       opens .mbdz and JSON
   src/engine/client.ts   <-- messages -->
 ```

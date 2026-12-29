@@ -1418,6 +1418,65 @@ async function checkTyped() {
   await context.close();
 }
 
+/** The help, from the end of the bar: links to the website, and the documentation of every kind of component, a page further in at a time */
+async function checkHelp() {
+  const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve());
+  // At the right end of the bar, and the bar still fits
+  const [button, width] = await Promise.all([page.locator('#guide-open').boundingBox(), page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])]);
+  assert.ok(width[0] === width[1] && button.x + button.width > width[0] - 20, `${[button.x, ...width]}`);
+  // The name of the model has room to be read: what there is nothing of to undo takes none
+  assert.ok((await page.locator('h1').boundingBox()).width > 140);
+  assert.equal(await page.locator('header #undo').isVisible(), false);
+  await press(page, 'Open help');
+  const sheet = page.locator('#guide');
+  const title = () => page.locator('#guide-title').textContent();
+  const rows = () => sheet.locator('.row').allInnerTexts();
+  await sheet.getByText('Getting started using MOMDYN').waitFor();
+  assert.deepEqual(await rows(), ['Documentation Site', 'Pendulum Tutorial', 'Oscillator Tutorial', 'Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']);
+  // The links open beside the app, to pages that the website has
+  const links = await sheet.locator('a.row').evaluateAll((all) => all.map((link) => [link.getAttribute('href'), link.target, link.rel]));
+  assert.deepEqual(links, ['../docs/', '../docs/tutorials/pendulum/', '../docs/tutorials/oscillator/'].map((href) => [href, '_blank', 'noopener']));
+  for (const [href] of links) assert.ok(existsSync(new URL(`${href.slice(3)}index.html`, new URL('../../', import.meta.url))), href);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-help.png') });
+  await press(page, 'Joints');
+  assert.equal(await title(), 'Joints');
+  assert.equal((await rows())[1], 'Revolute');
+  await press(page, 'Revolute');
+  await sheet.locator('.guide-text').getByText('parent', { exact: true }).waitFor();
+  assert.equal(await title(), 'Revolute');
+  assert.ok((await sheet.locator('.guide-text p').count()) > 5);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-help-revolute.png') });
+  await press(page, 'Back');
+  assert.equal(await title(), 'Joints');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.to), 'Revolute');
+  await press(page, 'Back');
+  assert.equal(await title(), 'Help');
+  // Every component of the groups says its help, but four sensors, for which the library has none yet
+  const without = [];
+  for (const group of ['Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']) {
+    await press(page, group);
+    for (const kind of await rows()) {
+      await press(page, kind);
+      await page.waitForFunction(() => document.querySelector('.guide-text').textContent !== 'Loading…');
+      if ((await sheet.locator('.guide-text').textContent()).includes('There is no help')) without.push(kind);
+      await press(page, 'Back');
+    }
+    await press(page, 'Back');
+  }
+  assert.deepEqual(without, ['Velocity Sensor', 'Accelerometer', 'DCM Sensor', 'Rate Gyro']);
+  // Closing, and opening again from the first page
+  await press(page, 'Loads');
+  await page.keyboard.press('Escape');
+  await sheet.getByText('External Force').waitFor({ state: 'hidden' });
+  await press(page, 'Open help');
+  assert.equal(await title(), 'Help');
+  await press(page, 'Close help');
+  await sheet.getByText('Getting started using MOMDYN').waitFor({ state: 'hidden' });
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** A new model: its settings are asked for, it is listed and opened, and can be built up to move */
 async function checkCreate() {
   const context = await browser.newContext({ ...phone, colorScheme: 'light' });
@@ -1551,11 +1610,10 @@ async function checkRows() {
   const height = () => page.locator('.fold').first().evaluate((fold) => fold.getBoundingClientRect().height);
   const title = page.locator('.card-title').first();
   const opened = await height();
-  await title.tap();
-  await page.waitForTimeout(100);
-  const between = await height();
-  assert.ok(between > 0 && between < opened, `${between} of ${opened}`);
-  await page.waitForTimeout(300);
+  // (looked at in the task of the press, as the moment that it takes is soon over)
+  const moving = await title.evaluate((button) => { button.click(); return button.closest('.kind').querySelector('.fold').getAnimations().map((animation) => animation.transitionProperty); });
+  assert.ok(opened > 0 && moving.includes('grid-template-rows'), `${moving}`);
+  await page.waitForTimeout(400);
   assert.equal(await height(), 0);
   assert.equal(await page.getByRole('button', { name: 'New Particle' }).isVisible(), false);
   await title.tap();
@@ -1837,7 +1895,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

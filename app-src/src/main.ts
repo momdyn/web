@@ -16,6 +16,7 @@ import { inWords, withoutShape } from './diagram/shapes';
 import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
+import { HelpSheet } from './help/sheet';
 import { MESH } from './editor/pages';
 import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, settingSections } from './editor/settings';
 import { EditorPanel } from './editor/panel';
@@ -673,11 +674,13 @@ function exportPage(): HTMLElement {
 const isUnsaved = () => [...edits.values()].some(({ editor, saved }) => editor.definition !== saved);
 addEventListener('beforeunload', (event) => { if (isUnsaved()) event.preventDefault(); });
 
+/** The documentation of a kind of component, to be read */
+const helpText = (doc: string) => helpBlocks(doc).map((block) => {
+  if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
+  return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
+});
 function showHelp(kind: string): void {
-  $('help-content').replaceChildren(...helpBlocks(library!.rules.help(kind) ?? '').map((block) => {
-    if (block.kind === 'argument') return html('p', '', html('b', '', block.name), ' ', ...(block.type ? [html('i', '', `(${block.type})`), ' '] : []), block.text);
-    return html(block.kind === 'heading' ? 'h3' : 'p', '', block.text);
-  }));
+  $('help-content').replaceChildren(...helpText(library!.rules.help(kind) ?? ''));
   $<WaDialog>('help').label = kind;
   $<WaDialog>('help').open = true;
 }
@@ -763,6 +766,20 @@ function askToDelete(name: string): Promise<boolean> {
     dialog.addEventListener('wa-after-hide', () => resolve(isSure), { once: true });
   });
 }
+
+// The help, at the right end of the bar
+const guide = $<WaDrawer>('guide');
+const helpSheet = new HelpSheet(guide, () => { guide.open = false; }, async (kind) => {
+  if (!canCalculate()) throw new Error(`This browser is too old to show this help. It needs ${OLDEST}, or newer.`);
+  const loaded = await loadRules().catch(() => { throw new Error('The help could not be loaded. Check the connection, and try again.'); });
+  const doc = loaded.rules.help(kind);
+  return doc === null ? null : helpText(doc);
+});
+setIcon($('guide-open'), 'help_outline');
+$('guide-open').addEventListener('click', () => {
+  helpSheet.reset();
+  guide.open = true;
+});
 
 // A new model: its settings are asked for first, in a sheet from the bottom, as on the phones
 const sheet = $<WaDrawer>('create');

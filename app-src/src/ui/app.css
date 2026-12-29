@@ -257,13 +257,31 @@ div.equation.whole-matrix { align-items: center; }
 @media (prefers-reduced-motion: reduce) { .card .chevron, .fold, .actions, .open > .actions { transition: none; } }
 .component small { -webkit-line-clamp: 4; white-space: pre-line; }
 .delete-component { margin-inline-end: auto; color: var(--md-sys-color-error); }
-#create { --size: min(640px, 90dvh); --spacing: 0; }
-#create::part(dialog) { inset-inline: 0; width: min(640px, 100%); margin-inline: auto; border-radius: 28px 28px 0 0; background: var(--md-sys-color-surface); }
-#create::part(body) { display: flex; flex-direction: column; overflow: hidden; }
+#create, #guide { --size: min(640px, 90dvh); --spacing: 0; }
+#create::part(dialog), #guide::part(dialog) { inset-inline: 0; width: min(640px, 100%); margin-inline: auto; border-radius: 28px 28px 0 0; background: var(--md-sys-color-surface); }
+#create::part(body), #guide::part(body) { display: flex; flex-direction: column; overflow: hidden; }
 .sheet-head { padding: 20px 24px 4px; color: var(--md-sys-color-primary); }
 .sheet-head h2 { margin: 0; font-size: 2rem; font-weight: 400; }
 .sheet-head p { margin: 4px 0 0; font-size: .875rem; font-weight: 500; }
 #create-form { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+/* On a narrow phone the name of the model keeps its room: nothing to undo or redo takes none, and the buttons are closer */
+@media (max-width: 419.98px) {
+  header .icon-button { width: 40px; flex: none; }
+  header:has(#undo:disabled):has(#redo:disabled) :is(#undo, #redo) { display: none; }
+}
+/* The help: a bar with the way back and the title, over a page that scrolls */
+.guide-head { display: flex; align-items: center; gap: 8px; padding: 12px 8px 4px; }
+.guide-head h2 { margin: 0; font-size: 1.375rem; font-weight: 400; }
+#guide-page { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+#guide-page h3 { margin: 16px 16px 8px; font-size: .875rem; font-weight: 500; color: var(--md-sys-color-primary); }
+#guide-page .card { margin-top: 8px; }
+#guide-page a.row { box-sizing: border-box; color: inherit; text-decoration: none; cursor: pointer; }
+#guide-page .row > :nth-last-child(2) { flex: 1; min-width: 0; }
+#guide-page .row .end { color: var(--md-sys-color-on-surface-variant); }
+#guide-page li.plain + li.plain::before { inset-inline-start: 16px; }
+.guide-intro { margin: 0 16px; font-size: 1rem; font-weight: 500; }
+.guide-text { padding: 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.guide-text h3 { margin: 16px 0 8px !important; }
 #delete::part(dialog) { max-width: min(400px, calc(100vw - 32px)); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
 #delete h2 { margin: 0 0 12px; font-size: 1.5rem; font-weight: 400; line-height: 2rem; overflow-wrap: anywhere; }
 #delete p { margin: 0; color: var(--md-sys-color-on-surface-variant); }

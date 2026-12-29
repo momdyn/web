@@ -12,8 +12,8 @@
   <meta name="theme-color" content="#fff8f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#191212" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="./assets/favicon-CdteaPEY.png" type="image/png">
-  <script type="module" crossorigin src="./assets/index-BUIN56OO.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-UqFbDpAe.css">
+  <script type="module" crossorigin src="./assets/index-Dqcq4--I.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Izym9Y4Z.css">
 </head>
 <body>
   <div id="app">
@@ -48,6 +48,7 @@
         <button id="undo" class="icon-button" type="button" aria-label="Undo" title="Undo" disabled></button>
         <button id="redo" class="icon-button" type="button" aria-label="Redo" title="Redo" disabled></button>
         <button id="editor-toggle" class="icon-button" type="button" aria-label="Edit the model" title="Edit the model" aria-expanded="false" aria-controls="editor"></button>
+        <button id="guide-open" class="icon-button" type="button" aria-label="Open help" title="Open help" aria-haspopup="dialog"></button>
       </header>
       <div id="content">
         <section id="diagram-page" role="tabpanel" aria-labelledby="diagram-tab">
@@ -147,6 +148,13 @@
   <wa-drawer id="create" placement="bottom" light-dismiss without-header label="Create a New Model">
     <div class="sheet-head"><h2>Create</h2><p>Specify settings for a new model</p></div>
     <div id="create-form"></div>
+  </wa-drawer>
+  <wa-drawer id="guide" placement="bottom" light-dismiss without-header label="Help">
+    <div class="guide-head">
+      <button id="guide-back" class="icon-button" type="button"></button>
+      <h2 id="guide-title" tabindex="-1">Help</h2>
+    </div>
+    <div id="guide-page"></div>
   </wa-drawer>
   <wa-dialog id="delete" without-header light-dismiss label="Delete">
     <h2 id="delete-title"></h2>
