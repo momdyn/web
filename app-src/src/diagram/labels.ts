@@ -50,6 +50,15 @@ export function sequencesOf(components: { type: string; args: object }[]): Map<s
   return found;
 }
 
+/** The size of a factor as it is written before a symbol: nothing for one */
+const times = (factor: number) => (Math.abs(factor) === 1 ? '' : String(Number(Math.abs(factor).toPrecision(4))));
+
+/** A sum of coordinates, each with its sign and factor: `q_1 - 2q_2` */
+const sumOf = (terms: [number, number][], coordinates: string[]) => terms.map(([i, factor], n) => {
+  const sign = factor < 0 ? (n ? ' - ' : '-') : n ? ' + ' : '';
+  return sign + times(factor) + (coordinates[i] ?? '').replace(/\(t\)$/, '');
+}).join('');
+
 export function labelsOf(scene: SceneDescription, sequences = new Map<string, { sequence: string; start: number[] }>()): { labels: Label[]; arcs: Arc[] } {
   const labels: Label[] = [];
   const arcs: Arc[] = [];
@@ -76,8 +85,8 @@ export function labelsOf(scene: SceneDescription, sequences = new Map<string, { 
       if (!terms.length) return;
       const [[index, factor] = [0, 1]] = terms;
       const one = coordinate(index);
-      const times = Math.abs(factor) === 1 ? '' : String(Number(Math.abs(factor).toPrecision(4)));
-      add(turn, count++, terms.length === 1 ? { base: times + one.base, sub: one.sub } : { base: terms.map(([i]) => (scene.coordinates[i] ?? '').replace('(t)', '')).join(' + '), sub: '' });
+      // (of one coordinate the way that the arc goes says the sign)
+      add(turn, count++, terms.length === 1 ? { base: times(factor) + one.base, sub: one.sub } : { base: sumOf(terms, scene.coordinates), sub: '' });
       terms.forEach(([i]) => written.add(i));
     });
   });
