@@ -657,8 +657,8 @@ def main():
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(SRC / rel, dest)
 
-    # sitemap: the home page, the legal pages and every docs page
-    entries = [(SITE + "/", TODAY), (SITE + "/privacy.html", git_date(ROOT / "privacy.html")), (SITE + "/terms.html", git_date(ROOT / "terms.html"))]
+    # sitemap: the home page, the web app, the legal pages and every docs page
+    entries = [(SITE + "/", TODAY), (SITE + "/app/", git_date(ROOT / "app/index.html")), (SITE + "/privacy.html", git_date(ROOT / "privacy.html")), (SITE + "/terms.html", git_date(ROOT / "terms.html"))]
     entries += [(SITE + url(p), git_date(SRC / f"{p}.rst")) for p in ids]
     body = "".join(f"  <url>\n    <loc>{u}</loc>\n    <lastmod>{d}</lastmod>\n  </url>\n" for u, d in entries)
     (ROOT / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "</urlset>\n")
