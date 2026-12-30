@@ -1539,6 +1539,74 @@ async function checkPick() {
   await context.close();
 }
 
+/** A spring can have a load of one's own in place of the spring: added, changed, emptied, and taken back */
+async function checkCustomLoad() {
+  const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'dark', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  await press(page, 'Edit the model');
+  await press(page, 'Loads');
+  const field = page.locator('.form [data-key="custom_load"]');
+  // What the field holds is read back from the form, and the motion is that of the load: the last position of the cart
+  const held = async () => {
+    await edit(page, 'Spring');
+    const value = await page.getByLabel('Custom load').inputValue();
+    await press(page, 'Cancel');
+    return value;
+  };
+  const motion = async () => {
+    await step(page, 'done');
+    await press(page, 'Export');
+    const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Simulation Data (CSV)')]);
+    const last = readFileSync(await file.path()).toString().trim().split('\n').at(-1).split(',').map(Number)[1];
+    await press(page, 'Back');
+    await press(page, 'Loads');
+    return last;
+  };
+  await press(page, 'Back');
+  const free = await motion();
+  await edit(page, 'Spring');
+  assert.equal(await page.getByLabel('Custom load').inputValue(), '');
+  // Wide enough to read an expression, and the reason for a refusal is in the form, beside it
+  assert.ok((await field.boundingBox()).width > 200);
+  await field.fill('10*sin(t)');
+  await press(page, 'Done');
+  await page.locator('.refusal').filter({ hasText: /./ }).waitFor();
+  assert.equal(await page.locator('.form').count(), 1);
+  // (and the field stays in view above it)
+  const [box, foot] = await Promise.all([field.boundingBox(), page.locator('.form-foot').boundingBox()]);
+  assert.ok(box.y + box.height <= foot.y, `${box.y + box.height} is under ${foot.y}`);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-custom-refused.png') });
+  await field.fill('10*sin(t)*R.x');
+  if (shots) await page.screenshot({ path: join(shots, 'phone-custom-load.png') });
+  await press(page, 'Done');
+  await page.locator('.form').waitFor({ state: 'detached' });
+  assert.equal(await held(), '10*sin(t)*R.x');
+  await press(page, 'Back');
+  const pushed = await motion();
+  assert.ok(Math.abs(pushed - free) > 0.01, `${pushed} is as ${free}`);
+  await edit(page, 'Spring');
+  await field.fill('5*R.x');
+  await press(page, 'Done');
+  await page.locator('.form').waitFor({ state: 'detached' });
+  assert.equal(await held(), '5*R.x');
+  await edit(page, 'Spring');
+  await field.fill('');
+  await press(page, 'Done');
+  await page.locator('.form').waitFor({ state: 'detached' });
+  assert.equal(await held(), '');
+  await press(page, 'Back');
+  assert.ok(Math.abs(await motion() - free) < 1e-6);
+  await page.locator('#editor #undo').click();
+  assert.equal(await held(), '5*R.x');
+  // Its help says what the field is
+  await press(page, 'Help on Translational Spring');
+  await page.locator('#help-content').getByText('custom_load', { exact: true }).waitFor();
+  await step(page, 'done');
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** The results of a simulation are downloaded: the numbers, and the plots as pictures */
 async function checkResults() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light', acceptDownloads: true });
@@ -1641,7 +1709,7 @@ async function checkHelp() {
   assert.equal(await page.evaluate(() => document.activeElement.dataset.to), 'Revolute');
   await press(page, 'Back');
   assert.equal(await title(), 'Help');
-  // Every component of the groups says its help, but four sensors, for which the library has none yet
+  // Every component of the groups has its help
   const without = [];
   for (const group of ['Classic', 'Joints', 'Bodies', 'Loads', 'Sensors']) {
     await press(page, group);
@@ -1653,7 +1721,7 @@ async function checkHelp() {
     }
     await press(page, 'Back');
   }
-  assert.deepEqual(without, ['Velocity Sensor', 'Accelerometer', 'DCM Sensor', 'Rate Gyro']);
+  assert.deepEqual(without, []);
   // Closing, and opening again from the first page
   await press(page, 'Loads');
   await page.keyboard.press('Escape');
@@ -2016,6 +2084,7 @@ async function checkDownloads() {
   await edit(page, 'A');
   await page.getByLabel('Initial position').fill('1');
   await press(page, 'Done');
+  await page.locator('.form').waitFor({ state: 'detached' });
   await page.locator('#editor-back').click();
   await press(page, 'Export');
   const wedgeAgain = await save('Save File');
@@ -2032,7 +2101,7 @@ async function checkDownloads() {
   assert.equal(await page.getByRole('button', { name: /^Help on/ }).count(), 8);
   await page.locator('#editor-back').click();
   await press(page, 'Sensors');
-  assert.deepEqual(await page.getByRole('button', { name: /^Help on/ }).evaluateAll((all) => all.map((b) => b.title)), ['Help on Position Sensor']);
+  assert.deepEqual(await page.getByRole('button', { name: /^Help on/ }).evaluateAll((all) => all.map((b) => b.title)), ['Position Sensor', 'Velocity Sensor', 'Accelerometer', 'DCM Sensor', 'Rate Gyro'].map((kind) => `Help on ${kind}`));
   await page.locator('#editor-back').click();
   await press(page, 'Classic');
   await press(page, 'Help on Frame');
@@ -2084,7 +2153,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

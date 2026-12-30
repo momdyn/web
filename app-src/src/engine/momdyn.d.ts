@@ -82,6 +82,11 @@ export const rules: {
     bodyColors(): { name: string; hex: string }[];
     /** What the form of the settings offers. Any tolerance can be used, and these are the usual ones. */
     settingChoices(): { gravity_method: string[]; gravity_direction: string[]; integration_method: string[]; tol: number[] };
+    /**
+     * The numbers of a simulation as a CSV file, the same as in the other apps: `Time [sec],q(t),...`, the states, then the sensors. A value that is not
+     * finite is `nan`, `inf`, or `-inf`. It needs no Python, so it can be called on the page with what a worker gave.
+     */
+    csv(simulation: Pick<Simulation, 'times' | 'states' | 'names'> & Partial<Pick<Simulation, 'sensors' | 'sensorNames'>>): string;
     schemaVersion(): number;
     /** What is probably not meant in a model, in words for the user */
     warnings(definition: Definition): string[];

@@ -169,6 +169,8 @@ const js_code = {
     'com.badeyedea.momdyn.engine.release_$external_fun' : (_this, p0) => _this.release(p0),
     'com.badeyedea.momdyn.engine.error_$external_fun' : (_this, ) => _this.error(),
     'com.badeyedea.momdyn.rules.__callJsClosure_((Double)->Unit)' : (f, p0) => f(p0),
+    'com.badeyedea.momdyn.rules.length' : (array) => array.length,
+    'com.badeyedea.momdyn.rules.at' : (array, index) => array[index],
     'com.badeyedea.momdyn.rules.array' : (size) => new Float64Array(size),
     'com.badeyedea.momdyn.rules.put' : (array, index, value) => { array[index] = value; },
     'com.badeyedea.momdyn.rules.result' : (info, times, states, sensors) => ({ info, times, states, sensors })

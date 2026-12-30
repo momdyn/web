@@ -35,6 +35,12 @@ export const rules = {
     optionTitle: (component, key, value) => ask('optionTitle', { component, key, value }).title,
     bodyColors: () => ask('bodyColors').colors,
     settingChoices: () => ask('settingChoices').choices,
+    csv: ({ times, states, names, sensors = [], sensorNames = [] }) => {
+        if (states.length !== times.length * names.length || sensors.length !== times.length * sensorNames.length) {
+            throw new MomdynError({ kind: 'badRequest', message: 'The simulation has not a value for each name at each time' });
+        }
+        return kotlin.csv(JSON.stringify([...names, ...sensorNames]), names.length, times, states, sensors);
+    },
     schemaVersion: () => ask('schemaVersion').schemaVersion,
     warnings: (definition) => ask('warnings', { definition: text(definition) }).warnings,
 };

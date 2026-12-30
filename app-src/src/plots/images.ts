@@ -1,23 +1,5 @@
-// The results of a simulation as files: the numbers as CSV, as the phone apps write them, and the plots as pictures.
+// The plots of a simulation as pictures.
 import { axis, axisEnds, type CurveSet, curveSets, extent, nameParts, type Plotted, pointsToDraw, valueAt } from './curves';
-
-/** A field of a CSV file. Names come from models: none may split its field, or be taken for a formula by a spreadsheet. */
-const field = (text: string) => {
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-};
-
-/** Time, then the coordinates, the speeds, and the sensors */
-export function csv({ times, states, names, sensors = [], sensorNames = [] }: Plotted): string {
-  const lines = [['Time [sec]', ...names, ...sensorNames].map(field).join(',')];
-  for (let i = 0; i < times.length; i++) {
-    const row = [times[i]!];
-    for (let j = 0; j < names.length; j++) row.push(states[i * names.length + j]!);
-    for (let j = 0; j < sensorNames.length; j++) row.push(sensors[i * sensorNames.length + j]!);
-    lines.push(row.join(','));
-  }
-  return `${lines.join('\n')}\n`;
-}
 
 // The colors of the light theme, as a picture goes onto a white page
 const COLORS = ['#257de0', '#d95a14', '#009478', '#b57900', '#d9568c', '#008a17', '#6a4ce2', '#d93a3c'];

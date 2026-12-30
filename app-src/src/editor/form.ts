@@ -52,6 +52,7 @@ export class ComponentForm implements FormPage {
   private pause = 0;
   private isOver = false;
   private isTouched = false;
+  private typedIn = ''; // the field that was changed last
   private extra: ReturnType<NonNullable<FormHost['extra']>> | null = null;
 
   /** [name]: of the component that is edited, or null for a new one. The settings are a form without either. */
@@ -97,6 +98,16 @@ export class ComponentForm implements FormPage {
     // been completed within the pause.
     this.refusal.classList.toggle('hint', !this.isTouched);
     this.finishing.classList.toggle('unready', reason !== null);
+    if (reason !== null && this.isTouched) this.uncover();
+  }
+
+  /** The reason takes room at the foot: the field that it is about is kept in view above it */
+  private uncover(): void {
+    const field = this.inputs.get(this.typedIn);
+    const foot = this.refusal.parentElement;
+    if (!field?.isConnected || !foot) return;
+    field.style.scrollMarginBottom = `${foot.offsetHeight + 8}px`;
+    field.scrollIntoView({ block: 'nearest' });
   }
 
   private get values(): Arguments { return changedValues(this.opened, this.texts); }
@@ -122,6 +133,7 @@ export class ComponentForm implements FormPage {
     if (this.texts.get(key) === text) return;
     this.texts.set(key, text);
     this.isTouched = true;
+    this.typedIn = key;
     // Attached to something else, a component is where that is until the user says otherwise
     if (key === 'parent' && this.texts.has('point')) {
       this.texts.set('point', '');
