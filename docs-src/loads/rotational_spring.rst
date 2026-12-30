@@ -24,6 +24,7 @@ Units are shown in SI (m, kg, s, N, rad). MOMDYN does not enforce units, so any 
    second_frame_key | str | 'inertial' | — | Key for the second frame.
    k | numeric | 0 | N·m/rad | Spring stiffness constant.
    c | numeric | 0 | N·m·s/rad | Damping constant.
+   equilibrium | numeric | 0 | rad | Equilibrium angle, for frames that differ by a rotation about one axis (x, y, or z)
 
 Equations
 ---------
@@ -32,9 +33,9 @@ Magnitude of the attractive moment about the axis of relative rotation:
 
 .. math::
 
-   M = k\,\theta + c\,\dot{\theta}
+   M = k\,(\theta - e) + c\,\dot{\theta}
 
-Here θ is the angle between the two frames and θ̇ is their relative angular speed.
+Here θ is the angle between the two frames, e is the equilibrium angle and θ̇ is the relative angular speed of the frames.
 
 .. math::
 
@@ -43,7 +44,8 @@ Here θ is the angle between the two frames and θ̇ is their relative angular s
 Sign conventions & notes
 ------------------------
 
-* There is no separate equilibrium angle: the spring is relaxed when the two frames are aligned (θ = 0).
+* The spring is relaxed at the equilibrium angle e, which is 0 by default: the two frames are then aligned.
+* An equilibrium angle other than 0 needs frames that differ by a rotation about one axis: x, y or z.
 * ``ref_point_key`` only sets where the spring is drawn. It does not change the physics.
 
 Related
