@@ -18,7 +18,7 @@ import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
-import { csv, plotImages } from './plots/images';
+import { plotImages } from './plots/images';
 import type { Imported } from './mesh/import';
 import { MeshSection, newMeshTexts } from './mesh/section';
 import { importedFiles, importedShapes, keepMesh } from './mesh/store';
@@ -29,7 +29,7 @@ import { endsEarly, mechanics, inFormWords, settingFields, settingProblem, setti
 import { EditorPanel } from './editor/panel';
 import { Engine, EngineError } from './engine/client';
 import type { EngineState, RequestName, Requests } from './engine/protocol';
-import type { Change, Editor } from './engine/momdyn';
+import type { Change, Editor, Simulation } from './engine/momdyn';
 import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
@@ -702,9 +702,9 @@ function download(file: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 /** The last simulation, and of which opening of a model: what the files of results are made from */
-let results: { of: number; simulation: Plotted } | null = null;
+let results: { of: number; simulation: Simulation } | null = null;
 /** The results of the model as it is now */
-function resultsNow(): Plotted {
+function resultsNow(): Simulation {
   if (results?.of !== generation) throw new Error('The model has no finished simulation. Try again when it has one.');
   return results.simulation;
 }
@@ -739,7 +739,8 @@ function exportPage(): HTMLElement {
       return 'The file was downloaded.';
     }),
     choice('Simulation Data (CSV)', 'The coordinates, speeds and sensors at each time step, for a spreadsheet or a script.', async () => {
-      download(new Blob([csv(resultsNow())], { type: 'text/csv' }), fileName(`${nameOf(current)} simulation`, 'csv'));
+      const { rules } = await loadRules(); // (the library writes it, the same in every app)
+      download(new Blob([rules.csv(resultsNow())], { type: 'text/csv' }), fileName(`${nameOf(current)} simulation`, 'csv'));
       return 'The file was downloaded.';
     }),
     choice('Plot Images', 'The plots as PNG pictures, one for each group of curves. More than one come together in a zip file.', async () => {

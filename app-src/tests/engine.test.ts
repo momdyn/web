@@ -119,6 +119,26 @@ it('a model without a duration is simulated for the time that the page takes as 
   expect(endsEarly(duration * 0.99, undefined)).not.toBeNull();
 });
 
+it('a frame named R moves a model as a frame with another name does', () => {
+  // (R is also what the fixed frame is called: a model from before that was refused can have a frame of its own named so)
+  const states = (name: string) => new momdyn.Mechanism({ schema: 2, settings: { gravity_method: 'Uniform', gravity_constant: 9.81, gravity_direction: '-Y', time_duration: 1 }, components: [
+    { type: 'frame', args: { name, ref_frame: 'inertial', rotation_method: 'Body', rotation_sequence: 'XYZ', first_angle: 0.4 } },
+    { type: 'frame', args: { name: 'G', ref_frame: 'inertial', rotation_method: 'Axis', angle: 0.5, axis: `${name}.y` } },
+    { type: 'revolute_joint', args: { name: 'A', parent: 'G', axis: '+Z', dof: [{ initial: 0.7 }] } },
+    { type: 'rigid_translation', args: { name: 'T', parent: 'A', x: 1 } },
+    { type: 'particle', args: { name: 'P', mass: 1, parent: 'T' } },
+  ] }).simulate().states;
+  const [named, other] = [states('R'), states('F')];
+  expect(named.length).toBeGreaterThan(20);
+  expect(Math.abs(named.at(-2)! - 0.7)).toBeGreaterThan(0.1); // (it moved)
+  named.forEach((value, i) => expect(value).toBeCloseTo(other[i]!, 8));
+});
+
+it('writes a simulation as CSV, the same as the other apps', () => {
+  const simulation = { times: new Float64Array([0, 0.5]), states: new Float64Array([1, NaN, Infinity, -Infinity]), names: ['q(t)', '=a,b'], sensors: new Float64Array([2, 1 / 3]), sensorNames: ['r_{P}.x'] };
+  expect(momdyn.rules.csv(simulation)).toBe('Time [sec],q(t),"\'=a,b",r_{P}.x\n0,1,nan,2\n0.5,inf,-inf,0.3333333333333333\n');
+});
+
 describe('the report of the examples', () => {
   it.each(examples)('has everything that the library says, without a loss: %s', (name) => {
     const text = readFileSync(new URL(`../src/examples/${name}.json`, import.meta.url), 'utf8');

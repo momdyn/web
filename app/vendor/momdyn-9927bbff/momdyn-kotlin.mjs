@@ -78,7 +78,8 @@ export { wasmMemory as memory }
 export const {
     call,
     usePyodide,
-    simulate
+    simulate,
+    csv
 } = exports
 
 setWasmExports(wasmExports);
