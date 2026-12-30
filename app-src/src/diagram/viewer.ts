@@ -2,10 +2,12 @@
 import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type MeshStandardMaterial, PerspectiveCamera, Quaternion, Raycaster, Scene, Sphere, Spherical, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Triangles } from '../files/stl';
-import { formula } from '../equations/formula';
+import { ArcShape, middleOf, type Pose, poseOf } from './arcs';
+import { type Arc, type Label, labelsOf, sequencesOf } from './labels';
+import { place } from './layout';
 import { cornersOf, framing } from './framing';
-import { Kinematics, type ObjectItem, type Placement, type SceneDescription, upward } from './kinematics';
-import { isDrawn, type Label, labelsOf, loadOptions, type ViewOptions } from './options';
+import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
+import { isDrawn, loadOptions, type ViewOptions } from './options';
 import { put, shape } from './shapes';
 
 const VIEW = new Vector3(0.5, 0.35, 1).normalize(); // from the side and a little above, as in the phone apps
@@ -25,8 +27,12 @@ export class Viewer {
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
 
   private options: ViewOptions = loadOptions();
-  private placement: Placement | null = null;
-  private labels: { label: Label; element: HTMLElement }[] = [];
+  private labels: { label: Label; element: HTMLElement; offset?: { x: number; y: number } }[] = [];
+  private arcs: { arc: Arc; shape: ArcShape; pose: Pose | null }[] = [];
+  private readonly sides = new Map<string, number>(); // the side of its anchor that each label is on
+  private size = 1; // the approximate size of the model
+  private ink = '#000000';
+  private drawn = 0; // when the last picture was made
   private readonly written = document.createElement('div'); // the labels, over the picture
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -95,6 +101,11 @@ export class Viewer {
 
   setBackground(color: string): void {
     this.scene.background = new Color(color);
+    // The text is white on a dark ground, and black on a light one, and so are the arcs
+    const { r, g, b } = new Color(color);
+    this.ink = r + g + b < 0.6 ? '#ffffff' : '#000000';
+    this.written.style.color = this.ink;
+    for (const { shape } of this.arcs) shape.color = this.ink;
     this.redraw();
   }
 
@@ -106,7 +117,7 @@ export class Viewer {
   }
 
   /** Shows a model. [keepsView] leaves the camera where it is, for a model that was shown already. */
-  show(description: SceneDescription, approximateSize: unknown, gravity: string | undefined, meshes?: Map<string, Triangles>, keepsView = false): void {
+  show(description: SceneDescription, approximateSize: unknown, gravity: string | undefined, meshes?: Map<string, Triangles>, keepsView = false, components: { type: string; args: object }[] = []): void {
     const kinematics = new Kinematics(description);
     const scale = typeof approximateSize === 'number' && approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
     this.clear();
@@ -117,12 +128,22 @@ export class Viewer {
       return { item, object, corners: box.isEmpty() ? [] : cornersOf(box) };
     });
     this.model.add(...this.parts.map(({ object }) => object));
-    this.labels = labelsOf(description).map((label) => {
+    const { labels, arcs } = labelsOf(description, sequencesOf(components));
+    this.size = scale;
+    this.arcs = arcs.map((arc) => {
+      const drawing = new ArcShape();
+      drawing.color = this.ink;
+      this.model.add(drawing.object);
+      return { arc, shape: drawing, pose: null };
+    });
+    this.labels = labels.map((label) => {
       const element = document.createElement('span');
-      element.className = `math ${label.kind}`;
-      element.append(formula(label.text)); // (names come from models, and are only ever text)
+      element.className = label.kinds.join(' ');
+      element.textContent = label.text.base; // (names come from models, and are only ever text)
+      if (label.text.sub) element.append(Object.assign(document.createElement('sub'), { textContent: label.text.sub }));
       return { label, element };
     });
+    this.sides.clear();
     this.written.replaceChildren(...this.labels.map(({ element }) => element));
     this.applyOptions();
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
@@ -141,8 +162,9 @@ export class Viewer {
   move(q: ArrayLike<number>): void {
     if (!this.kinematics) return;
     const placement = this.kinematics.place(q);
-    this.placement = placement;
     for (const { item, object } of this.parts) put(object, item, this.kinematics, placement);
+    for (const each of this.arcs) each.pose = poseOf(each.arc, this.kinematics.scene, placement, q);
+    this.showArcs();
     this.redraw();
   }
 
@@ -154,35 +176,57 @@ export class Viewer {
 
   private applyOptions(): void {
     for (const { item, object } of this.parts) object.visible = isDrawn(item, this.options);
+    this.showArcs();
   }
 
-  /** Where a label is, in the world: at an object, half way along one that is a line, or half way between two points */
-  private place({ object, point }: Label): Vector3 | null {
-    if (object !== undefined) {
-      const part = this.parts[object];
-      return part ? part.object.localToWorld(new Vector3(part.item.kind === 'vector' || part.item.kind === 'spring' ? 0.5 : 0, 0, 0)) : null;
+  private showArcs(): void {
+    for (const { arc, shape: drawing, pose } of this.arcs) {
+      drawing.object.visible = this.options.coordinates && pose !== null;
+      if (pose) drawing.show(pose, this.size * arc.size);
     }
-    const middle = this.placement?.position(point![0]).clone().add(this.placement.position(point![1])).multiplyScalar(0.5);
-    return middle ? this.model.localToWorld(middle) : null;
   }
 
   /** Puts each label beside what it names, where that is seen */
   private write(): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    const taken: { x: number; y: number; width: number }[] = [];
-    for (const { label, element } of this.labels) {
-      // (the name of what is not shown is not written either)
-      const isHidden = label.kind === 'names' && !this.parts[label.object!]?.object.visible;
-      const at = this.options[label.kind] && !isHidden ? this.place(label) : null;
+    const shown = [];
+    for (const each of this.labels) {
+      const at = each.label.kinds.some((kind) => this.options[kind]) ? this.anchor(each.label) : null;
       const seen = at?.project(this.camera);
-      element.hidden = !seen || !(Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 && seen.z < 1);
-      if (element.hidden) continue;
-      // One that would be over another goes below it: much is at the same place in a diagram
-      const spot = { x: ((seen!.x + 1) / 2) * width, y: ((1 - seen!.y) / 2) * height, width: element.offsetWidth };
-      while (taken.some((other) => Math.abs(other.y - spot.y) < 17 && spot.x < other.x + other.width && other.x < spot.x + spot.width)) spot.y += 17;
-      taken.push(spot);
-      element.style.translate = `${spot.x}px ${spot.y}px`;
+      each.element.hidden = !seen || !(Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 && seen.z < 1);
+      if (each.element.hidden) each.offset = undefined;
+      else shown.push({ each, x: ((seen!.x + 1) / 2) * width, y: ((1 - seen!.y) / 2) * height });
     }
+    const centers = place(shown.map(({ each, x, y }) => ({ id: each.label.id, x, y, width: each.element.offsetWidth, height: each.element.offsetHeight })), this.sides);
+    // A label that changes sides glides there: most of the way in a tenth of a second
+    const now = performance.now();
+    const step = this.controls.enableDamping ? 1 - Math.exp(-Math.min((now - this.drawn) / 1000, 0.1) / 0.05) : 1;
+    this.drawn = now;
+    let isMoving = false;
+    for (const { each, x, y } of shown) {
+      const center = centers.get(each.label.id)!;
+      const target = { x: center.x - x, y: center.y - y };
+      const offset = each.offset ?? target;
+      each.offset = { x: offset.x + step * (target.x - offset.x), y: offset.y + step * (target.y - offset.y) };
+      isMoving ||= Math.hypot(target.x - each.offset.x, target.y - each.offset.y) > 0.5;
+      each.element.dataset.at = `${x} ${y}`;
+      each.element.style.translate = `${x + each.offset.x - each.element.offsetWidth / 2}px ${y + each.offset.y - each.element.offsetHeight / 2}px`;
+    }
+    if (isMoving) this.redraw();
+  }
+
+  /** What a label is beside, in the world: the end of an axis, half way along a line or an arc, or where an object is. Null if that is not shown. */
+  private anchor({ object, arc, along }: Label): Vector3 | null {
+    if (arc !== undefined) {
+      const { arc: of, pose } = this.arcs[arc]!;
+      return pose ? this.model.localToWorld(middleOf(pose, this.size * of.size)) : null;
+    }
+    const part = this.parts[object!];
+    if (!part?.object.visible) return null;
+    const at = new Vector3();
+    if (along !== undefined) at.setComponent(along, this.size * (part.item.point == null ? 0.4 : 0.3));
+    else if (part.item.kind === 'vector' || part.item.kind === 'spring') at.x = 0.5;
+    return part.object.localToWorld(at);
   }
 
   /** Points around everything that is drawn, where it is now */
@@ -278,16 +322,17 @@ export class Viewer {
   }
 
   clear(): void {
-    this.model.traverse((object) => {
+    this.parts.forEach((part) => part.object.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.geometry.dispose();
       if (object.material.map instanceof Texture) object.material.map.dispose();
       object.material.dispose();
-    });
+    }));
     this.model.clear();
     this.parts = [];
     this.labels = [];
-    this.placement = null;
+    for (const { shape: drawing } of this.arcs) drawing.dispose();
+    this.arcs = [];
     this.written.replaceChildren();
     this.kinematics = null;
     this.redraw();
