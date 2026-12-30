@@ -2,7 +2,7 @@
 
 The sources of https://momdyn.dc-engineer.com/app/. The built app is in `../app/`, which GitHub Pages serves as it is, so both are committed. Do not edit `../app/` by hand.
 
-The app is a preview. It is not linked from the website, not in the sitemap, and has a `noindex` tag, until it is ready to be found.
+The app is a preview, and search engines may find it: the home page links to it, and the sitemap of the website has it.
 
 ## Build
 
