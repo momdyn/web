@@ -303,7 +303,7 @@ function showScene(scene: SceneDescription, keepsView = false): void {
   const { settings } = live;
   canvas.setAttribute('aria-label', inWords(scene.objects));
   const meshes = new Map([...importedShapes, ...(current.meshes ?? [])]);
-  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView);
+  viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView, live.components);
   const boxes = withoutShape(scene.objects, meshes);
   if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
 }

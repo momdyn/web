@@ -9,7 +9,8 @@ a { color: var(--md-sys-color-primary); }
 #diagram:focus-visible { outline-offset: -3px; }
 /* The labels of the diagram, over its picture */
 .labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.labels > span { position: absolute; top: 0; left: 0; margin: -1.5em 0 0 4px; white-space: nowrap; line-height: 1.2; font-size: 1rem; text-shadow: 0 0 3px var(--diagram), 0 0 3px var(--diagram), 0 0 3px var(--diagram); }
+.labels > span { position: absolute; top: 0; left: 0; padding: 0 .12em; border-radius: .2em; white-space: nowrap; line-height: 1.25; font: italic 1.0625rem/1.25 'Times New Roman', 'Liberation Serif', Tinos, serif; background: color-mix(in srgb, var(--diagram) 60%, transparent); }
+.labels sub { font-size: .68em; line-height: 0; vertical-align: -.3em; margin-inline-start: .06em; }
 /* The card of what was tapped, over the foot of the diagram */
 #picked { position: absolute; z-index: 1; inset: auto 16px calc(var(--covered, var(--bar)) + 8px) 16px; max-width: 480px; margin-inline: auto; padding: 8px; border-radius: var(--md-sys-shape-corner-large); background: var(--md-sys-color-surface-container-high); box-shadow: 0 2px 12px rgb(0 0 0 / .25); }
 .picked-head { display: flex; align-items: center; gap: 4px; }

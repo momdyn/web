@@ -1491,7 +1491,7 @@ async function checkPick() {
   // Where a part is drawn is read from its label
   const at = async (label) => page.locator('.labels > span').filter({ hasText: new RegExp(`^${label}$`) }).evaluate((span) => {
     const box = document.getElementById('diagram').getBoundingClientRect();
-    const [x, y] = span.style.translate.split(' ').map(parseFloat);
+    const [x, y] = span.dataset.at.split(' ').map(Number); // (what the label is beside)
     return [box.left + x, box.top + y];
   });
   await press(page, 'View options');
