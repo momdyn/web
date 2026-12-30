@@ -28,6 +28,20 @@ describe('the labels of the diagram', () => {
     expect(of('springs')).toEqual(['c_x']);
   });
 
+  it('writes the signs and factors of an angle of several coordinates', () => {
+    const angle = (...q: [number, number][]) => ({ c: 0, q });
+    const scene = (first: ReturnType<typeof angle>): SceneDescription => ({
+      schema: 1, coordinates: ['q1(t)', 'q2(t)'], initial: [0, 0], warnings: [], points: [], vectors: [],
+      frames: [{ key: 'E', parent: 'inertial', method: 'Body', order: 'ZYX', angles: [first, 0, 0] }],
+      objects: [{ kind: 'frame', key: 'Frame.E', frame: 'E', point: 'origin' }],
+    });
+    const written = (...q: [number, number][]) => labelsOf(scene(angle(...q))).labels.find((label) => label.arc === 0)!.text.base;
+    expect(written([0, 1], [1, -2])).toBe('q1 - 2q2');
+    expect(written([0, -1], [1, 0.5])).toBe('-q1 + 0.5q2');
+    expect(written([0, 1], [1, 1])).toBe('q1 + q2');
+    expect(written([0, -2])).toBe('2q1'); // (one coordinate: the arc goes the other way)
+  });
+
   it('takes the turns about fixed axes in the other order, and finds the angles of a quaternion', () => {
     expect(turnsOf({ key: 'A', parent: 'inertial', method: 'Space', order: 'xyz', angles: [1, 2, 3] })).toEqual([{ axis: 'Z', angle: 3 }, { axis: 'Y', angle: 2 }, { axis: 'X', angle: 1 }]);
     for (const sequence of ['XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX', 'XYX', 'XZX', 'YXY', 'YZY', 'ZXZ', 'ZYZ']) {
