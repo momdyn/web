@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pieces, sentencePieces } from '../src/equations/formula';
-import { bodyBlocks, loadBlocks, wordsOf } from '../src/report/describe';
+import { bodyBlocks, loadBlocks, wordsOf, wordsOf } from '../src/report/describe';
 import { currentSection } from '../src/report/sections';
 
 const marked = (parts: { text: string; place: string }[]) => parts.map(({ text, place }) => (place === 'line' ? text : `<${place}>${text}</${place}>`)).join('');
@@ -26,6 +26,14 @@ it('the section that is read is the last one whose title has reached the top', (
   expect(currentSection([-880, 48, 900])).toBe(1);
   expect(currentSection([-880, 49, 900])).toBe(0);
   expect(currentSection([-1900, -900, 0])).toBe(2);
+});
+
+describe('the words of a model', () => {
+  it('are the names of its components, and not those of its symbols', () => {
+    const named = (type: string, name: string) => ({ type, args: { name } });
+    const words = wordsOf({ schema: 2, settings: {}, components: [named('revolute_joint', 'M_1'), named('body_box', 'gyro_frame'), named('param', 'm_1'), named('coord', 'gyro_frame_q'), named('vector', 'o_m_1')] });
+    expect([words.has('M_1'), words.has('gyro_frame'), words.has('m_1'), words.has('o_m_1'), words.has('gyro_frame_q')]).toEqual([true, true, false, false, false]);
+  });
 });
 
 describe('bodies and loads', () => {

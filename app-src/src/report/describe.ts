@@ -135,7 +135,9 @@ export function loadBlocks({ joint_loads: joints, user_loads: users }: Parts['lo
  * The library makes the names of points and unit vectors from them in lowercase.
  */
 export function wordsOf(definition: Definition): Set<string> {
-  const names = definition.components.filter(({ type }) => !['param', 'coord', 'speed', 'vector'].includes(type)).map(({ args }) => (args as { name?: unknown }).name)
-    .filter((name): name is string => typeof name === 'string');
-  return new Set(names.flatMap((name) => [name, name.toLowerCase(), `o_${name.toLowerCase()}`, `b_${name.toLowerCase()}`, `O_${name}`, `o_${name}`, `B_${name}`, `b_${name}`]));
+  const named = (areSymbols: boolean) => definition.components.filter(({ type }) => ['param', 'coord', 'speed', 'vector'].includes(type) === areSymbols)
+    .map(({ args }) => (args as { name?: unknown }).name).filter((name): name is string => typeof name === 'string');
+  const words = new Set(named(false).flatMap((name) => [name, name.toLowerCase(), `o_${name.toLowerCase()}`, `b_${name.toLowerCase()}`, `O_${name}`, `o_${name}`, `B_${name}`, `b_${name}`]));
+  for (const symbol of named(true)) words.delete(symbol); // (a parameter m_1 is one, also beside a joint M_1)
+  return words;
 }
