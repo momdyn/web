@@ -1,17 +1,21 @@
 // The 3D view: it draws only when something has changed, so a still diagram costs nothing.
-import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type MeshStandardMaterial, PerspectiveCamera, Quaternion, Raycaster, Scene, Sphere, Spherical, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type Material, MeshStandardMaterial, type Object3D, PerspectiveCamera, PMREMGenerator, Quaternion, Raycaster, Scene, Sphere, Spherical, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Triangles } from '../files/stl';
+import { drawAs, undraw } from './drawing';
+import { chosenColor } from '../mesh/color';
 import { ArcShape, middleOf, type Pose, poseOf } from './arcs';
 import { type Arc, type Label, labelsOf, sequencesOf } from './labels';
 import { place } from './layout';
 import { cornersOf, framing } from './framing';
 import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
-import { isDrawn, loadOptions, type ViewOptions } from './options';
-import { put, shape } from './shapes';
+import { isDrawn, loadOptions, nameOfKey, type ViewOptions } from './options';
+import { colorOf, put, shape } from './shapes';
 
 const VIEW = new Vector3(0.5, 0.35, 1).normalize(); // from the side and a little above, as in the phone apps
 const FIELD_OF_VIEW = 40;
+const FLAT = 6; // of a drawing, which is nearly flat
 
 export class Viewer {
   private readonly renderer: WebGLRenderer;
@@ -27,6 +31,10 @@ export class Viewer {
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
 
   private options: ViewOptions = loadOptions();
+  private looks = new Map<string, Object3D>(); // the shapes of mesh files with their own materials, by their names
+  private chosen = new Map<string, string>(); // the color that was chosen for a mesh body, by its name. Without one, a file has its own.
+  private environment: Texture | null = null; // what metal mirrors
+  private selected: string[] = [];
   private labels: { label: Label; element: HTMLElement; offset?: { x: number; y: number } }[] = [];
   private arcs: { arc: Arc; shape: ArcShape; pose: Pose | null }[] = [];
   private readonly sides = new Map<string, number>(); // the side of its anchor that each label is on
@@ -39,6 +47,7 @@ export class Viewer {
     this.written.className = 'labels';
     this.written.setAttribute('aria-hidden', 'true');
     canvas.after(this.written);
+    this.camera.fov = this.fieldOfView; // (as the style that was chosen last has it)
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     const sun = new DirectionalLight('#ffffff', 2.2);
     sun.position.set(2, 5, 4);
@@ -88,13 +97,15 @@ export class Viewer {
     return [...new Set([...hits, ...near].map(({ item }) => item.key))];
   }
 
-  /** Lights up the objects with these keys */
+  /** Lights up the objects with these keys. In a drawing their lines change color instead. */
   highlight(keys: string[]): void {
+    this.selected = keys;
     for (const { item, object } of this.parts) {
       object.traverse((each) => {
-        if (each instanceof Mesh) (each.material as MeshStandardMaterial).emissive.set(keys.includes(item.key) ? '#7a6a20' : '#000000');
+        if (each instanceof Mesh && each.material instanceof MeshStandardMaterial) each.material.emissive.set(keys.includes(item.key) ? '#7a6a20' : '#000000');
       });
     }
+    this.draws();
     this.canvas.dataset.highlighted = keys.join('|');
     this.redraw();
   }
@@ -106,6 +117,7 @@ export class Viewer {
     this.ink = r + g + b < 0.6 ? '#ffffff' : '#000000';
     this.written.style.color = this.ink;
     for (const { shape } of this.arcs) shape.color = this.ink;
+    this.draws();
     this.redraw();
   }
 
@@ -122,6 +134,12 @@ export class Viewer {
     const scale = typeof approximateSize === 'number' && approximateSize > 0 && approximateSize < Infinity ? approximateSize : 1;
     this.clear();
     this.kinematics = kinematics;
+    this.selected = [];
+    this.chosen = new Map(components.flatMap(({ type, args }) => {
+      const { name, color: said } = args as { name?: string; color?: string };
+      const color = chosenColor(said);
+      return type === 'body_mesh' && name && color ? [[name, color] as const] : [];
+    }));
     this.parts = description.objects.map((item) => {
       const object = shape(item, scale, meshes);
       const box = new Box3().setFromObject(object);
@@ -145,6 +163,7 @@ export class Viewer {
     });
     this.sides.clear();
     this.written.replaceChildren(...this.labels.map(({ element }) => element));
+    this.dress(this.looks);
     this.applyOptions();
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
     this.reach = [];
@@ -168,14 +187,82 @@ export class Viewer {
     this.redraw();
   }
 
+  /** Gives the bodies of mesh files the materials of their files, when those have been read */
+  dress(looks: Map<string, Object3D>): void {
+    this.looks = looks;
+    let isDressed = false;
+    for (const { item, object } of this.parts) {
+      const look = item.kind === 'mesh' ? looks.get(item.asset ?? '') : undefined;
+      if (!look || object.userData.isDressed) continue;
+      undraw(object);
+      const plain = object.children[0];
+      if (plain instanceof Mesh) { plain.geometry.dispose(); (plain.material as Material).dispose(); }
+      const copy = look.clone();
+      const color = this.chosen.get(nameOfKey(item.key));
+      copy.traverse((each) => { if (each instanceof Mesh) each.material = this.mirroring(each.material as Material, color); });
+      copy.scale.multiplyScalar(typeof item.scale === 'number' && item.scale > 0 ? item.scale : 1);
+      object.clear();
+      object.add(new Group().add(copy));
+      object.userData.isDressed = isDressed = true;
+    }
+    if (isDressed) {
+      this.applyOptions();
+      this.highlight(this.selected);
+    }
+  }
+
+  /** A copy of a material of a file, which has a room to mirror: without one, metal is dull or black. A [color] that was chosen takes the place of its own. */
+  private mirroring(material: Material, color?: string): Material {
+    this.environment ??= new PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    const copy = material.clone();
+    if (copy instanceof MeshStandardMaterial) {
+      copy.envMap = this.environment;
+      copy.envMapIntensity = 0.6; // (the lights of the diagram are there too)
+      if (color) {
+        copy.color.set(colorOf(color));
+        copy.map = null;
+        copy.vertexColors = false;
+      }
+    }
+    return copy;
+  }
+
+  private draws(): void {
+    const paper = this.scene.background instanceof Color ? this.scene.background : new Color('#ffffff');
+    const size = new Vector2(this.canvas.clientWidth || 1, this.canvas.clientHeight || 1);
+    for (const { item, object } of this.parts) {
+      const isBody = ['particle', 'box', 'cylinder', 'cone', 'general', 'mesh'].includes(item.kind);
+      drawAs(object, this.options.drawing, isBody, { paper, ink: new Color(this.ink), size, isSelected: this.selected.includes(item.key), ...(isBody && !object.userData.isDressed && { color: new Color(colorOf(item.color)) }) });
+    }
+  }
+
+  private get fieldOfView(): number { return this.options.drawing ? FLAT : FIELD_OF_VIEW; }
+
+  /** A drawing is seen from far with a narrow view, so that the model looks as large as before */
+  private aim(): void {
+    const fov = this.fieldOfView;
+    if (this.camera.fov === fov) return;
+    const times = Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360);
+    this.camera.position.sub(this.controls.target).multiplyScalar(times).add(this.controls.target);
+    this.camera.fov = fov;
+    this.camera.near *= times;
+    this.camera.far *= times;
+    this.controls.minDistance *= times;
+    this.controls.maxDistance *= times;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+  }
+
   setOptions(options: ViewOptions): void {
     this.options = options;
+    this.aim();
     this.applyOptions();
     this.redraw();
   }
 
   private applyOptions(): void {
     for (const { item, object } of this.parts) object.visible = isDrawn(item, this.options);
+    this.draws();
     this.showArcs();
   }
 
@@ -249,7 +336,7 @@ export class Viewer {
   showEverything(): void {
     const points = [...this.reach, ...this.corners()];
     if (!points.length) return;
-    const { target, distance } = framing(points, VIEW, (FIELD_OF_VIEW * Math.PI) / 360, this.camera.aspect);
+    const { target, distance } = framing(points, VIEW, (this.fieldOfView * Math.PI) / 360, this.camera.aspect);
     if (!(distance > 0 && distance < Infinity)) return;
     this.controls.target.copy(target);
     this.camera.position.copy(target).addScaledVector(VIEW, distance);
@@ -298,6 +385,7 @@ export class Viewer {
     if (!width || !height) return; // (it is hidden, and is drawn when it is shown again)
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
+    if (this.options.drawing) this.draws();
     // The camera sees the part that is free, and a strip below it
     this.camera.setViewOffset(width, Math.max(height - this.inset, height / 4), 0, 0, width, height);
     if (this.kinematics && this.follows) this.showEverything();
@@ -318,15 +406,19 @@ export class Viewer {
     this.renderer.render(this.scene, this.camera);
     this.write();
     this.canvas.dataset.shown = String(this.parts.filter(({ object }) => object.visible).length);
+    this.canvas.dataset.dressed = String(this.parts.filter(({ object }) => object.userData.isDressed).length); // (bodies with the materials of their files)
+    this.canvas.dataset.fov = String(this.camera.fov);
     this.canvas.dataset.objects = String(this.parts.length); // (says what is in the picture, for the tests)
   }
 
   clear(): void {
+    this.parts.forEach((part) => undraw(part.object));
     this.parts.forEach((part) => part.object.traverse((object) => {
       if (!(object instanceof Mesh)) return;
       object.geometry.dispose();
-      if (object.material.map instanceof Texture) object.material.map.dispose();
-      object.material.dispose();
+      const material = object.material as Material & { map?: unknown };
+      if (material.map instanceof Texture) material.map.dispose();
+      material.dispose();
     }));
     this.model.clear();
     this.parts = [];
