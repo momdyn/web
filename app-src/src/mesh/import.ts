@@ -20,7 +20,6 @@ export interface Imported {
   triangles: Triangles;
   properties: Properties;
   unit: number; // what the file is most likely in
-  hasMaterials: boolean; // colors and finishes of its own, which it is drawn with
 }
 
 /** The corners of all the triangles of a file, where its own transforms put them */
@@ -73,9 +72,8 @@ export async function importMesh(filename: string, bytes: Uint8Array<ArrayBuffer
   if (!['stl', 'obj', 'glb'].includes(extension)) throw new FileError('Choose an STL, OBJ, or GLB file.');
   if (bytes.length > MOST_BYTES) throw new FileError(`The file is larger than ${MOST_BYTES >> 20} MB. Simplify the shape, or use smaller textures.`);
   let corners: Float32Array;
-  let hasMaterials = false;
   try {
-    if (extension === 'glb') hasMaterials = (await sceneOf(bytes, true)).materials > 0;
+    if (extension === 'glb') await sceneOf(bytes, true); // (refused now, and not when it is drawn)
     corners = await cornersOf(extension, bytes);
   } catch (error) {
     console.warn(error);
@@ -91,5 +89,5 @@ export async function importMesh(filename: string, bytes: Uint8Array<ArrayBuffer
   const plain = isPlain ? asset : `${await sha256(copy)}.stl`;
   const triangles = readSTL(copy);
   if (!triangles) throw new FileError(`${filename} has no surface to make a body of.`);
-  return { filename, asset, plain, files: isPlain ? [[asset, bytes]] : [[asset, bytes], [plain, copy]], triangles, properties, unit: extension === 'glb' ? 1 : 0.001, hasMaterials };
+  return { filename, asset, plain, files: isPlain ? [[asset, bytes]] : [[asset, bytes], [plain, copy]], triangles, properties, unit: extension === 'glb' ? 1 : 0.001 };
 }

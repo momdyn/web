@@ -1,5 +1,7 @@
-import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Texture, Vector2, Vector3 } from 'three';
+import type { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { describe, expect, it } from 'vitest';
+import { drawAs } from '../src/diagram/drawing';
 import { cornersOf, framing } from '../src/diagram/framing';
 import { type FrameItem, Kinematics, type SceneDescription, upward } from '../src/diagram/kinematics';
 import { coordinatesAt } from '../src/diagram/player';
@@ -114,5 +116,19 @@ describe('the recorded example', () => {
       const placed = kinematics.place(coordinatesAt(simulation, time));
       expect(placed.position('tip').distanceTo(placed.position('cart'))).toBeCloseTo(1, 9);
     }
+  });
+});
+
+describe('drawing style', () => {
+  const [paper, ink, gold] = [new Color('#ffffff'), new Color('#000000'), new Color('#b08000')];
+  const lineColor = (map: Texture | null, chosen?: Color) => {
+    const surface = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: gold, map }));
+    drawAs(new Group().add(surface), true, true, { paper, ink, size: new Vector2(100, 100), isSelected: false, color: chosen });
+    return (surface.children[0] as LineSegments2).material.color.getHexString();
+  };
+  it('has lines in the color of a part, of the text for a part with a picture, and of a chosen color', () => {
+    expect(lineColor(null)).toBe(gold.getHexString());
+    expect(lineColor(new Texture())).toBe(ink.getHexString());
+    expect(lineColor(new Texture(), new Color('#ff0000'))).toBe('ff0000');
   });
 });

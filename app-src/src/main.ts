@@ -20,7 +20,7 @@ import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
 import { plotImages } from './plots/images';
 import type { Object3D } from 'three';
-import { NONE, shownColor } from './mesh/color';
+import { hasOwnMaterials, NONE, shownColor } from './mesh/color';
 import type { Imported } from './mesh/import';
 import { MeshSection, newMeshTexts } from './mesh/section';
 import { importedFiles, importedShapes, keepMesh } from './mesh/store';
@@ -646,7 +646,7 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   // The body of a file with materials of its own can have no color of the model's: it then has those of the file, as also when none is said
   const body = kind === MESH && name !== null ? live.components.find(({ type, args }) => type === 'body_mesh' && (args as { name?: string }).name === name) : undefined;
   const given = body?.args as { color?: string; mesh?: { asset?: string } } | undefined;
-  const hasOwn = file ? file.hasMaterials : Boolean(looks.get(given?.mesh?.asset ?? ''));
+  const hasOwn = hasOwnMaterials(file ? file.asset : given?.mesh?.asset);
   const instead = given ? shownColor(given.color, hasOwn) : null;
   if (instead) fields.forEach((field) => { if (field.key === 'color') field.text = instead; });
   return new ComponentForm(kind, name, {

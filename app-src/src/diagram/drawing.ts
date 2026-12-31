@@ -44,7 +44,7 @@ function linesOf(geometry: BufferGeometry) {
   return found;
 }
 
-interface Drawn { surface: Mesh; lit: Material | Material[]; flat: MeshBasicMaterial; lines: LineSegments2 | null; outline: Mesh<BufferGeometry, ShaderMaterial> | null; color: Color }
+interface Drawn { surface: Mesh; lit: Material | Material[]; flat: MeshBasicMaterial; lines: LineSegments2 | null; outline: Mesh<BufferGeometry, ShaderMaterial> | null; color: Color; isTextured: boolean }
 const drawn = new WeakMap<Mesh, Drawn>();
 
 /** [color]: that of a body, which its lines have, whatever it is lit with */
@@ -64,8 +64,8 @@ export function drawAs(group: Group, isDrawing: boolean, isBody: boolean, { pape
     }
     if (!mine) {
       const lit = surface.material;
-      const first = (Array.isArray(lit) ? lit[0]! : lit) as Material & { color?: Color; map?: unknown };
-      mine = { surface, lit, color: first.color?.clone() ?? ink.clone(), lines: null, outline: null,
+      const first = (Array.isArray(lit) ? lit[0]! : lit) as Material & { color?: Color; map?: { isCanvasTexture?: boolean } | null };
+      mine = { surface, lit, color: first.color?.clone() ?? ink.clone(), isTextured: Boolean(first.map && !first.map.isCanvasTexture), lines: null, outline: null,
         flat: new MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: (first as Material).side }) };
       if (isBody) {
         const { edges, smooth } = linesOf(surface.geometry);
@@ -79,9 +79,9 @@ export function drawAs(group: Group, isDrawing: boolean, isBody: boolean, { pape
       }
       drawn.set(surface, mine);
     }
-    // Its own color, or that of the text where it would not show on the paper
+    // Its own color, or that of the text where it has a picture for a color, or would not show on the paper
     const own = color ?? mine.color;
-    const isLost = Math.abs(own.r - paper.r) + Math.abs(own.g - paper.g) + Math.abs(own.b - paper.b) < 0.15;
+    const isLost = (!color && mine.isTextured) || Math.abs(own.r - paper.r) + Math.abs(own.g - paper.g) + Math.abs(own.b - paper.b) < 0.15;
     const line = isSelected ? new Color(own.getHexString() === 'ff9800' ? ink : '#ff9800') : isLost ? ink : own;
     surface.material = mine.flat;
     // (the pattern of a center of mass keeps its quarters; what is not a body is a line itself)
