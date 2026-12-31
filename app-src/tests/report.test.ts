@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pieces, sentencePieces } from '../src/equations/formula';
-import { bodyBlocks, loadBlocks, wordsOf, wordsOf } from '../src/report/describe';
+import { bodyBlocks, loadBlocks, wordsOf } from '../src/report/describe';
 import { currentSection } from '../src/report/sections';
 
 const marked = (parts: { text: string; place: string }[]) => parts.map(({ text, place }) => (place === 'line' ? text : `<${place}>${text}</${place}>`)).join('');
