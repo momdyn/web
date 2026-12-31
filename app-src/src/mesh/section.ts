@@ -43,6 +43,7 @@ export function newMeshTexts(file: Imported, taken: string[]): Record<string, st
   const isSolid = file.properties.watertight && file.properties.volume > 0;
   return {
     name, density: '1000', mass_source: isSolid ? 'density' : 'explicit', ...fileTexts(file, file.unit),
+    ...(file.hasMaterials && { color: 'None' }), // (it starts with its own colors)
     ...(isSolid ? {} : massFields(file.properties, file.unit, 1000)),
   };
 }

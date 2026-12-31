@@ -13,7 +13,7 @@ const COLORS = new Map(Object.entries({
   'Lime': '#cddc39', 'Yellow': '#ffeb3b', 'Amber': '#ffc107', 'Orange': '#ff9800', 'Deep Orange': '#ff5722', 'Brown': '#795548',
   'Gray': '#9e9e9e', 'Blue Gray': '#607d8b', 'White': '#ffffff', 'Black': '#000000',
 }));
-const colorOf = (name: string | null | undefined) => COLORS.get(name ?? '') ?? COLORS.get('Green')!;
+export const colorOf = (name: string | null | undefined) => COLORS.get(name ?? '') ?? COLORS.get('Green')!;
 const material = (color: string) => new MeshStandardMaterial({ color, roughness: 0.4, metalness: 0 });
 /** A size that can be drawn: a model may have one that is zero, negative, or not a number */
 const size = (value: number | null | undefined) => (typeof value === 'number' && value > 1e-6 && value < Infinity ? value : 1e-6);

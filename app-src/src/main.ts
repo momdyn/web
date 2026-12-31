@@ -19,6 +19,7 @@ import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
 import { plotImages } from './plots/images';
+import type { Object3D } from 'three';
 import type { Imported } from './mesh/import';
 import { MeshSection, newMeshTexts } from './mesh/section';
 import { importedFiles, importedShapes, keepMesh } from './mesh/store';
@@ -34,9 +35,9 @@ import { EquationsPanel } from './equations/panel';
 import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
 import { type Definition, examples, first, type Model } from './examples';
-import { readModel } from './files/modelFile';
+import { LIMITS, readModel, sha256 } from './files/modelFile';
 import { fileName, writeModel, writeZip } from './files/writeModel';
-import { FileError } from './files/zip';
+import { FileError, Zip } from './files/zip';
 import { html } from './report/writing';
 import type { Plotted } from './plots/curves';
 import { PlotsPanel } from './plots/panel';
@@ -146,24 +147,29 @@ $('view').addEventListener('wa-select', (event) => {
   const { value } = (event as CustomEvent<{ item: WaDropdownItem }>).detail.item;
   if (value === 'everything') return viewer?.showEverything();
   if (value === 'in' || value === 'out') return viewer?.zoom(value === 'in' ? 0.75 : 1 / 0.75);
-  // One of what is shown or labeled. The menu stays, for the next one.
+  // The style, or one of what is shown or labeled. The menu stays, for the next one.
   event.preventDefault();
-  options = { ...options, [value]: !options[value as Choice] };
+  const isStyle = value === 'solid' || value === 'drawing';
+  options = { ...options, ...(isStyle ? { drawing: value === 'drawing' } : { [value as Choice]: !options[value as Choice] }) };
   saveOptions(options);
   describeOptions();
   viewer?.setOptions(options);
 });
 let options = loadOptions();
 function describeOptions(): void {
-  $('view').querySelectorAll<WaDropdownItem>('wa-dropdown-item').forEach((item) => { if (Object.hasOwn(options, item.value)) item.checked = options[item.value as Choice]; });
+  $('view').querySelectorAll<WaDropdownItem>('wa-dropdown-item').forEach((item) => {
+    if (item.value === 'solid' || item.value === 'drawing') item.checked = options.drawing === (item.value === 'drawing');
+    else if (Object.hasOwn(options, item.value)) item.checked = options[item.value as Choice];
+  });
 }
-for (const [group, choices] of Object.entries(CHOICES)) {
+const menuGroups = { Style: [['solid', 'Solid'], ['drawing', 'Drawing']], ...CHOICES } as const;
+for (const [group, choices] of Object.entries(menuGroups)) {
   $('view').append(document.createElement('wa-divider'), html('h3', 'menu-title', group), ...choices.map(([key, title]) => {
     const item = document.createElement('wa-dropdown-item') as WaDropdownItem;
     item.type = 'checkbox';
     item.value = key;
     item.textContent = title;
-    item.checked = options[key];
+    item.checked = key === 'solid' || key === 'drawing' ? options.drawing === (key === 'drawing') : options[key];
     return item;
   }));
 }
@@ -304,8 +310,31 @@ function showScene(scene: SceneDescription, keepsView = false): void {
   canvas.setAttribute('aria-label', inWords(scene.objects));
   const meshes = new Map([...importedShapes, ...(current.meshes ?? [])]);
   viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView, live.components);
+  void readLooks(scene);
   const boxes = withoutShape(scene.objects, meshes);
   if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
+}
+
+/** How the bodies of mesh files look, by the names of the files: those with materials of their own. Null for one that has none, or cannot be read. */
+const looks = new Map<string, Object3D | null>();
+async function readLooks(scene: SceneDescription): Promise<void> {
+  const names = new Set(scene.objects.flatMap((item) => (item.kind === 'mesh' && item.asset?.endsWith('.glb') && !looks.has(item.asset) ? [item.asset] : [])));
+  if (!names.size) return;
+  const { archive } = current;
+  for (const name of names) {
+    try {
+      // The file that was imported here, or the one in the file that the model was opened from
+      const bytes = importedFiles.get(name) ?? (archive ? await new Zip(archive, LIMITS.unpacked).read(`assets/${name}`, LIMITS.mesh) : null);
+      if (!bytes || `${await sha256(bytes)}.glb` !== name) continue;
+      const { sceneOf } = await import('./mesh/glb'); // (the loader is fetched when there is such a file)
+      const { scene: shape, materials } = await sceneOf(bytes, true);
+      looks.set(name, materials ? shape : null); // (without materials it has the color of the body)
+    } catch (error) {
+      console.warn(error);
+      looks.set(name, null);
+    }
+  }
+  viewer?.dress(new Map([...looks].flatMap(([name, shape]) => (shape ? [[name, shape] as const] : []))));
 }
 
 function playable(simulation: Plotted, goesOn = false): void {
@@ -613,6 +642,11 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   editor.beginSession();
   describeHistory();
   const file = kind === MESH && name === null ? chosenMesh : null;
+  // The body of a file with materials of its own can have no color of the model's: it then has those of the file, as also when none is said
+  const body = kind === MESH && name !== null ? live.components.find(({ type, args }) => type === 'body_mesh' && (args as { name?: string }).name === name) : undefined;
+  const given = body?.args as { color?: string; mesh?: { asset?: string } } | undefined;
+  const hasOwn = file ? file.hasMaterials : Boolean(looks.get(given?.mesh?.asset ?? ''));
+  if (hasOwn && given && given.color === undefined) fields.forEach((field) => { if (field.key === 'color') field.text = 'None'; });
   return new ComponentForm(kind, name, {
     ...(file && { preset: newMeshTexts(file, (rules.pickerNames(definition, 'all_parents') ?? []).concat(rules.rows(definition, MESH, keys).map((row) => row.name))) }),
     ...(kind === MESH && { extra: (texts) => new MeshSection(texts, chooseMeshFile) }),
@@ -620,7 +654,7 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
     sections: (texts) => rules.formSections(kind, texts),
     names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
     speedChoices,
-    colors: () => rules.bodyColors(),
+    colors: () => [...(hasOwn ? [{ name: 'None', hex: 'transparent' }] : []), ...rules.bodyColors()],
     optionTitle: (key, value) => rules.optionTitle(kind, key, value),
     apply: (values) => change(() => name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
     checked: checkedChange,

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createGzip } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mbdz, sha256, wedge, wedgeModel } from './archives.mjs';
+import { mbdz, ring, sha256, wedge, wedgeModel } from './archives.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const site = fileURLToPath(new URL('../../', import.meta.url));
@@ -1539,6 +1539,58 @@ async function checkPick() {
   await context.close();
 }
 
+/** A GLB file is drawn with its own materials, also after it is saved and opened; and the diagram can be a drawing, with lines on paper */
+async function checkStyles() {
+  const context = await browser.newContext({ ...phone, colorScheme: 'dark', acceptDownloads: true });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const dressed = (count) => page.waitForFunction((n) => document.getElementById('diagram').dataset.dressed === n, String(count));
+  // The middle of the picture, to tell one look from another
+  const picture = () => page.locator('#diagram').screenshot();
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), add(page, 'Rigid Body Mesh')]);
+  await chooser.setFiles({ name: 'ring.glb', mimeType: '', buffer: ring() });
+  await page.locator('.mesh-shape').waitFor();
+  await page.locator('.mesh-unit select').selectOption({ label: 'Centimeters' });
+  await page.locator('.form [data-key="parent"]').selectOption('Pin');
+  await press(page, 'Done');
+  await step(page, 'done');
+  await dressed(1);
+  await press(page, 'Back');
+  await press(page, 'Export');
+  const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Save File')]);
+  const saved = readFileSync(await download.path());
+  await press(page, 'Close the panel');
+  await page.waitForTimeout(500);
+  if (shots) await page.screenshot({ path: join(shots, 'phone-metal.png') });
+  const solid = await picture();
+  const choose = async (name) => {
+    await press(page, 'View options');
+    await page.getByRole('menuitemcheckbox', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+  };
+  await choose('Drawing');
+  if (shots) await page.screenshot({ path: join(shots, 'phone-drawing.png') });
+  assert.ok(!(await picture()).equals(solid));
+  // A part can still be tapped, and the style is kept, with the model that is opened again
+  await page.reload();
+  await step(page, 'done');
+  await page.locator('#file').setInputFiles({ name: 'ring.mbdz', mimeType: '', buffer: saved });
+  await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
+  await step(page, 'done');
+  await dressed(1);
+  assert.equal(await page.locator('#diagram').getAttribute('data-fov'), '6'); // (and the model is not seen small, from far)
+  await press(page, 'View options');
+  assert.equal(await page.getByRole('menuitemcheckbox', { name: 'Drawing', exact: true }).evaluate((item) => item.checked), true);
+  await page.keyboard.press('Escape');
+  await choose('Solid');
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
 /** A spring can have a load of one's own in place of the spring: added, changed, emptied, and taken back */
 async function checkCustomLoad() {
   const context = await browser.newContext({ ...phone, viewport: { width: 320, height: 640 }, colorScheme: 'dark', acceptDownloads: true });
@@ -1651,7 +1703,7 @@ async function checkView() {
   assert.equal(all, objects);
   await press(page, 'View options');
   assert.deepEqual(await page.locator('#view wa-dropdown-item[type=checkbox]').evaluateAll((items) => items.map((item) => `${item.textContent}${item.checked ? '+' : ''}`)),
-    ['Points+', 'Vectors+', 'Frames+', 'Coordinates+', 'Names', 'Masses', 'Springs and dampers']);
+    ['Solid+', 'Drawing', 'Points+', 'Vectors+', 'Frames+', 'Coordinates+', 'Names', 'Masses', 'Springs and dampers']);
   await choose('Masses');
   await choose('Springs and dampers'); // (the menu stays for the next one)
   assert.deepEqual(await labels(), ['hCart', 'mBob', 'mCar', 'mRod', 'ks.Spring', 'θPin'].sort());
@@ -2153,7 +2205,7 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+const checks = [checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

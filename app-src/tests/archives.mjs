@@ -79,3 +79,35 @@ export function wedgeModel(name = `${sha256(wedge())}.stl`) {
     ],
   };
 }
+
+/** A GLB file of a ring about z, of gold, with a radius of 10 and a thickness of 2 */
+export function ring() {
+  const [around, across] = [48, 16];
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  for (let i = 0; i < around; i++) for (let j = 0; j < across; j++) {
+    const [a, b] = [(2 * Math.PI * i) / around, (2 * Math.PI * j) / across];
+    normals.push(Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b));
+    positions.push((10 + 2 * Math.cos(b)) * Math.cos(a), (10 + 2 * Math.cos(b)) * Math.sin(a), 2 * Math.sin(b));
+    const at = (p, q) => (p % around) * across + (q % across);
+    indices.push(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i, j + 1));
+  }
+  const parts = [Buffer.from(new Float32Array(positions).buffer), Buffer.from(new Float32Array(normals).buffer), Buffer.from(new Uint16Array(indices).buffer)];
+  const data = Buffer.concat(parts);
+  const offsets = parts.map((_, i) => parts.slice(0, i).reduce((sum, part) => sum + part.length, 0));
+  const count = around * across;
+  const json = Buffer.from(JSON.stringify({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0.72, 0.25, 1], metallicFactor: 1, roughnessFactor: 0.25 } }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }], buffers: [{ byteLength: data.length }],
+    bufferViews: parts.map((part, i) => ({ buffer: 0, byteOffset: offsets[i], byteLength: part.length })),
+    accessors: [{ bufferView: 0, componentType: 5126, count, type: 'VEC3', min: [-12, -12, -2], max: [12, 12, 2] }, { bufferView: 1, componentType: 5126, count, type: 'VEC3' },
+      { bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR' }],
+  }));
+  const text = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 0x20)]);
+  const head = (length, kind) => { const bytes = Buffer.alloc(8); bytes.writeUInt32LE(length, 0); bytes.writeUInt32LE(kind, 4); return bytes; };
+  const file = Buffer.concat([Buffer.alloc(12), head(text.length, 0x4e4f534a), text, head(data.length, 0x004e4942), data]);
+  [0x46546c67, 2, file.length].forEach((value, i) => file.writeUInt32LE(value, 4 * i));
+  return file;
+}

@@ -7,15 +7,15 @@ export const CHOICES = {
   Labels: [['coordinates', 'Coordinates'], ['names', 'Names'], ['masses', 'Masses'], ['springs', 'Springs and dampers']],
 } as const;
 export type Choice = (typeof CHOICES)[keyof typeof CHOICES][number][0];
-export type ViewOptions = Record<Choice, boolean>;
+export type ViewOptions = Record<Choice, boolean> & { drawing: boolean }; // lit bodies, or lines on paper
 
-const DEFAULTS: ViewOptions = { points: true, vectors: true, frames: true, coordinates: true, names: false, masses: false, springs: false };
+const DEFAULTS: ViewOptions = { points: true, vectors: true, frames: true, coordinates: true, names: false, masses: false, springs: false, drawing: false };
 const KEY = 'momdyn.view';
 
 export function loadOptions(): ViewOptions {
-  let kept: Partial<Record<Choice, unknown>> = {};
+  let kept: Partial<Record<keyof ViewOptions, unknown>> = {};
   try { kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* (storage can be switched off) */ }
-  return Object.fromEntries((Object.keys(DEFAULTS) as Choice[]).map((key) => [key, typeof kept[key] === 'boolean' ? kept[key] : DEFAULTS[key]])) as ViewOptions;
+  return Object.fromEntries((Object.keys(DEFAULTS) as (keyof ViewOptions)[]).map((key) => [key, typeof kept[key] === 'boolean' ? kept[key] : DEFAULTS[key]])) as ViewOptions;
 }
 export function saveOptions(options: ViewOptions): void {
   try { localStorage.setItem(KEY, JSON.stringify(options)); } catch { /* it then lasts until the page is closed */ }
