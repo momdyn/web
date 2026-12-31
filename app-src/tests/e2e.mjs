@@ -379,7 +379,7 @@ async function checkFiles() {
   await step(page, 'done');
   assert.equal(await title(), 'Wedge');
   assert.equal(await page.locator('#notice').isVisible(), false);
-  assert.equal(await page.locator('#opened button').textContent(), 'Wedge<img src=x onerror=alert(1)>');
+  assert.equal(await page.locator('#opened button.row').textContent(), 'Wedge<img src=x onerror=alert(1)>');
   assert.equal(await page.locator('#current-model').textContent(), 'Wedge');
   assert.equal(await page.locator('#opened img').count(), 0);
   if (shots) await page.screenshot({ path: join(shots, 'desktop-file.png') });
@@ -400,7 +400,7 @@ async function checkFiles() {
   }
   if (shots) await page.screenshot({ path: join(shots, 'desktop-refused.png') });
   await page.getByRole('button', { name: 'Close the message' }).click();
-  assert.equal(await page.locator('#opened button').count(), 1);
+  assert.equal(await page.locator('#opened button.row').count(), 1);
 
   // Without the shape there is a box, and a message
   await page.locator('#file').setInputFiles(jsonFile('box.json', wedgeModel()));
@@ -432,10 +432,10 @@ async function checkFiles() {
     for (const [name, text] of given) dataTransfer.items.add(new File([text], name));
     for (const type of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true, cancelable: true }));
   }, files);
-  const before = [await title(), await page.locator('#opened button').count()];
+  const before = [await title(), await page.locator('#opened button.row').count()];
   await drop([['a.json', JSON.stringify(old)], ['b.json', JSON.stringify(old)]]);
   await page.getByText('One file can be opened at a time.').waitFor();
-  assert.deepEqual([await title(), await page.locator('#opened button').count()], before);
+  assert.deepEqual([await title(), await page.locator('#opened button.row').count()], before);
   assert.equal(await page.locator('#drop').isVisible(), false);
   await drop([['old.json', JSON.stringify(old)]]);
   await isDrawn('1 box');
@@ -1162,12 +1162,12 @@ async function checkEditor() {
   // An open form is kept when another model is opened
   await edit(page, 'Rod');
   await page.getByLabel('Radius').fill('0.1');
-  await page.locator('#opened button').click();
+  await page.locator('#opened button.row').click();
   assert.match(await row(page, 'Car'), /1 × 0\.5/);
   assert.match(await row(page, 'Rod'), /Radius 0\.03/);
   assert.equal(await page.locator('#undo').isEnabled(), true);
-  assert.equal(await page.locator('#opened button').count(), 2);
-  await page.locator('#opened button').nth(1).click();
+  assert.equal(await page.locator('#opened button.row').count(), 2);
+  await page.locator('#opened button.row').nth(1).click();
   assert.match(await row(page, 'Rod'), /Radius 0\.1/);
   await step(page, 'done');
 
@@ -1201,22 +1201,22 @@ async function checkEditor() {
   await page.waitForTimeout(500);
   assert.match(await page.locator('.refusal').getAttribute('class'), /hint/);
   await page.getByLabel('Mass').fill('2');
-  await page.getByLabel('Name').fill('Good');
+  await page.getByLabel('Name', { exact: true }).fill('Good');
   await page.waitForFunction(() => document.querySelector('.refusal').textContent === '');
   await step(page, 'held');
-  await page.getByLabel('Name').fill('Bad');
+  await page.getByLabel('Name', { exact: true }).fill('Bad');
   await page.locator('.refusal').getByText('sympy says no').waitFor();
   await press(page, 'Done');
   await page.waitForTimeout(500);
   assert.match(await refused(page), /sympy says no/);
-  await page.getByLabel('Name').fill('Bad');
+  await page.getByLabel('Name', { exact: true }).fill('Bad');
   await press(page, 'Done');
   await page.waitForTimeout(500);
   assert.equal(await page.locator('.form').count(), 1);
-  await page.getByLabel('Name').fill('<b>B</b>');
+  await page.getByLabel('Name', { exact: true }).fill('<b>B</b>');
   await page.waitForTimeout(600);
   assert.equal(await page.locator('#editor b').count(), 0);
-  await page.getByLabel('Name').fill('Good');
+  await page.getByLabel('Name', { exact: true }).fill('Good');
   await press(page, 'Done');
   await counted(page, 'Particle', 2);
   assert.match(await page.locator('#undo').getAttribute('title'), /^Undo Created particle Good$/);
@@ -1860,7 +1860,7 @@ async function checkCreate() {
   await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
   await gone();
   assert.equal(await page.locator('h1').textContent(), 'Cart and Pendulum');
-  assert.equal(await page.locator('#opened button').count(), 0);
+  assert.equal(await page.locator('#opened button.row').count(), 0);
   // A setting that means nothing keeps the sheet open
   await create();
   await sheet.locator('[data-key="time_duration"]').fill('0');
@@ -1903,7 +1903,7 @@ async function checkCreate() {
   }
   await press(page, 'Cancel');
   await press(page, 'Close the panel');
-  assert.deepEqual(await page.locator('#opened button').allInnerTexts(), ['New Model', 'New Model 2', 'Swing']);
+  assert.deepEqual(await page.locator('#opened button.row').allInnerTexts(), ['New Model', 'New Model 2', 'Swing']);
   // Empty, it says what to do first, as news and not as a fault. With a joint and a body it moves.
   await step(page, 'empty');
   assert.equal(await page.locator('#time').textContent(), 'Add a joint and a body to start');
@@ -2106,6 +2106,8 @@ async function checkStatus() {
 /** The settings, downloads that can be opened again, help, warnings, and the question before the page is left */
 async function checkDownloads() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light', acceptDownloads: true });
+  // Storage that is forbidden: the question is then asked as before anything was kept
+  await context.addInitScript(() => { indexedDB.open = () => { throw new DOMException('not allowed', 'SecurityError'); }; });
   const { page, problems } = await open(context, await serve());
   await step(page, 'done');
   const asks = () => page.evaluate(() => { const leaving = new Event('beforeunload', { cancelable: true }); dispatchEvent(leaving); return leaving.defaultPrevented; });
@@ -2130,7 +2132,7 @@ async function checkDownloads() {
   // A name and the speed of playing need no calculation
   const before = await simulations(page);
   await press(page, 'Settings');
-  await page.getByLabel('Name').fill('My <i>cart</i>');
+  await page.getByLabel('Name', { exact: true }).fill('My <i>cart</i>');
   await page.getByLabel('Playback speed').fill('0.5');
   await press(page, 'Done');
   assert.equal(await page.locator('h1').textContent(), 'My <i>cart</i>');
@@ -2176,7 +2178,7 @@ async function checkDownloads() {
   assert.match(script.buffer.toString(), /duration = 4\.0/);
   execFileSync('python3', ['-I', '-c', 'import sys, ast; ast.parse(sys.stdin.read())'], { input: script.buffer });
   await page.locator('#file').setInputFiles(file);
-  await page.waitForFunction(() => document.querySelectorAll('#opened button').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('#opened button.row').length === 2);
   await step(page, 'done');
   assert.equal(await page.locator('h1').textContent(), 'My <i>cart</i>');
   assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00 at 0\.5/);
@@ -2197,7 +2199,7 @@ async function checkDownloads() {
   await page.locator('#editor-page').getByText('It is without part.usdz').waitFor(); // (the test file has only the plain copy)
   assert.ok(wedgeAgain.buffer.includes(wedge()));
   await page.locator('#file').setInputFiles(wedgeAgain);
-  await page.waitForFunction(() => document.querySelectorAll('#opened button').length === 4);
+  await page.waitForFunction(() => document.querySelectorAll('#opened button.row').length === 4);
   await step(page, 'done');
   assert.equal(await page.locator('#notice').isVisible(), false); // (no box in its place)
 
@@ -2217,7 +2219,7 @@ async function checkDownloads() {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('help').open);
   await add(page, 'Parameter');
-  await page.getByLabel('Name').fill('unused');
+  await page.getByLabel('Name', { exact: true }).fill('unused');
   await press(page, 'Done');
   await page.locator('.warning').getByText('The parameter unused is not used by anything in the model.').waitFor();
   await page.locator('#file').setInputFiles(jsonFile('xxy.json', { schema: 2, settings: { model_name: 'XXY', time_duration: 1 }, components: [
@@ -2225,7 +2227,7 @@ async function checkDownloads() {
     { type: 'body_box', args: { name: 'B', parent: 'R', density: 1, length: 1, width: 1, height: 1 } }] }));
   await step(page, 'refused');
   await add(page, 'Parameter');
-  await page.getByLabel('Name').fill('k');
+  await page.getByLabel('Name', { exact: true }).fill('k');
   await press(page, 'Done');
   await page.locator('.refusal').getByText(/not an approved type/).waitFor();
   await press(page, 'Cancel');
@@ -2259,7 +2261,97 @@ function library() {
   })());
 }
 
-const checks = [checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** "My models" are there after a reload, with their meshes; can be renamed, duplicated and deleted; and two tabs do not write over each other */
+async function checkKept() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { url } = await serve();
+  const { page, problems } = await open(context, { url });
+  await step(page, 'done');
+  const mine = (on) => on.locator('#opened button.row > span:last-child').evaluateAll((all) => all.map((e) => e.firstChild.textContent));
+  const asks = (on) => on.evaluate(() => { const leaving = new Event('beforeunload', { cancelable: true }); dispatchEvent(leaving); return leaving.defaultPrevented; });
+  const written = (on) => on.waitForTimeout(1200);
+  const act = async (on, name, action) => {
+    await on.locator('#opened button.row').filter({ hasText: name }).first().click({ button: 'right' });
+    await on.getByRole('button', { name: `${action} ${name}`, exact: true }).click();
+  };
+  // A changed copy of an example, with a mesh of a file
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), add(page, 'Rigid Body Mesh')]);
+  await chooser.setFiles({ name: 'ring.glb', mimeType: '', buffer: ring() });
+  await page.locator('.mesh-shape').waitFor();
+  await page.locator('.form [data-key="parent"]').selectOption('Pin');
+  await press(page, 'Done');
+  await step(page, 'done');
+  await written(page);
+  assert.equal(await asks(page), false);
+  const [name] = await mine(page);
+  await page.reload();
+  await step(page, 'done');
+  await page.locator('#opened button.row').first().click();
+  await step(page, 'done');
+  await page.waitForFunction(() => document.getElementById('diagram').dataset.dressed === '1');
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  await act(page, name, 'Rename');
+  await page.locator('#rename-name').fill('Ringed cart');
+  await page.locator('#rename-yes').click();
+  await written(page);
+  await act(page, 'Ringed cart', 'Duplicate');
+  await written(page);
+  assert.deepEqual(await mine(page), ['Ringed cart', 'Ringed cart 2']);
+  if (shots) { await page.locator('#opened button.row').first().click({ button: 'right' }); await page.screenshot({ path: join(shots, 'kept.png') }); await page.keyboard.press('Escape'); }
+  await act(page, 'Ringed cart 2', 'Delete');
+  await page.getByRole('dialog', { name: 'Delete Ringed cart 2?' }).waitFor();
+  await page.locator('#delete-yes').click();
+  await written(page);
+  // Two tabs: each changes the same model
+  const { page: other } = await open(context, { url });
+  await step(other, 'done');
+  await other.locator('#opened button.row').first().click();
+  await step(other, 'done');
+  const retime = async (on, seconds) => {
+    await press(on, 'Edit the model');
+    await press(on, 'Settings');
+    await on.getByLabel('Duration (s)').fill(seconds);
+    await press(on, 'Done');
+    await step(on, 'done');
+    await written(on);
+    await press(on, 'Close the panel');
+  };
+  await page.bringToFront();
+  await page.locator('#opened button.row').first().click();
+  await step(page, 'done');
+  await retime(page, '3');
+  await other.bringToFront();
+  await retime(other, '4');
+  await other.locator('#notice-text').getByText('another tab').waitFor();
+  await page.reload();
+  await step(page, 'done');
+  await page.locator('#opened li').nth(1).waitFor();
+  assert.deepEqual(await mine(page), ['Ringed cart', 'Ringed cart 2']);
+  // One that cannot be read is said so and kept, and the others open
+  await page.evaluate(() => new Promise((resolve) => {
+    const request = indexedDB.open('momdyn');
+    request.onsuccess = () => {
+      const transaction = request.result.transaction(['about', 'files'], 'readwrite');
+      const all = transaction.objectStore('about').getAll();
+      all.onsuccess = () => transaction.objectStore('files').put(new TextEncoder().encode('not a model'), all.result.sort((a, b) => a.created - b.created)[0].id);
+      transaction.oncomplete = resolve;
+    };
+  }));
+  await page.reload();
+  await step(page, 'done');
+  await page.locator('#opened button.row').first().click();
+  await page.locator('#notice-text').getByText('could not be read').waitFor();
+  await page.locator('#opened button.row').nth(1).click();
+  await page.waitForFunction(() => document.querySelector('h1').textContent === 'Ringed cart 2');
+  assert.equal(await page.locator('h1').textContent(), 'Ringed cart 2');
+  assert.equal((await mine(page)).length, 2);
+  assert.deepEqual(problems.filter((problem) => !/not a MOMDYN|could not|not a model|FileError/i.test(problem)), []);
+  await context.close();
+}
+
+const checks = [checkKept, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

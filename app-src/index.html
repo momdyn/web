@@ -44,6 +44,7 @@
         <div id="opened-section" hidden>
           <h2 id="opened-title">My models</h2>
           <ul id="opened" class="card" aria-labelledby="opened-title"></ul>
+          <p id="kept" class="note"></p>
         </div>
         <p id="licenses"><a href="licenses.txt">Licenses</a></p>
       </div>
@@ -176,8 +177,15 @@
   </wa-drawer>
   <wa-dialog id="delete" without-header light-dismiss label="Delete">
     <h2 id="delete-title"></h2>
-    <p>This removes it from the model. Undo brings it back.</p>
+    <p id="delete-about"></p>
     <div class="dialog-buttons"><button id="delete-no" class="text-button" type="button">Cancel</button><button id="delete-yes" class="text-button" type="button">Delete</button></div>
+  </wa-dialog>
+  <wa-dialog id="rename" without-header light-dismiss label="">
+    <form id="rename-form">
+      <h2>Rename model</h2>
+      <div id="rename-field"></div>
+      <div class="dialog-buttons"><button id="rename-no" class="text-button" type="button">Cancel</button><button id="rename-yes" class="text-button" type="submit">Rename</button></div>
+    </form>
   </wa-dialog>
   <wa-dialog id="help" light-dismiss label="Help"><div id="help-content"></div></wa-dialog>
   <div id="drop" aria-hidden="true" hidden><p>Drop a .mbdz or .json file to open it</p></div>

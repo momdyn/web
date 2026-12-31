@@ -37,6 +37,8 @@ import { canCalculate, OLDEST } from './engine/support';
 import { loadRules } from './engine/rules';
 import { type Definition, examples, first, type Model } from './examples';
 import { LIMITS, readModel, sha256 } from './files/modelFile';
+import { digestOf, MyModels } from './library/models';
+import { withActions } from './editor/swipe';
 import { fileName, writeModel, writeZip } from './files/writeModel';
 import { FileError, Zip } from './files/zip';
 import { html } from './report/writing';
@@ -490,13 +492,157 @@ function list(model: Model, where: HTMLElement, icon: string, hasDescription = f
   describe();
   rows.set(model, describe);
   button.append(picture, text);
-  button.addEventListener('click', () => { open(model); drawer.open = false; });
+  button.addEventListener('click', () => void choose(model));
   buttons.set(model, button);
   const row = document.createElement('li');
   row.append(button);
+  // One that is the user's can be renamed, duplicated and deleted, by swiping it, a long press, or the context menu
+  if (where.id === 'opened') {
+    const actions = html('div', 'actions', ...([['edit', 'Rename', renameModel], ['content_copy', 'Duplicate', duplicateModel], ['delete', 'Delete', deleteModel]] as const).map(([name, title, run]) => {
+      const action = html('button', title === 'Delete' ? 'delete' : 'edit', html('span', 'icon'), html('small', '', title));
+      action.type = 'button';
+      action.setAttribute('aria-label', `${title} ${nameOf(model)}`);
+      setIcon(action.firstElementChild as HTMLElement, name);
+      action.addEventListener('click', () => { row.classList.remove('open'); void run(model); });
+      return action;
+    }));
+    row.append(actions);
+    withActions(row, button, actions);
+  }
   where.append(row);
 }
 examples.forEach((model) => list(model, $('examples'), 'description'));
+
+// My models: kept in this browser, and read again as a file is
+const myModels = new MyModels({
+  nameOf, files: importedFiles,
+  freeName,
+  mark: (model) => edits.get(model)?.kept,
+  parted: (model, was, name) => {
+    rows.get(model)?.();
+    if (current === model) $('title').textContent = $('current-model').textContent = name;
+    notice(`“${was}” was also changed or deleted in another tab. The version of this tab is kept as “${name}”.`);
+  },
+  failed: (error) => {
+    console.warn(error);
+    if (isKept) notice('The model could not be kept in this browser: its storage is full or not allowed, as in a private window. Download it to keep it.');
+    describeKeeping(false);
+  },
+});
+let isKept = true;
+function describeKeeping(works: boolean): void {
+  isKept = works;
+  $('kept').textContent = works ? 'These are kept only in this browser, which can clear them: a download is the safe copy.' : 'These are not kept in this browser: download the ones that you want to keep.';
+}
+describeKeeping(true);
+
+function freeName(asked: string): string {
+  const taken = new Set([...buttons.keys()].map(nameOf));
+  let name = asked;
+  for (let n = 2; taken.has(name); n += 1) name = `${asked} ${n}`;
+  return name;
+}
+
+/** Adds a model to "My models", and keeps it */
+function addToMine(model: Model, icon: string): void {
+  list(model, $('opened'), icon, true);
+  $('opened-section').hidden = false;
+  void myModels.add(model, icon);
+}
+
+void myModels.stored().then((stored) => {
+  stored.forEach(({ model, icon }) => list(model, $('opened'), icon, true));
+  if (stored.length) $('opened-section').hidden = false;
+}).catch((error) => {
+  console.warn(error);
+  describeKeeping(false);
+});
+
+/** Reads a model that was kept, if it was not read yet or another tab wrote it since. False: it cannot be read, which was said. */
+async function bringUp(model: Model): Promise<boolean> {
+  try {
+    const found = await myModels.newer(model);
+    if (!found) {
+      if (myModels.isUnread(model)) throw new FileError('It is no longer in this browser.');
+      return true;
+    }
+    if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
+    const { rules } = await loadRules();
+    const read = await readModel(found.file, (json) => rules.migrate(json));
+    delete model.archive;
+    Object.assign(model, read, { name: found.about.name });
+    edits.delete(model);
+    myModels.read(model, found.about);
+    rows.get(model)?.();
+    return true;
+  } catch (error) {
+    console.warn(error);
+    if (!myModels.isUnread(model)) return true; // (what is here can still be used)
+    const why = error instanceof FileError || (error instanceof Error && error.name === 'MomdynError') ? ` ${error.message}` : '';
+    notice(`“${nameOf(model)}” could not be read.${why} It is kept as it is.`);
+    return false;
+  }
+}
+
+let chosen = 0; // counts the presses on the lists: a model that is read after a later one was chosen is not opened
+async function choose(model: Model): Promise<void> {
+  drawer.open = false;
+  notice(null);
+  const mine = ++chosen;
+  if (myModels.has(model)) editorPanel.leaveForm();
+  if (myModels.isUnread(model)) {
+    if ((await bringUp(model)) && mine === chosen) open(model);
+    return;
+  }
+  // What is here is shown at once, and read again if another tab wrote it since
+  open(model);
+  if (await myModels.newer(model).catch(() => null) && mine === chosen && (await bringUp(model)) && mine === chosen) open(model);
+}
+
+/** A model with another name, and so without its history */
+function rename(model: Model, name: string): void {
+  model.name = name;
+  model.definition = { ...model.definition, settings: { ...model.definition.settings, model_name: name } };
+  edits.delete(model);
+}
+
+async function renameModel(model: Model): Promise<void> {
+  if (current === model) editorPanel.leaveForm();
+  const name = await askForName(nameOf(model));
+  if (!name || name === nameOf(model) || !(await bringUp(model))) return;
+  rename(model, name);
+  rows.get(model)?.();
+  buttons.get(model)?.closest('li')?.querySelectorAll('.actions button').forEach((action) => action.setAttribute('aria-label', `${action.textContent!.trim()} ${name}`));
+  if (current === model) open(model);
+  await myModels.write(model);
+}
+
+async function duplicateModel(model: Model): Promise<void> {
+  if (current === model) editorPanel.leaveForm();
+  await myModels.flush();
+  if (!(await bringUp(model))) return;
+  const name = freeName(nameOf(model));
+  const copy: Model = { ...model };
+  rename(copy, name);
+  addToMine(copy, 'account_box');
+}
+
+async function deleteModel(model: Model): Promise<void> {
+  if (!(await ask(`Delete ${nameOf(model)}?`, 'This removes the model from this device. It cannot be undone, but a copy you shared or exported is not affected.'))) return;
+  if (current === model) editorPanel.leaveForm();
+  try {
+    await myModels.remove(model);
+  } catch (error) {
+    console.warn(error);
+    return notice(`“${nameOf(model)}” could not be deleted from this browser.`);
+  }
+  buttons.get(model)?.closest('li')?.remove();
+  buttons.delete(model);
+  rows.delete(model);
+  edits.delete(model);
+  $('opened-section').hidden = !$('opened').childElementCount;
+  if (current === model) open(first);
+}
 
 // Editing. The rules are those of the shared library, and run on the page. A change is made at once, and taken back if the engine cannot make
 // the model of it.
@@ -575,12 +721,12 @@ function keep(): void {
     edits.set(copy, mine);
     edits.delete(current);
     current = copy;
-    list(copy, $('opened'), 'account_box', true);
-    $('opened-section').hidden = false;
+    addToMine(copy, 'account_box');
     buttons.forEach((button, of) => { if (of === copy) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   } else {
     if (live.settings.model_name !== current.definition.settings.model_name) delete current.name;
     current.definition = live;
+    myModels.changed(current);
   }
   $('current-model').textContent = nameOf(current);
   describeEditor();
@@ -797,9 +943,13 @@ function exportPage(): HTMLElement {
       return 'The file was downloaded.';
     }), said);
 }
-/** Whether something was changed since it was opened or downloaded */
-const isUnsaved = () => [...edits.values()].some(({ editor, saved }) => editor.definition !== saved);
-addEventListener('beforeunload', (event) => { if (isUnsaved()) event.preventDefault(); });
+/** Whether something was changed that is neither kept in this browser nor downloaded */
+const isUnsaved = () => [...edits].some(([model, { editor, saved }]) => editor.definition !== saved && editor.definition !== myModels.markOf(model));
+addEventListener('beforeunload', (event) => {
+  void myModels.flush();
+  if (isUnsaved()) event.preventDefault();
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') void myModels.flush(); });
 
 /** The documentation of a kind of component, to be read */
 const helpText = (doc: string) => helpBlocks(doc).map((block) => {
@@ -886,16 +1036,47 @@ $('editor-toggle').addEventListener('click', async () => {
   }
 });
 
-function askToDelete(name: string): Promise<boolean> {
+/** Asks before something is deleted */
+function ask(title: string, about: string): Promise<boolean> {
   const dialog = $<WaDialog>('delete');
-  $('delete-title').textContent = `Delete ${name}?`;
-  dialog.label = `Delete ${name}?`;
+  $('delete-title').textContent = title;
+  $('delete-about').textContent = about;
+  dialog.label = title;
   dialog.open = true;
   return new Promise((resolve) => {
     let isSure = false;
     $('delete-yes').onclick = () => { isSure = true; dialog.open = false; };
     $('delete-no').onclick = () => { dialog.open = false; };
     dialog.addEventListener('wa-after-hide', () => resolve(isSure), { once: true });
+  });
+}
+function askToDelete(name: string): Promise<boolean> { return ask(`Delete ${name}?`, 'This removes it from the model. Undo brings it back.'); }
+
+/** The new name of a model, or null */
+function askForName(name: string): Promise<string | null> {
+  const dialog = $<WaDialog>('rename');
+  // (made when it is asked for: the settings have a field of the same name)
+  const field = html('input', '');
+  field.id = 'rename-name';
+  field.autocomplete = 'off';
+  field.maxLength = 200;
+  $('rename-field').replaceChildren(html('label', '', 'Name', field));
+  dialog.label = 'Rename model';
+  const yes = $<HTMLButtonElement>('rename-yes');
+  field.value = name;
+  yes.disabled = false;
+  field.oninput = () => { yes.disabled = !field.value.trim(); };
+  dialog.open = true;
+  return new Promise((resolve) => {
+    let given: string | null = null;
+    $<HTMLFormElement>('rename-form').onsubmit = (event) => {
+      event.preventDefault();
+      given = field.value.trim() || null;
+      dialog.open = false;
+    };
+    $('rename-no').onclick = () => { dialog.open = false; };
+    dialog.addEventListener('wa-after-show', () => field.select(), { once: true });
+    dialog.addEventListener('wa-after-hide', () => { $('rename-field').replaceChildren(); dialog.label = ''; resolve(given); }, { once: true });
   });
 }
 
@@ -1006,14 +1187,11 @@ async function createModel(): Promise<void> {
 
 /** The new model goes to "My models", with a name that no other in the lists has, and is opened */
 function addNew(editor: Editor): void {
-  const taken = new Set([...buttons.keys()].map(nameOf));
   const asked = editor.settings.model_name;
-  let name = asked;
-  for (let n = 2; taken.has(name); n += 1) name = `${asked} ${n}`;
+  const name = freeName(asked);
   if (name !== asked) editor.applySettings({ model_name: name });
   const model: Model = { name, definition: JSON.parse(editor.definition) as Definition };
-  list(model, $('opened'), 'account_box', true);
-  $('opened-section').hidden = false;
+  addToMine(model, 'account_box');
   open(model);
 }
 $('create-model').addEventListener('click', () => void createModel());
@@ -1034,8 +1212,10 @@ async function openFile(file: File): Promise<void> {
     if (!canCalculate()) throw new FileError(`This browser is too old to open models. It needs ${OLDEST}, or newer.`);
     const { rules } = await loadRules();
     const model = await readModel(file, (json) => rules.migrate(json));
-    list(model, $('opened'), 'file_download', true);
-    $('opened-section').hidden = false;
+    // A model that is kept already is opened, and not added again
+    const same = myModels.same(await digestOf(model.definition, (mesh) => model.meshes?.has(mesh) === true));
+    if (same) return void choose(same);
+    addToMine(model, 'file_download');
     open(model);
   } catch (error) {
     console.warn(error);

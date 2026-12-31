@@ -90,5 +90,5 @@ export function withActions(item: HTMLElement, row: HTMLElement, actions: HTMLEl
 }
 
 document.addEventListener('pointerdown', (event) => {
-  if (open && !(event.target as Element).closest?.('.components li.open')) open();
+  if (open && !(event.target as Element).closest?.('.components li.open, #opened li.open')) open();
 }, { capture: true });
