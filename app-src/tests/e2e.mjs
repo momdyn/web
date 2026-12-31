@@ -1552,7 +1552,7 @@ async function checkStyles() {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), add(page, 'Rigid Body Mesh')]);
   await chooser.setFiles({ name: 'ring.glb', mimeType: '', buffer: ring() });
   await page.locator('.mesh-shape').waitFor();
-  await page.locator('.mesh-unit select').selectOption({ label: 'Centimeters' });
+  await page.locator('.mesh-unit select').selectOption({ label: 'Feet' }); // (large, so that it is not inside the cart)
   await page.locator('.form [data-key="parent"]').selectOption('Pin');
   await press(page, 'Done');
   await step(page, 'done');
@@ -1587,6 +1587,34 @@ async function checkStyles() {
   await page.keyboard.press('Escape');
   await choose('Solid');
   assert.equal(await page.locator('#notice').isVisible(), false);
+  // A file with materials starts with no color of the model's. One that is chosen takes their place, and None gives them back.
+  await press(page, 'Edit the model');
+  await press(page, 'Bodies');
+  await edit(page, 'ring');
+  const color = page.locator('.form [data-key="color"]');
+  assert.equal(await color.inputValue(), 'None');
+  const recolor = async (name) => {
+    await color.selectOption(name);
+    await press(page, 'Done');
+    await page.locator('.form').waitFor({ state: 'detached' });
+    await step(page, 'done');
+    await press(page, 'Close the panel');
+    await dressed(1);
+    await page.waitForTimeout(600);
+    const taken = await picture();
+    await press(page, 'Edit the model');
+    await press(page, 'Bodies');
+    await edit(page, 'ring');
+    assert.equal(await color.inputValue(), name);
+    return taken;
+  };
+  const red = await recolor('Red');
+  const none = await recolor('None');
+  assert.ok(!red.equals(none));
+  // A body without a file of that kind is not offered it
+  await press(page, 'Cancel');
+  await edit(page, 'Car').catch(async () => { await press(page, 'Back'); await press(page, 'Bodies'); await edit(page, 'Car'); });
+  assert.equal(await page.locator('.form [data-key="color"] option', { hasText: 'None' }).count(), 0);
   assert.deepEqual(problems, []);
   await context.close();
 }
