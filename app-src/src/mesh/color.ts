@@ -4,7 +4,7 @@
 export const NONE = 'None';
 
 /** Whether a mesh file has materials of its own, which goes by the extension of its name, the same on every platform */
-export const hasOwnMaterials = (asset: string | undefined): boolean => /\.(glb|gltf|usdz|usd|usda|usdc|dae)$/i.test(asset ?? '');
+export const hasOwnMaterials = (asset: string | undefined): boolean => /\.(glb|gltf|usdz|usd|usda|usdc|dae|rka)$/i.test(asset ?? '');
 
 /** What a new body of a file with materials starts with */
 export const newColor = (hasMaterials: boolean): { color?: string } => (hasMaterials ? { color: NONE } : {});
