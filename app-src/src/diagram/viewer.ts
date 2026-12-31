@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Triangles } from '../files/stl';
 import { drawAs, undraw } from './drawing';
+import { chosenColor } from '../mesh/color';
 import { ArcShape, middleOf, type Pose, poseOf } from './arcs';
 import { type Arc, type Label, labelsOf, sequencesOf } from './labels';
 import { place } from './layout';
@@ -135,8 +136,9 @@ export class Viewer {
     this.kinematics = kinematics;
     this.selected = [];
     this.chosen = new Map(components.flatMap(({ type, args }) => {
-      const { name, color } = args as { name?: string; color?: string };
-      return type === 'body_mesh' && name && color && color !== 'None' ? [[name, color] as const] : [];
+      const { name, color: said } = args as { name?: string; color?: string };
+      const color = chosenColor(said);
+      return type === 'body_mesh' && name && color ? [[name, color] as const] : [];
     }));
     this.parts = description.objects.map((item) => {
       const object = shape(item, scale, meshes);

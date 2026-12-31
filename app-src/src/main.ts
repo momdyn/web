@@ -20,6 +20,7 @@ import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
 import { plotImages } from './plots/images';
 import type { Object3D } from 'three';
+import { NONE, shownColor } from './mesh/color';
 import type { Imported } from './mesh/import';
 import { MeshSection, newMeshTexts } from './mesh/section';
 import { importedFiles, importedShapes, keepMesh } from './mesh/store';
@@ -646,7 +647,8 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   const body = kind === MESH && name !== null ? live.components.find(({ type, args }) => type === 'body_mesh' && (args as { name?: string }).name === name) : undefined;
   const given = body?.args as { color?: string; mesh?: { asset?: string } } | undefined;
   const hasOwn = file ? file.hasMaterials : Boolean(looks.get(given?.mesh?.asset ?? ''));
-  if (hasOwn && given && given.color === undefined) fields.forEach((field) => { if (field.key === 'color') field.text = 'None'; });
+  const instead = given ? shownColor(given.color, hasOwn) : null;
+  if (instead) fields.forEach((field) => { if (field.key === 'color') field.text = instead; });
   return new ComponentForm(kind, name, {
     ...(file && { preset: newMeshTexts(file, (rules.pickerNames(definition, 'all_parents') ?? []).concat(rules.rows(definition, MESH, keys).map((row) => row.name))) }),
     ...(kind === MESH && { extra: (texts) => new MeshSection(texts, chooseMeshFile) }),
@@ -654,7 +656,7 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
     sections: (texts) => rules.formSections(kind, texts),
     names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
     speedChoices,
-    colors: () => [...(hasOwn ? [{ name: 'None', hex: 'transparent' }] : []), ...rules.bodyColors()],
+    colors: () => [...(hasOwn ? [{ name: NONE, hex: 'transparent' }] : []), ...rules.bodyColors()],
     optionTitle: (key, value) => rules.optionTitle(kind, key, value),
     apply: (values) => change(() => name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
     checked: checkedChange,
