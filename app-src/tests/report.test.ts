@@ -31,8 +31,8 @@ it('the section that is read is the last one whose title has reached the top', (
 describe('the words of a model', () => {
   it('are the names of its components, and not those of its symbols', () => {
     const named = (type: string, name: string) => ({ type, args: { name } });
-    const words = wordsOf({ schema: 2, settings: {}, components: [named('revolute_joint', 'M_1'), named('body_box', 'gyro_frame'), named('param', 'm_1'), named('coord', 'gyro_frame_q'), named('vector', 'o_m_1')] });
-    expect([words.has('M_1'), words.has('gyro_frame'), words.has('m_1'), words.has('o_m_1'), words.has('gyro_frame_q')]).toEqual([true, true, false, false, false]);
+    const words = wordsOf({ schema: 2, settings: {}, components: [named('revolute_joint', 'M_1'), named('body_box', 'spin_frame'), named('param', 'm_1'), named('coord', 'spin_frame_q'), named('vector', 'o_m_1')] });
+    expect([words.has('M_1'), words.has('spin_frame'), words.has('m_1'), words.has('o_m_1'), words.has('spin_frame_q')]).toEqual([true, true, false, false, false]);
   });
 });
 

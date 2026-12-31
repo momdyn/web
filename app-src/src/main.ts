@@ -20,7 +20,7 @@ import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
 import { plotImages } from './plots/images';
 import type { Object3D } from 'three';
-import { NONE, shownColor } from './mesh/color';
+import { hasOwnMaterials, NONE, shownColor } from './mesh/color';
 import type { Imported } from './mesh/import';
 import { MeshSection, newMeshTexts } from './mesh/section';
 import { importedFiles, importedShapes, keepMesh } from './mesh/store';
@@ -311,16 +311,25 @@ function showScene(scene: SceneDescription, keepsView = false): void {
   canvas.setAttribute('aria-label', inWords(scene.objects));
   const meshes = new Map([...importedShapes, ...(current.meshes ?? [])]);
   viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView, live.components);
-  void readLooks(scene);
-  const boxes = withoutShape(scene.objects, meshes);
-  if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
+  const showing = ++showings;
+  // A body without a plain copy of its shape may still be drawn from its GLB file: the boxes are named when that is known
+  const tell = () => {
+    const boxes = withoutShape(scene.objects.filter((item) => !looks.get(item.asset ?? '')), meshes);
+    if (boxes.length) notice(`The file does not have a shape that can be drawn for ${boxes.slice(0, 3).join(', ')}${boxes.length > 3 ? ' and others' : ''}. A box is drawn in its place.`);
+  };
+  const reading = readLooks(scene);
+  if (reading) void reading.then(() => { if (showing === showings) tell(); });
+  else tell();
 }
+let showings = 0;
 
-/** How the bodies of mesh files look, by the names of the files: those with materials of their own. Null for one that has none, or cannot be read. */
+/** The shapes of GLB files, by their names, with their materials; one without any is marked as plain. Null for a file that cannot be read. */
 const looks = new Map<string, Object3D | null>();
-async function readLooks(scene: SceneDescription): Promise<void> {
+function readLooks(scene: SceneDescription): Promise<void> | null {
   const names = new Set(scene.objects.flatMap((item) => (item.kind === 'mesh' && item.asset?.endsWith('.glb') && !looks.has(item.asset) ? [item.asset] : [])));
-  if (!names.size) return;
+  return names.size ? fetchLooks(names) : null;
+}
+async function fetchLooks(names: Set<string>): Promise<void> {
   const { archive } = current;
   for (const name of names) {
     try {
@@ -329,7 +338,8 @@ async function readLooks(scene: SceneDescription): Promise<void> {
       if (!bytes || `${await sha256(bytes)}.glb` !== name) continue;
       const { sceneOf } = await import('./mesh/glb'); // (the loader is fetched when there is such a file)
       const { scene: shape, materials } = await sceneOf(bytes, true);
-      looks.set(name, materials ? shape : null); // (without materials it has the color of the body)
+      shape.userData.isPlain = !materials; // (it has the color of the body, and is drawn only where there is no plain copy)
+      looks.set(name, shape);
     } catch (error) {
       console.warn(error);
       looks.set(name, null);
@@ -646,7 +656,7 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   // The body of a file with materials of its own can have no color of the model's: it then has those of the file, as also when none is said
   const body = kind === MESH && name !== null ? live.components.find(({ type, args }) => type === 'body_mesh' && (args as { name?: string }).name === name) : undefined;
   const given = body?.args as { color?: string; mesh?: { asset?: string } } | undefined;
-  const hasOwn = file ? file.hasMaterials : Boolean(looks.get(given?.mesh?.asset ?? ''));
+  const hasOwn = hasOwnMaterials(file ? file.asset : given?.mesh?.asset);
   const instead = given ? shownColor(given.color, hasOwn) : null;
   if (instead) fields.forEach((field) => { if (field.key === 'color') field.text = instead; });
   return new ComponentForm(kind, name, {

@@ -81,7 +81,7 @@ export function wedgeModel(name = `${sha256(wedge())}.stl`) {
 }
 
 /** A GLB file of a ring about z, of gold, with a radius of 10 and a thickness of 2 */
-export function ring() {
+export function ring({ plain = false } = {}) {
   const [around, across] = [48, 16];
   const positions = [];
   const normals = [];
@@ -99,8 +99,8 @@ export function ring() {
   const count = around * across;
   const json = Buffer.from(JSON.stringify({
     asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }],
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0.72, 0.25, 1], metallicFactor: 1, roughnessFactor: 0.25 } }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }], buffers: [{ byteLength: data.length }],
+    ...(!plain && { materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0.72, 0.25, 1], metallicFactor: 1, roughnessFactor: 0.25 } }] }),
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, ...(!plain && { material: 0 }) }] }], buffers: [{ byteLength: data.length }],
     bufferViews: parts.map((part, i) => ({ buffer: 0, byteOffset: offsets[i], byteLength: part.length })),
     accessors: [{ bufferView: 0, componentType: 5126, count, type: 'VEC3', min: [-12, -12, -2], max: [12, 12, 2] }, { bufferView: 1, componentType: 5126, count, type: 'VEC3' },
       { bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR' }],

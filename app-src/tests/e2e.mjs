@@ -1615,7 +1615,33 @@ async function checkStyles() {
   await press(page, 'Cancel');
   await edit(page, 'Car').catch(async () => { await press(page, 'Back'); await press(page, 'Bodies'); await edit(page, 'Car'); });
   assert.equal(await page.locator('.form [data-key="color"] option', { hasText: 'None' }).count(), 0);
-  assert.deepEqual(problems, []);
+  await press(page, 'Cancel');
+  await press(page, 'Close the panel');
+  // A GLB body without a plain copy is drawn from its file, with its materials or in the color of the body, and is not said to be a box.
+  // One whose file cannot be read is a box, and is named.
+  const open_ = async (name, bytes) => {
+    const model = wedgeModel();
+    const { mesh } = model.components[1].args;
+    mesh.asset = `${sha256(bytes)}.glb`;
+    delete mesh.plain_asset;
+    await page.locator('#file').setInputFiles({ name: `${name}.mbdz`, mimeType: '', buffer: mbdz(model, { [`assets/${mesh.asset}`]: bytes }) });
+    await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
+    await step(page, 'done');
+    await page.waitForTimeout(800);
+    if (shots) await page.screenshot({ path: join(shots, `phone-${name}.png`) });
+    return picture();
+  };
+  const boxed = await open_('broken', Buffer.from('not a model'));
+  assert.ok((await page.locator('#notice-text').textContent()).includes('for Part.'));
+  await press(page, 'Dismiss').catch(() => page.locator('#notice-close').click());
+  const gold = await open_('gold', ring());
+  await dressed(1);
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  const bare = await open_('bare', ring({ plain: true }));
+  await dressed(0);
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  assert.ok(!bare.equals(gold) && !bare.equals(boxed));
+  assert.deepEqual(problems.filter((problem) => !String(problem).includes('not a model') && !/JSON|GLB|could not/i.test(String(problem))), []);
   await context.close();
 }
 

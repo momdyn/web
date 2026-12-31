@@ -1,7 +1,7 @@
 // The part of the form of a mesh body that is about its file: what it is and how large, the unit it is in, and the mass that comes of it.
 // The form's fields `mesh` and `properties` hold that as JSON, and are not shown as they are.
 import { html } from '../report/writing';
-import { newColor } from './color';
+import { hasOwnMaterials, newColor } from './color';
 import type { Imported } from './import';
 import type { Properties } from './measure';
 
@@ -44,7 +44,7 @@ export function newMeshTexts(file: Imported, taken: string[]): Record<string, st
   const isSolid = file.properties.watertight && file.properties.volume > 0;
   return {
     name, density: '1000', mass_source: isSolid ? 'density' : 'explicit', ...fileTexts(file, file.unit),
-    ...newColor(file.hasMaterials),
+    ...newColor(hasOwnMaterials(file.asset)),
     ...(isSolid ? {} : massFields(file.properties, file.unit, 1000)),
   };
 }
