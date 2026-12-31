@@ -131,4 +131,15 @@ describe('drawing style', () => {
     expect(lineColor(new Texture())).toBe(ink.getHexString());
     expect(lineColor(new Texture(), new Color('#ff0000'))).toBe('ff0000');
   });
+  it('has lines in the color of the text where a color would not show on the paper', () => {
+    const on = (page: string, color: string) => {
+      const surface = new Mesh(new BoxGeometry(), new MeshStandardMaterial({ color: '#000000' }));
+      drawAs(new Group().add(surface), true, true, { paper: new Color(page), ink: new Color('#123456'), size: new Vector2(100, 100), isSelected: false, color: new Color(color) });
+      return (surface.children[0] as LineSegments2).material.color.getHexString();
+    };
+    expect(on('#f1f0f0', '#ffffff')).toBe('123456');
+    expect(on('#f1f0f0', '#cccccc')).toBe('123456');
+    expect(on('#f1f0f0', '#ffff00')).toBe('ffff00');
+    expect(on('#121212', '#202020')).toBe('123456');
+  });
 });

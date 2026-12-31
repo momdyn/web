@@ -1,5 +1,5 @@
 // The 3D view: it draws only when something has changed, so a still diagram costs nothing.
-import { Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type Material, MeshStandardMaterial, type Object3D, PerspectiveCamera, PMREMGenerator, Quaternion, Raycaster, Scene, Sphere, Spherical, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Box3, Color, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, type Material, MeshStandardMaterial, type Object3D, PerspectiveCamera, PMREMGenerator, Quaternion, Raycaster, Scene, Sphere, Spherical, Texture, Vector2, Vector3, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Triangles } from '../files/stl';
@@ -12,6 +12,7 @@ import { cornersOf, framing } from './framing';
 import { Kinematics, type ObjectItem, type SceneDescription, upward } from './kinematics';
 import { isDrawn, loadOptions, nameOfKey, type ViewOptions } from './options';
 import { colorOf, put, shape } from './shapes';
+import { plainName } from '../files/modelFile';
 
 const VIEW = new Vector3(0.5, 0.35, 1).normalize(); // from the side and a little above, as in the phone apps
 const FIELD_OF_VIEW = 40;
@@ -23,6 +24,7 @@ export class Viewer {
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
   private readonly controls: OrbitControls;
   private model = new Group();
+  private boxed = new Set<string>(); // the keys of the bodies of mesh files whose plain shapes are not there
   private parts: { item: ObjectItem; object: Group; corners: Vector3[] }[] = []; // the corners are those of a box around the shape, in its own axes
   private kinematics: Kinematics | null = null;
   private pending = 0;
@@ -135,6 +137,7 @@ export class Viewer {
     this.clear();
     this.kinematics = kinematics;
     this.selected = [];
+    this.boxed = new Set(description.objects.filter((item) => item.kind === 'mesh' && !meshes?.has(plainName(item) ?? '')).map((item) => item.key));
     this.chosen = new Map(components.flatMap(({ type, args }) => {
       const { name, color: said } = args as { name?: string; color?: string };
       const color = chosenColor(said);
@@ -187,25 +190,28 @@ export class Viewer {
     this.redraw();
   }
 
-  /** Gives the bodies of mesh files the materials of their files, when those have been read */
+  /** Gives the bodies of mesh files the shapes and materials of their GLB files, when those have been read */
   dress(looks: Map<string, Object3D>): void {
     this.looks = looks;
-    let isDressed = false;
+    let isChanged = false;
     for (const { item, object } of this.parts) {
       const look = item.kind === 'mesh' ? looks.get(item.asset ?? '') : undefined;
-      if (!look || object.userData.isDressed) continue;
+      const isPlain = Boolean(look?.userData.isPlain);
+      if (!look || object.userData.isShaped || (isPlain && !this.boxed.has(item.key))) continue;
       undraw(object);
       const plain = object.children[0];
       if (plain instanceof Mesh) { plain.geometry.dispose(); (plain.material as Material).dispose(); }
       const copy = look.clone();
       const color = this.chosen.get(nameOfKey(item.key));
-      copy.traverse((each) => { if (each instanceof Mesh) each.material = this.mirroring(each.material as Material, color); });
+      const paint = () => new MeshStandardMaterial({ color: colorOf(item.color), roughness: 0.4, metalness: 0, side: DoubleSide });
+      copy.traverse((each) => { if (each instanceof Mesh) each.material = isPlain ? paint() : this.mirroring(each.material as Material, color); });
       copy.scale.multiplyScalar(typeof item.scale === 'number' && item.scale > 0 ? item.scale : 1);
       object.clear();
       object.add(new Group().add(copy));
-      object.userData.isDressed = isDressed = true;
+      object.userData.isShaped = isChanged = true;
+      object.userData.isDressed = !isPlain;
     }
-    if (isDressed) {
+    if (isChanged) {
       this.applyOptions();
       this.highlight(this.selected);
     }

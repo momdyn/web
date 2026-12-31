@@ -1,6 +1,6 @@
 // The diagram as a drawing, as in the iPhone app: surfaces are the color of the paper, and hide what is behind them; the edges where faces
 // meet at an angle, and the outline of what is round, are lines in the color of the body.
-import { BackSide, BufferGeometry, Color, EdgesGeometry, type Group, Mesh, MeshBasicMaterial, type Material, ShaderMaterial, Vector2 } from 'three';
+import { BackSide, BufferGeometry, Color, EdgesGeometry, type Group, Mesh, MeshBasicMaterial, type Material, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
@@ -8,6 +8,13 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const WIDTH = 1.5; // of a line, in pixels
 const SHARP = 30; // faces that meet at more than this many degrees have an edge between them
+const NEAR = 0.2; // of 0 to 1: a color that differs from the paper by no more than this in any channel would not be seen on it
+
+/** Compared as the screen shows the colors (sRGB), and not in linear light, where the light ones all seem far apart */
+function isNear(color: Color, paper: Color): boolean {
+  const [a, b] = [color, paper].map((each) => each.getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace));
+  return Math.max(Math.abs(a!.r - b!.r), Math.abs(a!.g - b!.g), Math.abs(a!.b - b!.b)) <= NEAR;
+}
 
 /** The back of a shape, swollen by a line's width on the screen: what shows around it is its outline */
 const outlineMaterial = () => new ShaderMaterial({
@@ -81,7 +88,7 @@ export function drawAs(group: Group, isDrawing: boolean, isBody: boolean, { pape
     }
     // Its own color, or that of the text where it has a picture for a color, or would not show on the paper
     const own = color ?? mine.color;
-    const isLost = (!color && mine.isTextured) || Math.abs(own.r - paper.r) + Math.abs(own.g - paper.g) + Math.abs(own.b - paper.b) < 0.15;
+    const isLost = (!color && mine.isTextured) || isNear(own, paper);
     const line = isSelected ? new Color(own.getHexString() === 'ff9800' ? ink : '#ff9800') : isLost ? ink : own;
     surface.material = mine.flat;
     // (the pattern of a center of mass keeps its quarters; what is not a body is a line itself)
