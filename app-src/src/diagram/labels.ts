@@ -1,6 +1,5 @@
 // What is written in the diagram, as the iPhone app writes it. An angle has an arc, with its symbol half way along it. Every other coordinate is
 // written once, at the vector that it moves along. Points, the axes of frames, masses, springs and dampers have their symbols.
-import { nameParts } from '../plots/curves';
 import type { Amount, FrameItem, ObjectItem, SceneDescription } from './kinematics';
 
 /** A symbol: a letter or a word, and a subscript */
@@ -17,12 +16,14 @@ export interface Label {
 /** The angle of one turn of a frame */
 export interface Arc { object: number; frame: string; turn: number; size: number; sequence?: string; start?: number[] }
 
-/** A name of the engine, such as `θ_{Pin}(t)`, as a symbol. What is more than one symbol stays as it is. */
+/** A base, then `_` and either one character or what is in braces, to the end of the name */
+const SUBSCRIPTED = /^([^_^]+)_(?:\{((?:[^{}]|\{[^{}]*\})*)\}|([^\s{}_^]))$/;
+
+/** A name of the engine, such as `θ_{Pin}(t)`, as a symbol. Any other name, such as a typed `p_left` or `p_1_2`, stays as it is written. */
 export function symbolOf(name: string): Symbol {
   const text = name.replace(/\(t\)$/, '');
-  if (/[*+() ]/.test(text)) return { base: text, sub: '' };
-  const [first, ...rest] = nameParts(text);
-  return first && rest.length && rest.every((part) => part.place === 'sub') ? { base: first.text, sub: rest.map((part) => part.text).join(',') } : { base: text, sub: '' };
+  const match = /[*+() ]/.test(text) ? null : SUBSCRIPTED.exec(text);
+  return match ? { base: match[1]!, sub: (match[2] ?? match[3]!).replace(/[{}]/g, '') } : { base: text, sub: '' };
 }
 
 const termsOf = (amount: Amount | undefined): [number, number][] => (typeof amount === 'object' ? amount.q : []);

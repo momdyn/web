@@ -8,6 +8,10 @@ import type { SceneDescription } from '../src/diagram/kinematics';
 describe('the labels of the diagram', () => {
   it('reads a name of the engine as a letter and its subscript', () => {
     expect([symbolOf('θ_A(t)'), symbolOf('x_{Slide}'), symbolOf('p'), symbolOf('2*m_a')]).toEqual([{ base: 'θ', sub: 'A' }, { base: 'x', sub: 'Slide' }, { base: 'p', sub: '' }, { base: '2*m_a', sub: '' }]);
+    for (const [name, base, sub] of [['p_1', 'p', '1'], ['m_A', 'm', 'A'], ['m_{Bob}', 'm', 'Bob'], ['k_{O/a}', 'k', 'O/a'], ['θ_{left_arm}', 'θ', 'left_arm']]) {
+      expect(symbolOf(name!)).toEqual({ base, sub });
+    }
+    for (const name of ['p_left', 'p_left_arm', 'left_hand', 'θ_left_arm', 'p_1_2', 'arm_', '_arm', 'p_a^b']) expect(symbolOf(name)).toEqual({ base: name, sub: '' });
   });
 
   it('writes each coordinate once: an angle at its arc, and another at the vector that it moves along', () => {
