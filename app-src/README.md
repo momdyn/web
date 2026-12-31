@@ -37,7 +37,7 @@ page                                         web worker
   src/report/      the other sections of the report, and its buttons
   src/mesh/        reads and measures the 3D files of mesh bodies
   src/library/     keeps "My models" in the browser
-  src/help/        the Help sheet: links to the website, and the documentation of the components
+  src/help/        the Help sheet: links to the website and the documentation of the components; and the tips under the list
   src/files/       opens .mbdz and JSON
   src/engine/client.ts   <-- messages -->
 ```

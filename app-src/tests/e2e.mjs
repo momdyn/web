@@ -369,7 +369,7 @@ async function checkFiles() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
   const { page, problems } = await open(context, server);
   const title = () => page.locator('h1').textContent();
-  assert.equal(await page.getByText('My models').isVisible(), false);
+  assert.equal(await page.getByText('My models', { exact: true }).isVisible(), false);
   assert.deepEqual(await page.locator('#examples button').allTextContents(), ['Three Link Pendulum', 'Spinning Box', 'dRuBbLe', 'Cart and Pendulum', 'Double Pendulum', 'Tumbling Box']);
   const isDrawn = (words) => page.waitForFunction((w) => document.getElementById('diagram').getAttribute('aria-label').includes(w), words);
 
@@ -1126,7 +1126,7 @@ async function checkEditor() {
   await press(page, 'Cancel');
   await step(page, 'done');
   assert.equal(await row(page, 'Car'), 'Car\n0.6 × 0.3 × 0.4\nDensity 25');
-  assert.equal(await page.getByText('My models').isVisible(), false);
+  assert.equal(await page.getByText('My models', { exact: true }).isVisible(), false);
   assert.equal(await page.locator('#undo').isEnabled(), false);
 
   // Done makes one change of it, at once, also within the pause
@@ -1135,7 +1135,7 @@ async function checkEditor() {
   await page.waitForTimeout(600);
   await page.getByLabel('Width').fill('0.5');
   await press(page, 'Done');
-  await page.getByText('My models').waitFor();
+  await page.getByText('My models', { exact: true }).waitFor();
   await step(page, 'done');
   assert.equal(await row(page, 'Car'), 'Car\n1 × 0.5 × 0.4\nDensity 25');
   assert.equal(await page.locator('#undo').getAttribute('title'), 'Undo Edited rigid body box Car');
@@ -2347,6 +2347,14 @@ async function checkKept() {
   await page.waitForFunction(() => document.querySelector('h1').textContent === 'Ringed cart 2');
   assert.equal(await page.locator('h1').textContent(), 'Ringed cart 2');
   assert.equal((await mine(page)).length, 2);
+  // The tips under the list, one at a time
+  const tips = page.locator('#tips');
+  await tips.getByRole('button', { name: 'Next tip' }).click();
+  assert.equal(await tips.locator('h3').textContent(), 'Models');
+  assert.equal(await tips.locator('.tip-status').textContent(), 'Tip 2 of 14');
+  await tips.getByRole('button', { name: 'Previous tip' }).press('Enter');
+  assert.equal(await tips.locator('h3').textContent(), 'Welcome');
+  if (shots) { await tips.scrollIntoViewIfNeeded(); await page.screenshot({ path: join(shots, 'tips.png') }); }
   assert.deepEqual(problems.filter((problem) => !/not a MOMDYN|could not|not a model|FileError/i.test(problem)), []);
   await context.close();
 }

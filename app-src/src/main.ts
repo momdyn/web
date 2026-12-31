@@ -18,6 +18,7 @@ import { Viewer } from './diagram/viewer';
 import { ComponentForm } from './editor/form';
 import { helpBlocks } from './editor/help';
 import { HelpSheet } from './help/sheet';
+import { showTips } from './help/tips';
 import { plotImages } from './plots/images';
 import type { Object3D } from 'three';
 import { hasOwnMaterials, NONE, shownColor } from './mesh/color';
@@ -512,6 +513,7 @@ function list(model: Model, where: HTMLElement, icon: string, hasDescription = f
   where.append(row);
 }
 examples.forEach((model) => list(model, $('examples'), 'description'));
+showTips($('tips'));
 
 // My models: kept in this browser, and read again as a file is
 const myModels = new MyModels({
