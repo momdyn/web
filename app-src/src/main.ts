@@ -693,10 +693,11 @@ function follow({ definition }: Change): void {
   const before = JSON.parse(mine.shown) as Definition; // (as the editor writes it, which can differ from the file)
   mine.shown = definition;
   live = JSON.parse(definition) as Definition;
-  // Another name, or speed of playing, leaves the equations and the motion as they are
+  // Another name, speed of playing, or whether the equations are simplified leaves them and the motion as they are
   if (!editor.isEditing && !isHeld && finished === generation && mechanics(live) === mechanics(before)) {
     mine.made.add(editor.change);
     player.setSpeed(live.settings.playback_speed);
+    equations.want(asksForSimplified(live));
     keep();
     describeHistory();
     describeEditor();

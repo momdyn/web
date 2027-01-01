@@ -40,6 +40,12 @@ async function serve(options = {}) {
     }
     // (a module of a version that does not exist)
     if (options.unreadable && path.endsWith('/momdyn-kotlin.wasm')) stream = Readable.from([Buffer.from([0, 97, 115, 109, 9, 0, 0, 0])]);
+    // Every example asks for simplified equations
+    if (options.simplify && /\/assets\/index-[^/]*\.js$/.test(path)) {
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.split('settings:{model_name:').length > 6);
+      stream = Readable.from([text.replaceAll('settings:{model_name:', 'settings:{simplify_equations:!0,model_name:')]);
+    }
     if (options.fails && path.endsWith('/momdyn.mjs')) {
       stream = Readable.from([readFileSync(file, 'utf8').replace(/simplifiedEntry\(([^)]*)\) \{/, (start) => `${start} if (arguments[0] === 'forcing' && arguments[1] === 0) throw new MomdynError({ kind: 'python', message: 'no' });`)]);
     }
@@ -115,7 +121,7 @@ const alike = (page, pictures) => page.evaluate(async (data) => {
 }, pictures.map((picture) => picture.toString('base64')));
 
 async function check(name, options) {
-  const server = await serve();
+  const server = await serve({ simplify: true });
   const context = await browser.newContext(options);
   const { page, problems } = await open(context, server);
   const wide = page.viewportSize().width >= 840;
@@ -175,7 +181,6 @@ async function check(name, options) {
   assert.match(await page.locator('#engine').getAttribute('title'), /^The equations and \d+ time steps, in \d+\.\d s$/);
   assert.equal(await page.locator('#time').textContent(), paused);
   await show(page, 'Report');
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   await page.evaluate(() => { document.getElementById('report').scrollTop = 200; });
   await page.waitForTimeout(100);
@@ -563,14 +568,13 @@ async function covered(page) {
 /** The curves are those of the simulation, the marker and the diagram go together, and the plots can be zoomed and moved */
 async function checkPlots() {
   const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
-  const { page, problems } = await open(context, await serve());
+  const { page, problems } = await open(context, await serve({ simplify: true }));
   await step(page, 'done');
   const { simulation } = JSON.parse(readFileSync(new URL('../src/examples/cart-and-pendulum.recording.json', import.meta.url), 'utf8'));
   const width = simulation.names.length;
   const before = await page.locator('#diagram').screenshot();
   await show(page, 'Report');
   await page.locator('.plot-area').first().scrollIntoViewIfNeeded();
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   await page.evaluate(() => { const report = document.getElementById('report'); report.scrollTop = report.scrollHeight; });
   assert.deepEqual(await page.locator('.plot h3').allTextContents(), ['Generalized Coordinates', 'Generalized Speeds']);
@@ -716,11 +720,10 @@ async function checkPlots() {
 /** On a phone: a finger sideways is the time, up or down scrolls, and two fingers zoom */
 async function checkTouch() {
   const context = await browser.newContext({ ...phone, colorScheme: 'dark' });
-  const { page, problems } = await open(context, await serve());
+  const { page, problems } = await open(context, await serve({ simplify: true }));
   await step(page, 'done');
   assert.equal(await page.locator('#plots').isVisible(), false);
   await page.getByRole('tab', { name: 'Report' }).tap();
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   const home = await page.evaluate(() => { document.querySelector('.plot-area').scrollIntoView(); document.getElementById('report').scrollTop -= 60; return document.getElementById('report').scrollTop; });
   const box = await page.locator('.plot-area').first().boundingBox();
@@ -760,7 +763,7 @@ async function checkTouch() {
 /** The equations show at once and are simplified one by one, which can be stopped, and does not hold up another model */
 async function checkEquations() {
   const context = await browser.newContext({ ...desktop, viewport: { width: 860, height: 800 }, colorScheme: 'light' });
-  const { page, problems, workers } = await open(context, await serve({ entry: 700 }));
+  const { page, problems, workers } = await open(context, await serve({ simplify: true, entry: 700 }));
   const status = () => page.locator('#equations-status').textContent();
   const text = () => page.locator('#equations-content').innerText();
   await show(page, 'Report');
@@ -769,12 +772,6 @@ async function checkEquations() {
   // The model can be played before its entries are simplified, though its settings ask for that
   assert.equal(await page.locator('#play').isEnabled(), true);
   assert.notEqual(await status(), 'Simplified');
-  // This one does not ask for simplified equations: they are shown as they were derived, until the button is pressed
-  await page.getByRole('button', { name: 'Simplify', exact: true }).waitFor();
-  await page.waitForTimeout(1500);
-  assert.equal(await status(), '');
-  assert.equal(await page.locator('.state').count(), 0);
-  await page.getByRole('button', { name: 'Simplify', exact: true }).click();
 
   // The quick ones, and then the simplified ones
   const reaches = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
@@ -826,11 +823,9 @@ async function checkEquations() {
 
   // Another model that is opened in the middle of it is not held up, and nothing of the one before comes into it
   await choose(page, /Double Pendulum/);
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
   await choose(page, /Tumbling Box/);
   assert.equal(await text(), '');
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
   assert.match(await text(), /IyyBox|Iyy\.Box/);
   assert.doesNotMatch(await text(), /Upper/);
@@ -856,11 +851,10 @@ async function checkEquations() {
 /** An entry that sympy fails at stays as it was, says so, and does not hold up the others */
 async function checkRefused() {
   const context = await browser.newContext(desktop);
-  const { page, problems } = await open(context, await serve({ fails: true }));
+  const { page, problems } = await open(context, await serve({ simplify: true, fails: true }));
   await step(page, 'done');
   await show(page, 'Report');
   await choose(page, /Tumbling Box/);
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   assert.deepEqual(await page.locator('.state').allTextContents(), ['could not be simplified']);
   assert.match(await page.locator('[data-key="F0"]').textContent(), /could not be simplified$/);
@@ -883,11 +877,10 @@ async function checkRefused() {
 /** Stopping in the middle of an entry that takes very long ends the worker, and leaves everything else */
 async function checkLong() {
   const context = await browser.newContext({ ...phone, colorScheme: 'light' });
-  const { page, problems, workers } = await open(context, await serve({ entry: 8000 }));
+  const { page, problems, workers } = await open(context, await serve({ simplify: true, entry: 8000 }));
   await step(page, 'done');
   await page.getByRole('tab', { name: 'Report' }).tap();
   const is = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
-  await simplify(page);
   await is('Simplifying, 1 of 5');
   await page.getByRole('button', { name: 'Stop', exact: true }).tap();
   await is('1 of 5 simplified');
@@ -995,7 +988,7 @@ async function checkReport() {
 /** The sections come one by one, without moving what is read. The buttons go to them, and can be hidden. */
 async function checkSections() {
   const context = await browser.newContext({ ...phone, colorScheme: 'dark' });
-  const server = await serve({ report: JSON.stringify({ points: 600, bodies: 600, loads: 600, frames: 2500 }) });
+  const server = await serve({ simplify: true, report: JSON.stringify({ points: 600, bodies: 600, loads: 600, frames: 2500 }) });
   const { page, problems, workers } = await open(context, server);
   await show(page, 'Report');
   await page.getByText('This comes when the model has been simulated.').first().waitFor();
@@ -1003,8 +996,7 @@ async function checkSections() {
   await page.waitForFunction(() => document.getElementById('points-content').children.length > 0, null, { timeout: 25000 });
   // The symbols and the quick equations are there by now, and nothing is simplified before the frames are there
   assert.ok(await page.locator('#symbols .words').count() > 10);
-  assert.ok(await page.locator('#equations .entry').count() >= 5);
-  assert.equal(await page.locator('#equations-status').textContent(), '');
+  assert.ok(await page.locator('#equations .state').count() === 5);
   assert.equal(await page.locator('#frames .block').count(), 0);
   const settled = () => page.waitForFunction(() => { const { scrollTop } = document.getElementById('report'); const same = window.before === scrollTop; window.before = scrollTop; return same; }, null, { polling: 150 });
   const go = async (name) => {
@@ -1025,7 +1017,6 @@ async function checkSections() {
   // The frames come above it
   await page.waitForFunction(() => document.getElementById('frames-content').children.length > 0, null, { timeout: 25000 });
   assert.ok(Math.abs(await top('equations')) < 60, `what is read moved by ${await top('equations')}`);
-  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   assert.equal(workers.length, 1);
   for (const [id, name] of [['frames', 'Frames'], ['points', 'Points'], ['bodies', 'Bodies'], ['loads', 'Loads'], ['plots', 'Plots'], ['symbols', 'Symbols']]) {
@@ -1091,8 +1082,6 @@ async function checkSections() {
   await context.close();
 }
 
-/** Asks for the equations to be simplified, as for a model whose settings do not */
-const simplify = (page) => page.getByRole('button', { name: 'Simplify', exact: true }).click();
 const press = (page, name, exact = true) => page.getByRole('button', { name, exact }).click();
 const row = (page, name) => page.locator('.component').filter({ hasText: name }).innerText();
 const refused = (page) => page.locator('.refusal').textContent();
@@ -2463,7 +2452,43 @@ async function checkPending() {
   await context.close();
 }
 
-const checks = [checkKept, checkPending, checkClash, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** The report simplifies where the setting is on, and only there. Switching it neither derives nor simulates again. */
+async function checkSimplifying() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page, problems } = await open(context, await serve({ entry: 700 }));
+  await step(page, 'done');
+  await show(page, 'Report');
+  const status = () => page.locator('#equations-status').textContent();
+  const states = () => page.locator('#equations .state').count();
+  // (entry by entry: how they are arranged goes with the width)
+  const text = () => page.locator('#equations .entry').evaluateAll((all) => Object.fromEntries(all.map((entry) => [entry.dataset.key, entry.textContent])));
+  await page.locator('#equations .entry').first().waitFor();
+  await page.waitForTimeout(2000);
+  assert.deepEqual([await status(), await states(), await page.locator('#equations-simplify').isVisible()], ['', 0, false]);
+  const derived = await text();
+  const switchIt = async (on) => {
+    await press(page, 'Edit the model');
+    await press(page, 'Settings');
+    await page.getByLabel('Simplify the equations').setChecked(on);
+    await press(page, 'Done');
+    await press(page, 'Close the panel');
+  };
+  await switchIt(true);
+  const before = await simulations(page);
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
+  assert.notDeepEqual(await text(), derived);
+  const simplified = await text();
+  await switchIt(false);
+  assert.deepEqual([await status(), await states(), await text()], ['', 0, derived]);
+  await switchIt(true);
+  assert.deepEqual([await status(), await text()], ['Simplified', simplified]); // (what was simplified is not asked for again)
+  assert.equal(await simulations(page), before);
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkKept, checkSimplifying, checkPending, checkClash, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
