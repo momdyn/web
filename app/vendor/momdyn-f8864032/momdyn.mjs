@@ -26,9 +26,11 @@ export const rules = {
     migrate: (definition) => ask('migrate', { definition: text(definition) }).definition,
     nameProblem: (definition, name, namespace, renaming) => ask('nameProblem', { definition: text(definition), name, namespace, renaming }).problem,
     pickerNames: (definition, component, { skipping, keys } = {}) => ask('pickerNames', { definition: text(definition), component, skipping, keys }).names,
+    allPickerNames: (definition, pickers, { keys } = {}) => ask('allPickerNames', { definition: text(definition), pickers, keys }).names,
     rows: (definition, form, keys) => ask('rows', { definition: text(definition), form, keys }).rows,
     forms: () => ask('forms').forms,
-    newFormFields: (component, rotationMethod) => ask('formFields', { component, rotationMethod }).fields,
+    newFormFields: (component, rotationMethod, meshFile) => ask('formFields', { component, rotationMethod, meshFile }).fields,
+    hasOwnMaterials: (asset, filename) => ask('hasOwnMaterials', { asset, filename }).hasOwnMaterials,
     formFields: (definition, component, name, keys) => ask('formFields', { definition: text(definition), component, name, keys }).fields,
     formSections: (component, values) => ask('formSections', { component, values }).sections,
     help: (component) => ask('help', { component }).text,
@@ -42,6 +44,7 @@ export const rules = {
         return kotlin.csv(JSON.stringify([...names, ...sensorNames]), names.length, times, states, sensors);
     },
     schemaVersion: () => ask('schemaVersion').schemaVersion,
+    keepsEquations: (from, to) => ask('keepsEquations', { from: text(from), to: text(to) }).keepsEquations,
     warnings: (definition) => ask('warnings', { definition: text(definition) }).warnings,
 };
 
@@ -95,6 +98,7 @@ export class Mechanism {
     }
     #ask(name, values = {}) { return ask(name, { model: this.#model, ...values }); }
     check() { this.#ask('check'); }
+    update(definition) { return this.#ask('update', { definition: text(definition) }).isUpdated; }
     solve() { this.#ask('solve'); }
     scene() { return JSON.parse(this.#ask('scene').scene); }
     report(parts) { return JSON.parse(this.#ask('report', { parts }).report); }
@@ -104,6 +108,7 @@ export class Mechanism {
     constants() { return this.#ask('constants').constants; }
     bodyConstants() { return this.#ask('bodyConstants').constants; }
     motion({ simplified = false } = {}) { return JSON.parse(this.#ask('motion', { simplified }).motion); }
+    simplifiedMotion(part, row) { return JSON.parse(this.#ask('simplifiedMotion', { part, row }).entry); }
     speedChoices() { return this.#ask('speedChoices').names; }
     script() { return this.#ask('script').script; }
     simulate(onProgress) {

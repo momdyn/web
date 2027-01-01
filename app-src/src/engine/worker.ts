@@ -69,16 +69,19 @@ const opened = () => {
 type Answers = { [N in RequestName]: (given: Requests[N]['arguments'], momdyn: typeof import('./momdyn'), id: number) => Requests[N]['result'] };
 const answers: Answers = {
   open({ definition }, momdyn) {
-    model?.close();
-    model = null;
-    try {
-      model = new momdyn.Mechanism(definition);
-    } catch (error) {
-      refusal = error;
-      throw error;
+    // Another duration, tolerance, or name leaves the equations as they are, and the model goes on with them
+    if (!model?.update(definition)) {
+      model?.close();
+      model = null;
+      try {
+        model = new momdyn.Mechanism(definition);
+      } catch (error) {
+        refusal = error;
+        throw error;
+      }
     }
     model.check();
-    return { scene: model.scene() as Requests['open']['result']['scene'] };
+    return { scene: model.scene() as Requests['open']['result']['scene'], clashes: model.clashes };
   },
   speedChoices: () => opened().speedChoices(),
   script({ definition }, momdyn) {

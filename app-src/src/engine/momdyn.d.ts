@@ -30,8 +30,8 @@ export type FieldEditor =
     | { kind: 'switch' }
     /** A model can hold another value than those offered here, so show what it has too */
     | { kind: 'choices'; choices: string[] }
-    /** One of `rules.bodyColors` */
-    | { kind: 'color' }
+    /** One of `rules.bodyColors`. With `offersNone`, `None` comes before them, for the materials that the file of a mesh has: see `rules.hasOwnMaterials` */
+    | { kind: 'color'; offersNone?: true }
     /**
      * One of the names that `rules.pickerNames(definition, of)` gives, or none. For `Symbol` a number can be typed as well. For `equates_to` it is
      * `Mechanism.speedChoices`, or an expression that is typed.
@@ -67,10 +67,17 @@ export const rules: {
     nameProblem(definition: Definition, name: string, namespace: Namespace, renaming?: string): string | null;
     /** The names that a picker offers, or null for `equates_to`: see `Mechanism.speedChoices` */
     pickerNames(definition: Definition, component: string, options?: { skipping?: number; keys?: Keys }): string[] | null;
+    /** What `pickerNames` gives for each of several pickers. The model is read only once, so this is much faster than one call for each. */
+    allPickerNames(definition: Definition, pickers: { component: string; skipping?: number }[], options?: { keys?: Keys }): (string[] | null)[];
     rows(definition: Definition, form: string, keys?: Keys): Row[];
     forms(): Form[];
     /** The fields of the form for a new component, or null if there is no such form */
-    newFormFields(component: string, rotationMethod?: string): Field[] | null;
+    newFormFields(component: string, rotationMethod?: string, meshFile?: string): Field[] | null;
+    /**
+     * Whether the file of a mesh (`mesh.asset`, or `mesh.filename` if there is none) has materials of its own, by its extension. They are shown if the body
+     * has no color, or the color `None`. Any other body without a color is green.
+     */
+    hasOwnMaterials(asset?: string | null, filename?: string | null): boolean;
     /** The fields of the form for a component of the model, or null if it is not there */
     formFields(definition: Definition, component: string, name: string, keys?: Keys): Field[] | null;
     /** `values` is the text of each field, in the order of the form */
@@ -88,6 +95,8 @@ export const rules: {
      */
     csv(simulation: Pick<Simulation, 'times' | 'states' | 'names'> & Partial<Pick<Simulation, 'sensors' | 'sensorNames'>>): string;
     schemaVersion(): number;
+    /** Whether `Mechanism.update` can take a model from one definition to the other, without new equations. It needs no `usePyodide`. */
+    keepsEquations(from: Definition, to: Definition): boolean;
     /** What is probably not meant in a model, in words for the user */
     warnings(definition: Definition): string[];
 };
@@ -222,8 +231,13 @@ export class Mechanism {
     readonly keys: string[];
     /** What is wrong with names that are given twice, in words for the user */
     readonly clashes: string[];
-    /** Makes the model, without its equations, and throws what is wrong if it cannot be made */
+    /** Makes the model, without its equations, and throws what is wrong if it cannot be made, or if an expression makes a simulation impossible */
     check(): void;
+    /**
+     * Goes on with this definition, with the equations as they are, if only its name, its description, or settings of the simulation and the display are
+     * others. `simulate` and `script` then have the new ones. False if the equations are others: nothing has changed then, and it needs another `Mechanism`.
+     */
+    update(definition: Definition): boolean;
     /** Derives the equations of motion, which are kept. The functions that need them do it too. */
     solve(): void;
     /** What the diagram draws and how it moves, in the format of the mechanism library's `scene_description` */
@@ -245,11 +259,13 @@ export class Mechanism {
     bodyConstants(): BodyConstant[];
     /** Points and mass centers. No equations are needed. Simplifying is slow, and off by default. */
     motion(options?: { simplified?: boolean }): { points: Motion[]; centers: Motion[] };
+    /** One entry of the simplified `motion`, by its place in the list there. With a call for each, a worker can show each when it is there. */
+    simplifiedMotion(part: 'points' | 'centers', row: number): Motion;
     /** What the form of a speed offers for `equates_to` */
     speedChoices(): string[];
     /** The model as a Python script that needs only sympy, scipy, and matplotlib */
     script(): string;
-    /** `onProgress` is called after each step that is tried, with the part that is done, from 0 to 1. A worker can post it from there. */
+    /** `onProgress` is called after each block of steps, about ten times a second, with the part that is done, from 0 to 1. A worker can post it from there. */
     simulate(onProgress?: (part: number) => void): Simulation;
     /** Lets go of the model, and of what Python keeps for it */
     close(): void;

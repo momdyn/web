@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Triangles } from '../files/stl';
 import { drawAs, undraw } from './drawing';
-import { chosenColor } from '../mesh/color';
+import { chosenColor, hasOwnMaterials } from '../mesh/color';
 import { ArcShape, middleOf, type Pose, poseOf } from './arcs';
 import { type Arc, type Label, labelsOf, sequencesOf } from './labels';
 import { place } from './layout';
@@ -139,8 +139,8 @@ export class Viewer {
     this.selected = [];
     this.boxed = new Set(description.objects.filter((item) => item.kind === 'mesh' && !meshes?.has(plainName(item) ?? '')).map((item) => item.key));
     this.chosen = new Map(components.flatMap(({ type, args }) => {
-      const { name, color: said } = args as { name?: string; color?: string };
-      const color = chosenColor(said);
+      const { name, color: said, mesh } = args as { name?: string; color?: string; mesh?: { asset?: string; filename?: string } };
+      const color = chosenColor(said, hasOwnMaterials(mesh?.asset ?? mesh?.filename));
       return type === 'body_mesh' && name && color ? [[name, color] as const] : [];
     }));
     this.parts = description.objects.map((item) => {

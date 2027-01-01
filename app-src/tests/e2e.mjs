@@ -2359,7 +2359,43 @@ async function checkKept() {
   await context.close();
 }
 
-const checks = [checkKept, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** A model in which components make the same names opens with its list, says so, and works again when they are renamed, one after the other */
+async function checkClash() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page } = await open(context, await serve());
+  await step(page, 'done');
+  const model = { schema: 2, settings: { model_name: 'Clash' }, components: [
+    { type: 'coord', args: { name: 'θ_A' } }, { type: 'coord', args: { name: 'θ_B' } },
+    { type: 'revolute_joint', args: { name: 'A', dof: [{ initial: 0.3 }] } },
+    { type: 'revolute_joint', args: { name: 'B', parent: 'A', origin: { x: 1 }, dof: [{}] } },
+    { type: 'body_box', args: { name: 'Bob', parent: 'B', density: 1, length: 1, width: 1, height: 1 } },
+  ] };
+  await page.locator('#file').setInputFiles({ name: 'clash.json', mimeType: '', buffer: Buffer.from(JSON.stringify(model)) });
+  await step(page, 'refused');
+  assert.match(await page.locator('#engine-text').textContent(), /would be used twice: by the coordinate "θ_A", and by the revolute joint "A"/);
+  await press(page, 'Edit the model');
+  await press(page, 'Classic');
+  const rename = async (from, to) => {
+    await edit(page, from);
+    await page.locator('.form [data-key="name"]').fill(to);
+    await press(page, 'Done');
+    await page.locator('.form').waitFor({ state: 'detached' });
+    await component(page, to).waitFor();
+  };
+  await rename('θ_A', 'u');
+  await page.waitForFunction(() => /by the coordinate "θ_B"/.test(document.getElementById('engine-text').textContent));
+  assert.equal(await component(page, 'u').count(), 1); // (the first one stays renamed)
+  await rename('θ_B', 'v');
+  // What is left over moves nothing, and is deleted
+  await remove(page, 'u');
+  await page.locator('#delete-yes').click();
+  await remove(page, 'v');
+  await page.locator('#delete-yes').click();
+  await step(page, 'done');
+  await context.close();
+}
+
+const checks = [checkKept, checkClash, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
