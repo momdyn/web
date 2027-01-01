@@ -1,4 +1,4 @@
-// The equations of motion. They show at once as they were derived. Where the settings ask for it, they are then replaced by simplified ones,
+// The equations of motion. They show at once as they were derived. Where the settings or the button ask for it, they are then replaced by simplified ones,
 // an entry at a time, so that the worker is free between two of them. The report says when each of the two is asked for.
 import type { Requests } from '../engine/protocol';
 import { inPlace } from '../report/place';
@@ -15,6 +15,7 @@ export class EquationsPanel {
   private derived: Equations | null = null;
   private equations: Equations | null = null; // with the entries that were simplified so far
   private isWanted = false; // by the settings of the model
+  private isAsked = false; // by the button, though the settings do not
   private speeds: Entry[] | null = null;
   private waiting: Place[] = [];
   private total = 0;
@@ -40,6 +41,13 @@ export class EquationsPanel {
     this.button = part('equations-simplify');
     this.empty = part('equations-empty');
     this.button.addEventListener('click', () => {
+      if (!this.isSimplifying) {
+        this.isAsked = true;
+        this.isStopped = false;
+        this.draw();
+        this.describe();
+        return this.resume();
+      }
       this.isStopped = !this.isStopped;
       this.describe();
       if (!this.isStopped) return this.resume();
@@ -59,7 +67,7 @@ export class EquationsPanel {
   reset(isWanted = this.isWanted): void {
     this.opened += 1;
     this.isWanted = isWanted;
-    this.isStopped = this.isRunning = false;
+    this.isAsked = this.isStopped = this.isRunning = false;
     this.derived = this.equations = this.speeds = null;
     this.waiting = [];
     this.total = 0;
@@ -73,13 +81,14 @@ export class EquationsPanel {
   want(isWanted: boolean): void {
     if (isWanted === this.isWanted) return;
     this.isWanted = isWanted;
-    this.isStopped = false;
+    this.isAsked = this.isStopped = false;
     this.draw();
     this.describe();
     if (isWanted) this.resume();
   }
 
-  private get shown(): Equations | null { return this.isWanted ? this.equations : this.derived; }
+  private get isSimplifying(): boolean { return this.isWanted || this.isAsked; }
+  private get shown(): Equations | null { return this.isSimplifying ? this.equations : this.derived; }
 
   /** Says why there are no equations, for when there are none */
   explain(text: string): void { if (!this.equations) this.empty.textContent = text; }
@@ -110,12 +119,12 @@ export class EquationsPanel {
 
   /** Simplifies what is left, while [isShown] and until it is stopped */
   async simplify(isShown: () => boolean): Promise<void> {
-    if (!this.equations || !this.isWanted) return;
+    if (!this.equations || !this.isSimplifying) return;
     const mine = this.opened;
     const isCurrent = () => mine === this.opened;
     this.isRunning = true;
     try {
-      while (this.waiting.length > 0 && isShown() && this.isWanted && !this.isStopped) {
+      while (this.waiting.length > 0 && isShown() && this.isSimplifying && !this.isStopped) {
         const place = this.waiting[0]!;
         // One that sympy fails at stays as it was derived, and the next ones are still tried
         const entry = await this.ask('simplify', place).catch((error: { kind?: string }): Entry => {
@@ -143,9 +152,9 @@ export class EquationsPanel {
 
   private describe(): void {
     const isOver = this.waiting.length === 0;
-    const isSaid = this.isWanted && this.equations !== null; // (nothing is said of simplifying where it is not asked for)
-    this.button.hidden = !isSaid || isOver;
-    this.button.textContent = this.isStopped ? 'Simplify' : 'Stop';
+    const isSaid = this.isSimplifying && this.equations !== null; // (nothing is said of simplifying where it is not asked for)
+    this.button.hidden = !this.equations || (this.isSimplifying ? isOver : this.total === 0);
+    this.button.textContent = !this.isSimplifying || this.isStopped ? 'Simplify' : 'Stop';
     const done = this.total - this.waiting.length;
     this.status.textContent = !isSaid ? '' : isOver ? 'Simplified' : this.isStopped ? `${done} of ${this.total} simplified` : `Simplifying, ${done} of ${this.total}`;
     // A screen reader is told the beginning and the end, and not each entry
@@ -162,7 +171,7 @@ export class EquationsPanel {
       this.replace(key);
     });
     if (!entry) return result;
-    const note = !this.isWanted ? null : this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
+    const note = !this.isSimplifying ? null : this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
     if (note) result.push(' ', html('small', 'state', note));
     return result;
   }

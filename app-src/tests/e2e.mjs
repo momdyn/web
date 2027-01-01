@@ -2464,8 +2464,11 @@ async function checkSimplifying() {
   const text = () => page.locator('#equations .entry').evaluateAll((all) => Object.fromEntries(all.map((entry) => [entry.dataset.key, entry.textContent])));
   await page.locator('#equations .entry').first().waitFor();
   await page.waitForTimeout(2000);
-  assert.deepEqual([await status(), await states(), await page.locator('#equations-simplify').isVisible()], ['', 0, false]);
+  assert.deepEqual([await status(), await states(), await page.locator('#equations-simplify').textContent()], ['', 0, 'Simplify']);
   const derived = await text();
+  // The button asks for it all the same
+  await page.getByRole('button', { name: 'Simplify', exact: true }).click();
+  await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
   const switchIt = async (on) => {
     await press(page, 'Edit the model');
     await press(page, 'Settings');
