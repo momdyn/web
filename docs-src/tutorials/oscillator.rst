@@ -119,7 +119,7 @@ Step 4: Create the point
 
 Tap the plus sign under **Point** and enter
 
-  - *vector_key*: h
+  - *vector*: h
 
 and tap **Ok** to create point *a* at the end of the vector :math:`\mathbf{h}`. In the diagram, the point is a blue sphere. See `Point <../classic/point.html>`__.
 
@@ -144,9 +144,9 @@ Step 5: Add the translational spring
 
 The only load in this model is a spring-damper between the origin and the point. Open the navigation drawer, then the **Loads** menu, and tap the plus sign under **Translational Spring**. Enter
 
-  - *end_point*: a
-  - *k*: 50
-  - *c*: 1
+  - *to_point*: a
+  - *stiffness*: 50
+  - *damping*: 1
   - *equilibrium*: 1
 
 and tap **Ok**. MOMDYN also creates the parameters :math:`k_{O/a}`, :math:`c_{O/a}` and :math:`e_{O/a}` for the stiffness, damping and equilibrium length. The spring appears between the two points. See `Translational Spring <../loads/translational_spring.html>`__. Continue at `Step 6 <#step-6-add-the-point-mass>`__.
@@ -173,10 +173,10 @@ Step 2 (Joints path): Add a prismatic joint
 
 Tap the **Welcome** tab at the bottom of the screen, then **Import**, and choose the saved *Oscillator* model. This returns the model to its state after `Step 1 <#step-1-create-the-new-model>`__. Open the navigation drawer, open the **Joints** menu and tap the plus sign under **Prismatic**. Enter (items not listed keep their defaults)
 
-  - *y*: 1
-  - *value*: 1
-  - *k*: 50
-  - *c*: 1
+  - *axis*: +Y
+  - *initial* (under the degree of freedom): 1
+  - *stiffness*: 50
+  - *damping*: 1
   - *equilibrium*: 1
 
 and tap **Ok**. The diagram shows the same point and spring as the Classic path. See `Prismatic Joint <../joints/prismatic.html>`__.
@@ -206,7 +206,7 @@ Step 6: Add the point mass
 A single particle (a point mass) is attached to the created point. Its inertial force is proportional to its mass times its acceleration. Open the navigation drawer and the **Bodies** menu, tap the plus sign under **Particle**, and enter
 
   - *name*: bob
-  - *ref_point_key*: a
+  - *point*: a
   - *mass*: 1
 
 This creates the bob with mass 1 at point *a*, and the parameter :math:`m_{bob}`. See `Particle <../bodies/particle.html>`__.

@@ -17,33 +17,24 @@ GENERIC_UNITS = {
     "first_angle": "rad", "second_angle": "rad", "third_angle": "rad",
     "mass": "kg", "density": "kg/m³", "length": "m", "width": "m", "height": "m", "radius": "m",
     "ixx": "kg·m²", "iyy": "kg·m²", "izz": "kg·m²", "ixy": "kg·m²", "iyz": "kg·m²", "izx": "kg·m²",
-    "force": "N", "moment": "N·m",
+    "force": "N", "moment": "N·m", "center": "m",
 }
-TEXT_PARAMS = {"name", "description", "motion_axis", "is_form", "rotation_sequence", "rotation_pair", "normal_axis", "velocity_in",
-               "attach_to", "color", "use_quaternion", "equates_to", "start_point", "end_point", "vector_key", "ref_point_key",
-               "ref_frame_key", "point_key", "frame_key", "ref_point_key", "loaded_frame_key", "first_frame_key", "second_frame_key"}
-
 
 def generic_unit(param):
-    """Units that follow from the parameter's name: t* translational, r* rotational."""
-    import re
-    if param in GENERIC_UNITS:
-        return GENERIC_UNITS[param]
-    if param in TEXT_PARAMS:
-        return "—"
-    rules = [(r"^initial_t\d?$", "m"), (r"^equilibrium_t\d?$", "m"), (r"^rate_t\d?$", "m/s"), (r"^kt\d?$", "N/m"), (r"^ct\d?$", "N·s/m"),
-             (r"^initial_r\d?$", "rad"), (r"^equilibrium_r\d?$", "rad"), (r"^rate_r\d?$", "rad/s"), (r"^kr\d?$", "N·m/rad"), (r"^cr\d?$", "N·m·s/rad")]
-    for pat, unit in rules:
-        if re.match(pat, param):
-            return unit
-    return None
+    """Units that follow from the parameter's name."""
+    return GENERIC_UNITS.get(param)
 
 
-IS_FORM = ("`is_form` is `'degree of freedom'` (the value is a time-varying coordinate that the simulation solves for) or "
-           "`'constant'` (the value is fixed).")
+LOCKED = ("`locked` is false for a joint whose degrees of freedom the simulation solves for, and true for one that is held at "
+          "its initial position.")
+# Units of the rows of a joint's degrees of freedom
+SLIDE = {"origin": "m, rad", "dof: initial, rate": "m, m/s", "dof: stiffness, damping, equilibrium": "N/m, N·s/m, m"}
+TURN = {"origin": "m, rad", "dof: initial, rate": "rad, rad/s", "dof: stiffness, damping, equilibrium": "N·m/rad, N·m·s/rad, rad"}
+BOTH = {"origin": "m, rad", "dof: initial, rate": "m, m/s (translation); rad, rad/s (rotation)",
+        "dof: stiffness, damping, equilibrium": "N/m, N·s/m, m (translation); N·m/rad, N·m·s/rad, rad (rotation)"}
+PLACE = {"origin": "m, rad"}
 
 M = {}
-
 # ----------------------------------------------------------------------------------------------- classic
 M["create_param"] = dict(
     definition="A parameter is a named constant, such as a length, a mass or a spring stiffness, that you define once and reuse in other components.",
@@ -88,7 +79,7 @@ M["create_frame"] = dict(
                 r"\mathbf{e}_x = \cos\theta\,\mathbf{n}_x + \sin\theta\,\mathbf{n}_y, \qquad \mathbf{e}_y = -\sin\theta\,\mathbf{n}_x + \cos\theta\,\mathbf{n}_y, \qquad \mathbf{e}_z = \mathbf{n}_z")],
     notes=["Angles are in radians and positive by the right-hand rule. Each angle can be a number or the name of a parameter or generalized coordinate.",
            "`rotation_sequence` such as `'ZYX'` means: rotate `first_angle` about the Z-axis of the reference frame, `second_angle` about the new Y-axis, then `third_angle` about the newest X-axis.",
-           "`ref_point_key` only sets where the frame is drawn in the diagram. It does not change the physics."],
+           "`ref_point` only sets where the frame is drawn in the diagram. It does not change the physics."],
     related=[("joints/rigid_rotation", "Rigid Rotation"), ("joints/revolute", "Revolute Joint"), ("classic/vector", "Vector"),
              ("classic/generalized_coordinate", "Generalized Coordinate")])
 M["create_vector"] = dict(
@@ -99,7 +90,7 @@ M["create_vector"] = dict(
     equations=[("The vector is the sum of its components along the basis vectors of the reference frame:",
                 r"\mathbf{r} = x\,\mathbf{e}_x + y\,\mathbf{e}_y + z\,\mathbf{e}_z")],
     notes=["Each of `x`, `y` and `z` is the name of a parameter or generalized coordinate (or a number). That symbol supplies the length, so its units are lengths.",
-           "`ref_point_key` marks where the vector starts in the diagram. To place a point with the vector, create a [point](point.html).",
+           "`ref_point` marks where the vector starts in the diagram. To place a point with the vector, create a [point](point.html).",
            "In the pendulum tutorial the vector `r` has `x = l` in the rotated frame `E`."],
     related=[("classic/point", "Point"), ("classic/frame", "Frame"), ("joints/rigid_translation", "Rigid Translation"),
              ("joints/prismatic", "Prismatic Joint")])
@@ -122,7 +113,7 @@ M["create_rigid_translation"] = dict(
     units={"x": "m", "y": "m", "z": "m"},
     equations=[("The offset from the start point A to the new point B:", r"\mathbf{r}_{B/A} = x\,\mathbf{e}_x + y\,\mathbf{e}_y + z\,\mathbf{e}_z")],
     notes=["It is the Joints-interface equivalent of creating a vector and a point in the Classic interface. In the pendulum tutorial it makes the rod (`x = 1` in frame `E`).",
-           "The components `x`, `y` and `z` are measured along the axes of `ref_frame_key`, and the rigid translation creates the offsets as constants."],
+           "The components `x`, `y` and `z` are measured along the axes of the `parent`, and the rigid translation creates the offsets as constants."],
     related=[("classic/vector", "Vector"), ("classic/point", "Point"), ("joints/revolute", "Revolute Joint"), ("joints/prismatic", "Prismatic Joint")])
 M["create_rigid_rotation"] = dict(
     definition="A rigid rotation adds a new frame at a fixed orientation relative to another frame, using an Euler angle sequence. It has no degree of freedom.",
@@ -133,81 +124,91 @@ M["create_rigid_rotation"] = dict(
                 r"{}^{A}C^{B} = R_z(\alpha)\,R_y(\beta)\,R_x(\gamma)")],
     notes=["`R_z`, `R_y` and `R_x` are the elementary rotation matrices about each axis. Angles are in radians and positive by the right-hand rule.",
            "Each rotation is about an axis of the frame produced by the previous rotation (a body-fixed sequence).",
-           "`ref_point_key` only sets where the frame is drawn."],
+           "`point` only sets where the frame is drawn. It does not change its orientation."],
     related=[("classic/frame", "Frame"), ("joints/revolute", "Revolute Joint"), ("joints/spherical", "Spherical Joint"),
              ("sensors/dcm_sensor", "DCM Sensor")])
 M["create_prismatic_joint"] = dict(
     definition="A prismatic joint lets a point slide along one axis of a reference frame, like a piston or a linear rail. It adds one translational degree of freedom.",
     figure="img/prismatic.jpg", figure_alt="A prismatic joint: a point that slides along one axis of the reference frame",
     desc="A MOMDYN prismatic joint lets a point slide along one reference-frame axis, adding one translational degree of freedom, with an optional spring-damper.",
-    units={"value": "m", "rate": "m/s", "k": "N/m", "c": "N·s/m", "equilibrium": "m"},
+    units=SLIDE,
     equations=[("Position of the new point B relative to the start point A, along the unit vector a of the motion axis:", r"\mathbf{r}_{B/A} = q\,\hat{\mathbf{a}}"),
                ("Optional spring-damper force along the axis, restoring toward the equilibrium distance q_e:", r"F = -k\,(q - q_e) - c\,\dot{q}")],
-    notes=[IS_FORM, "`motion_axis` is `'+X'`, `'-X'`, `'+Y'`, `'-Y'`, `'+Z'` or `'-Z'` in `ref_frame_key`. A minus sign reverses the direction in which positive `q` moves the point.",
-           "`value` and `rate` are the initial coordinate q(0) and its initial speed. The spring-damper is off while `k` and `c` keep their default of 0."],
+    notes=[LOCKED, "`axis` is `'+X'`, `'-X'`, `'+Y'`, `'-Y'`, `'+Z'` or `'-Z'`. A minus sign reverses the direction in which positive `q` moves the point.",
+           "`initial` and `rate` of the degree of freedom are the initial coordinate q(0) and its initial speed. The spring-damper is off while `stiffness` and `damping` keep their default of 0."],
     related=[("loads/translational_spring", "Translational Spring"), ("joints/rigid_translation", "Rigid Translation"),
              ("joints/cylindrical", "Cylindrical Joint"), ("bodies/particle", "Particle")])
 M["create_revolute_joint"] = dict(
     definition="A revolute joint is a hinge: it rotates a frame about one axis that is fixed in a reference frame. It adds one rotational degree of freedom.",
     figure="img/revolute.jpg", figure_alt="A revolute joint: a frame rotating about one axis of the reference frame",
     desc="A MOMDYN revolute joint is a hinge that rotates a frame about one reference-frame axis, adding one rotational degree of freedom, plus an optional spring.",
-    units={"value": "rad", "rate": "rad/s", "k": "N·m/rad", "c": "N·m·s/rad", "equilibrium": "rad"},
+    units=TURN,
     equations=[("Optional spring-damper torque about the axis, restoring toward the equilibrium angle θ_e:", r"\tau = -k\,(\theta - \theta_e) - c\,\dot{\theta}")],
-    notes=[IS_FORM, "`motion_axis` is `'+X'`, `'-X'`, `'+Y'`, `'-Y'`, `'+Z'` or `'-Z'`. Positive θ follows the right-hand rule about the chosen axis, so `'-Z'` reverses the direction.",
-           "`ref_point_key` only sets where the joint is drawn. It does not change the physics. In the pendulum tutorial, `value = 1` sets the initial angle θ_E to 1 rad."],
+    notes=[LOCKED, "`axis` is `'+X'`, `'-X'`, `'+Y'`, `'-Y'`, `'+Z'` or `'-Z'`. Positive θ follows the right-hand rule about the chosen axis, so `'-Z'` reverses the direction.",
+           "In the pendulum tutorial, an `initial` angle of 1 sets the initial angle θ_E to 1 rad."],
     related=[("loads/rotational_spring", "Rotational Spring"), ("loads/actuated_moment", "Actuated Moment"),
              ("joints/rigid_rotation", "Rigid Rotation"), ("joints/cylindrical", "Cylindrical Joint")])
 M["create_universal_joint"] = dict(
     definition="A universal joint orients a frame with two successive rotation angles, giving two rotational degrees of freedom, like a drive-shaft coupling.",
     figure="img/universal.jpg", figure_alt="A universal joint: a frame rotated by two angles about perpendicular axes",
     desc="A MOMDYN universal joint orients a frame with two successive rotations, giving two rotational degrees of freedom, with optional spring-dampers.",
-    units={},
+    units=TURN,
     equations=[("For `rotation_pair = 'YX'`, with angles θ₀ and θ₁, the frame orientation is:", r"{}^{A}C^{B} = R_y(\theta_0)\,R_x(\theta_1)"),
                ("Optional spring-damper torque for each angle i = 0, 1:", r"\tau_i = -k_{r,i}\,(\theta_i - \theta_{e,i}) - c_{r,i}\,\dot{\theta}_i")],
-    notes=[IS_FORM, "`rotation_pair` is one of `'XY'`, `'YX'`, `'YZ'`, `'ZY'`, `'ZX'` or `'XZ'`. The second rotation is about an axis of the frame produced by the first.",
-           "TODO: confirm that `cr0` and `cr1` damp the angular rates of the 0th and 1st angles (the docstring describes them in terms of the created frame's x and y axes)."],
+    notes=[LOCKED, "`rotation_pair` is one of `'XY'`, `'YX'`, `'YZ'`, `'ZY'`, `'ZX'` or `'XZ'`. The second rotation is about an axis of the frame produced by the first."],
     related=[("joints/revolute", "Revolute Joint"), ("joints/spherical", "Spherical Joint"), ("joints/rigid_rotation", "Rigid Rotation")])
 M["create_spherical_joint"] = dict(
     definition="A spherical joint is a ball joint: it lets a frame take any orientation relative to another, with three rotational degrees of freedom.",
     figure="img/spherical.jpg", figure_alt="A spherical joint: a frame that can take any orientation relative to the reference frame",
     desc="A MOMDYN spherical joint lets a frame take any orientation using a quaternion, giving three rotational degrees of freedom with no gimbal lock.",
-    units={},
+    units={"origin": "m, rad", "dof: initial, rate": "rad, rad/s"},
     equations=[("Orientation is tracked with a unit quaternion, which avoids the singularities of Euler angles:", r"q_0^2 + q_1^2 + q_2^2 + q_3^2 = 1")],
-    notes=[IS_FORM, "`initial_r0`, `initial_r1` and `initial_r2` give the starting orientation as an equivalent Euler angle sequence (`rotation_sequence`), which MOMDYN converts to the initial quaternion.",
-           "The `rate_r*` values are the initial angular velocity components about the axes of the created frame."],
+    notes=[LOCKED, "The `initial` values of the three degrees of freedom give the starting orientation as an equivalent Euler angle sequence (`rotation_sequence`), which MOMDYN converts to the initial quaternion.",
+           "The `rate` values are the initial angular velocity components about the axes of the created frame.",
+           "This joint has no spring or damper of its own. Use a [rotational spring](../loads/rotational_spring.html) for those."],
     related=[("joints/universal", "Universal Joint"), ("joints/free_motion", "Free Motion Joint"), ("joints/revolute", "Revolute Joint"),
              ("sensors/rate_gyro", "Rate Gyro")])
 M["create_planar_joint"] = dict(
     definition="A planar joint moves a point in a plane and rotates a frame about the plane's normal, giving two translational and one rotational degree of freedom.",
     figure="img/planar.jpg", figure_alt="A planar joint: a point moving in a plane with a frame rotating about the plane's normal",
     desc="A MOMDYN planar joint moves a point in a plane and rotates a frame about the plane normal, giving three degrees of freedom, with optional spring-dampers.",
-    units={},
-    equations=[("For `normal_axis = 'Z'`, the point moves in the x-y plane of the reference frame and the frame rotates by θ about z:", r"\mathbf{r}_{B/A} = t_0\,\mathbf{e}_x + t_1\,\mathbf{e}_y"),
+    units=BOTH,
+    equations=[("For `axis = 'Z'`, the point moves in the x-y plane of the reference frame and the frame rotates by θ about z:", r"\mathbf{r}_{B/A} = t_0\,\mathbf{e}_x + t_1\,\mathbf{e}_y"),
                ("Optional spring-damper forces and torque:", r"F_i = -k_{t,i}\,(t_i - t_{e,i}) - c_{t,i}\,\dot{t}_i, \qquad \tau = -k_r\,(\theta - \theta_e) - c_r\,\dot{\theta}")],
-    notes=[IS_FORM, "`normal_axis` is `'X'`, `'Y'` or `'Z'`. The two translations are in the plane perpendicular to it.",
-           "`velocity_in` is `'Reference Frame'` or `'Created Frame'` and sets the frame in which the translational speeds are measured."],
+    notes=[LOCKED, "`axis` is `'X'`, `'Y'` or `'Z'`, the normal of the plane. The two translations are in the plane perpendicular to it.",
+           "`velocity_frame` is `'child'` (the created frame) or `'parent'`, and sets the axes along which the speeds are measured."],
     related=[("joints/free_motion", "Free Motion Joint"), ("joints/revolute", "Revolute Joint"), ("joints/prismatic", "Prismatic Joint"),
              ("bodies/rigid_body_box", "Rigid Body Box")])
 M["create_free_motion_joint"] = dict(
     definition="A free motion joint gives a frame all six degrees of freedom: three translations and a free orientation, like a rigid body floating in space.",
     figure="img/freemotion.jpg", figure_alt="A free motion joint: a frame that can translate along all three axes and take any orientation",
     desc="A MOMDYN free motion joint gives a frame six degrees of freedom, three translations plus a quaternion orientation, like a free-floating rigid body.",
-    units={},
+    units=BOTH,
     equations=[("Position of the new point relative to the start point A:", r"\mathbf{r}_{B/A} = t_0\,\mathbf{e}_x + t_1\,\mathbf{e}_y + t_2\,\mathbf{e}_z"),
                ("Orientation is a unit quaternion:", r"q_0^2 + q_1^2 + q_2^2 + q_3^2 = 1")],
-    notes=[IS_FORM, "`initial_r0`, `initial_r1` and `initial_r2` give the starting orientation as an equivalent Euler angle sequence (`rotation_sequence`).",
-           "The `rate_t*` values are velocity components, and the `rate_r*` values are angular velocity components, about the axes of the created frame."],
+    notes=[LOCKED, "The `initial` values of the three rotations give the starting orientation as an equivalent Euler angle sequence (`rotation_sequence`).",
+           "The `rate` values are velocity components for the translations, and angular velocity components for the rotations, about the axes of the created frame."],
     related=[("joints/spherical", "Spherical Joint"), ("joints/planar", "Planar Joint"), ("bodies/general_rigid_body", "General Rigid Body"),
              ("classic/generalized_speed", "Generalized Speed")])
 M["create_cylindrical_joint"] = dict(
     definition="A cylindrical joint slides a point along an axis and rotates a frame about that same axis, giving one translational and one rotational degree of freedom.",
     figure="img/cylindrical.jpg", figure_alt="A cylindrical joint: a point sliding along an axis while a frame rotates about the same axis",
     desc="A MOMDYN cylindrical joint slides a point along an axis and rotates a frame about it, giving one translation and one rotation, plus optional springs.",
-    units={},
+    units=BOTH,
     equations=[("Position along the unit vector a of the motion axis, with rotation θ about the same axis:", r"\mathbf{r}_{B/A} = t\,\hat{\mathbf{a}}"),
                ("Optional spring-damper force and torque:", r"F = -k_t\,(t - t_e) - c_t\,\dot{t}, \qquad \tau = -k_r\,(\theta - \theta_e) - c_r\,\dot{\theta}")],
-    notes=[IS_FORM, "`motion_axis` is `'+X'`, `'-X'`, `'+Y'`, `'-Y'`, `'+Z'` or `'-Z'`. A minus sign reverses the positive direction of both the translation and the rotation."],
+    notes=[LOCKED, "`axis` is `'+X'`, `'-X'`, `'+Y'`, `'-Y'`, `'+Z'` or `'-Z'`. A minus sign reverses the positive direction of both the translation and the rotation."],
     related=[("joints/prismatic", "Prismatic Joint"), ("joints/revolute", "Revolute Joint"), ("loads/translational_spring", "Translational Spring")])
+
+M["create_fixed_joint"] = dict(
+    definition="A fixed joint attaches a new point and frame rigidly to a parent, at a place and orientation that you give. It has no degree of freedom.",
+    figure=None, figure_alt="A fixed joint: a frame rigidly attached to its parent at an offset and an angle",
+    desc="A MOMDYN fixed joint attaches a point and a frame rigidly to a parent at a given offset and orientation. It adds no degrees of freedom.",
+    units=PLACE,
+    equations=[],
+    notes=["`origin` gives the offset `x`, `y`, `z` in the parent's frame, and then the angles `roll`, `pitch` and `yaw`.",
+           "To offset only a point use a [rigid translation](rigid_translation.html), and to turn only a frame use a [rigid rotation](rigid_rotation.html)."],
+    related=[("joints/rigid_translation", "Rigid Translation"), ("joints/rigid_rotation", "Rigid Rotation"), ("joints/revolute", "Revolute Joint")])
 
 # ----------------------------------------------------------------------------------------------- bodies
 M["create_particle"] = dict(
@@ -220,50 +221,61 @@ M["create_particle"] = dict(
            "`color` sets the color drawn in the diagram and does not change the physics. Options: Black, Gray, White, Red, Brown, Orange, Yellow, Mint, Green (default), Cyan, Blue, Teal, Pink, Indigo or Purple."],
     related=[("classic/point", "Point"), ("bodies/rigid_body_box", "Rigid Body Box"), ("loads/external_force", "External Force"),
              ("loads/translational_spring", "Translational Spring")])
-_ATTACH = ("`attach_to` is `'CG'`, `'fore'` or `'aft'` and selects which place on the body sits at the point `ref_point_key`: its center of gravity, or one end of its length.")
+_ATTACH = ("`attach_to` is `'cg'`, `'fore'` or `'aft'` and selects which part of the body is placed at the origin: its center of gravity, or one end of its length.")
+_AXES = "the body-fixed frame, which is the parent's frame turned by the angles of `origin`"
 M["create_body_box"] = dict(
     definition="A rigid body box is a rectangular block of uniform density; its mass and inertia follow from its dimensions.",
     figure="img/rigidbodybox.jpg", figure_alt="A rigid body box: a rectangular block of uniform density",
     desc="A MOMDYN rigid body box is a rectangular block of uniform density with length, width and height; mass and inertia about its center are computed.",
-    units={"density": "kg/m³"},
+    units={"density": "kg/m³", "origin": "m, rad"},
     equations=[("Mass of a box with length ℓ (X), width w (Y), height h (Z) and density ρ:", r"m = \rho\,\ell\,w\,h"),
                ("Moments of inertia about the center of gravity:", r"I_{xx} = \tfrac{m}{12}(w^2 + h^2), \quad I_{yy} = \tfrac{m}{12}(\ell^2 + h^2), \quad I_{zz} = \tfrac{m}{12}(\ell^2 + w^2)")],
-    notes=[_ATTACH, "The dimensions are measured along the X, Y and Z axes of the body-fixed frame, which is oriented in `ref_frame_key`."],
+    notes=[_ATTACH, f"The dimensions are measured along the X, Y and Z axes of {_AXES}."],
     related=[("bodies/rigid_body_cylinder", "Rigid Body Cylinder"), ("bodies/rigid_body_cone", "Rigid Body Cone"),
              ("bodies/general_rigid_body", "General Rigid Body"), ("joints/rigid_rotation", "Rigid Rotation")])
 M["create_body_cylinder"] = dict(
     definition="A rigid body cylinder is a circular rod of uniform density; its mass and inertia follow from its length and radius.",
     figure="img/rigidbodycylinder.jpg", figure_alt="A rigid body cylinder: a circular rod of uniform density along the X axis",
     desc="A MOMDYN rigid body cylinder is a circular rod of uniform density along the X axis; mass and inertia about its center come from length and radius.",
-    units={"density": "kg/m³"},
+    units={"density": "kg/m³", "origin": "m, rad"},
     equations=[("Mass of a cylinder with length ℓ (X), radius r and density ρ:", r"m = \rho\,\pi r^2 \ell"),
                ("Moments of inertia about the center of gravity:", r"I_{xx} = \tfrac{1}{2} m r^2, \qquad I_{yy} = I_{zz} = \tfrac{m}{12}\left(3 r^2 + \ell^2\right)")],
-    notes=[_ATTACH, "The axis of the cylinder is the X axis of the body-fixed frame, which is oriented in `ref_frame_key`."],
+    notes=[_ATTACH, f"The axis of the cylinder is the X axis of {_AXES}."],
     related=[("bodies/rigid_body_box", "Rigid Body Box"), ("bodies/rigid_body_cone", "Rigid Body Cone"),
              ("bodies/general_rigid_body", "General Rigid Body"), ("joints/rigid_rotation", "Rigid Rotation")])
 M["create_body_cone"] = dict(
     definition="A rigid body cone is a circular cone of uniform density; its mass and inertia follow from its length and base radius.",
     figure="img/rigidbodycone.jpg", figure_alt="A rigid body cone: a circular cone of uniform density along the X axis",
     desc="A MOMDYN rigid body cone is a circular cone of uniform density along the X axis; mass and inertia about its center come from length and base radius.",
-    units={"density": "kg/m³"},
+    units={"density": "kg/m³", "origin": "m, rad"},
     equations=[("Mass of a cone with length ℓ (X), base radius r and density ρ:", r"m = \tfrac{1}{3}\,\rho\,\pi r^2 \ell"),
                ("Moments of inertia about the center of gravity, which is a distance ℓ/4 from the base:", r"I_{xx} = \tfrac{3}{10} m r^2, \qquad I_{yy} = I_{zz} = \tfrac{3}{80}\,m\left(4 r^2 + \ell^2\right)")],
-    notes=[_ATTACH, "The axis of the cone is the X axis of the body-fixed frame, which is oriented in `ref_frame_key`."],
+    notes=[_ATTACH, f"The axis of the cone is the X axis of {_AXES}."],
     related=[("bodies/rigid_body_box", "Rigid Body Box"), ("bodies/rigid_body_cylinder", "Rigid Body Cylinder"),
              ("bodies/general_rigid_body", "General Rigid Body"), ("joints/rigid_rotation", "Rigid Rotation")])
 M["create_general_rigid_body"] = dict(
     definition="A general rigid body has a given mass and inertia tensor about its center of gravity, for shapes that the box, cylinder and cone cannot describe.",
     figure="img/generalrigidbody.jpg", figure_alt="A general rigid body: a body defined by its mass and inertia tensor about its center of gravity",
     desc="A MOMDYN general rigid body has a specified mass and inertia tensor about its center of gravity, for shapes the box, cylinder and cone cannot describe.",
-    units={},
+    units=PLACE,
     equations=[("The inertia tensor about the center of gravity, in the axes of the reference frame:", r"\mathbf{I} = \begin{bmatrix} I_{xx} & I_{xy} & I_{zx} \\ I_{xy} & I_{yy} & I_{yz} \\ I_{zx} & I_{yz} & I_{zz} \end{bmatrix}")],
-    notes=["The center of gravity is at `ref_point_key`, and the inertia tensor is expressed in the axes of `ref_frame_key`.",
+    notes=[f"The center of gravity is at the place given by `parent`, `point` and `origin`, and the inertia tensor is expressed in the axes of {_AXES}.",
            "TODO: state the sign convention of the products of inertia (`ixy`, `iyz`, `izx`): whether they are the tensor entries as shown above or the integrals of x·y, y·z and z·x over the mass."],
     related=[("bodies/rigid_body_box", "Rigid Body Box"), ("bodies/particle", "Particle"), ("joints/free_motion", "Free Motion Joint"),
              ("classic/frame", "Frame")])
 
+M["create_body_mesh"] = dict(
+    definition="A rigid body mesh takes its shape from a 3D model file. Its mass, center of gravity and inertia are calculated from the shape and a density, or entered by you.",
+    figure=None, figure_alt="A rigid body mesh: a body with the shape of an imported 3D model",
+    desc="A MOMDYN rigid body mesh takes its shape from a 3D model file, with mass and inertia calculated from a uniform density or entered directly.",
+    units={"density": "kg/m³", "origin": "m, rad", "mass": "kg"},
+    equations=[],
+    notes=["`mass_source` chooses between calculating the mass properties from the shape and entering them.",
+           "Check the scale of the file: it is the length in meters of one unit of the file."],
+    related=[("bodies/general_rigid_body", "General Rigid Body"), ("bodies/rigid_body_box", "Rigid Body Box"), ("joints/fixed", "Fixed Joint")])
+
 # ----------------------------------------------------------------------------------------------- loads
-_DIR = ("The direction is set by the components x, y and z in `ref_frame_key`. TODO: confirm that the components are normalized, "
+_DIR = ("The direction is set by the components x, y and z in the `expressed_in` frame. TODO: confirm that the components are normalized, "
         "so that only `force` (or `moment`) sets the magnitude.")
 M["create_external_force"] = dict(
     definition="An external force pushes on a single point, with a magnitude and a direction given in a reference frame.",
@@ -305,7 +317,7 @@ M["create_translational_spring_damper"] = dict(
     definition="A translational spring-damper connects two points with a spring that resists stretching and a damper that resists their relative speed.",
     figure=None, figure_alt="A spring drawn between two points in the diagram view",
     desc="A MOMDYN translational spring-damper pulls two points together with a spring force and a damping force along the line between them.",
-    units={"k": "N/m", "c": "N·s/m", "equilibrium": "m"},
+    units={"stiffness": "N/m", "damping": "N·s/m", "equilibrium": "m"},
     equations=[("Magnitude of the attractive force along the line from the start point to the end point:", r"F = k\,(x - e) + c\,\dot{x}"),
                ("Here x is the distance between the two points, e is the equilibrium length and ẋ is the rate at which that distance changes.", r"\dot{x} = \dfrac{d}{dt}\,\lVert \mathbf{r}_{\text{end}} - \mathbf{r}_{\text{start}} \rVert")],
     notes=["A positive F pulls the points together, so the spring is relaxed at the equilibrium length e and pulls the points together when stretched beyond it.",
@@ -316,12 +328,12 @@ M["create_rotational_spring_damper"] = dict(
     definition="A rotational spring-damper connects two frames with a torsion spring that resists their relative angle and a damper that resists their relative angular speed.",
     figure=None, figure_alt="A torsion spring drawn between two frames in the diagram view",
     desc="A MOMDYN rotational spring-damper applies a moment between two frames from a torsion spring and a damper, about their relative rotation axis.",
-    units={"k": "N·m/rad", "c": "N·m·s/rad", "equilibrium": "rad"},
+    units={"stiffness": "N·m/rad", "damping": "N·m·s/rad", "equilibrium": "rad"},
     equations=[("Magnitude of the attractive moment about the axis of relative rotation:", r"M = k\,(\theta - e) + c\,\dot{\theta}"),
                ("Here θ is the angle between the two frames, e is the equilibrium angle and θ̇ is the relative angular speed of the frames.", r"\dot{\theta} = \dfrac{d\theta}{dt}")],
     notes=["The spring is relaxed at the equilibrium angle e, which is 0 by default: the two frames are then aligned.",
            "An equilibrium angle other than 0 needs frames that differ by a rotation about one axis: x, y or z.",
-           "`ref_point_key` only sets where the spring is drawn. It does not change the physics."],
+           "`point` only sets where the spring is drawn. It does not change the physics."],
     related=[("loads/translational_spring", "Translational Spring"), ("joints/revolute", "Revolute Joint"),
              ("loads/actuated_moment", "Actuated Moment"), ("classic/frame", "Frame")])
 
@@ -377,24 +389,8 @@ M["create_rate_gyro"] = dict(
              ("classic/frame", "Frame")])
 
 
-ORD = {"0": "0th", "1": "1st", "2": "2nd"}
-
-
 def generic_desc(param):
-    """Descriptions for parameters that the docstrings do not document yet, from the naming pattern of the joint parameters."""
-    import re
-    if param == "is_form":
-        return "'degree of freedom' makes the value a time-varying generalized coordinate; 'constant' fixes it at the given value."
-    if param == "rotation_sequence":
-        return "Euler angle sequence of the rotations, for example 'ZYX' (the default): the first angle is about the first axis, the second about the second, and so on."
+    """Descriptions for parameters that the help text does not have."""
     if param == "color":
         return "Color of the body in the diagram view (default Green). It does not affect the physics."
-    m = re.match(r"^(kt|ct|kr|cr|equilibrium_t|equilibrium_r)(\d)$", param)
-    if m:
-        kind, i = m.groups()
-        o = ORD[i]
-        return {"kt": f"Stiffness in the {o} translational coordinate", "ct": f"Damping in the {o} translational coordinate",
-                "equilibrium_t": f"Equilibrium distance in the {o} translational coordinate",
-                "kr": f"Stiffness corresponding to the {o} rotation angle", "cr": f"Damping corresponding to the angular rate of the {o} rotation angle",
-                "equilibrium_r": f"Equilibrium corresponding to the {o} rotation angle"}[kind]
-    return None
+    return ""

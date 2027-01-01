@@ -144,7 +144,7 @@ Step 5: Create the rod vector
 Tap the plus sign under **Vector** and enter
 
   - *name*: r
-  - *ref_frame_key*: E
+  - *ref_frame*: E
   - *x*: l
 
 and tap **Ok**. This creates the vector :math:`\mathbf{r}`, along the :math:`\mathbf{e}_x` axis of the rotated frame, with the constant length :math:`l`. See `Vector <../classic/vector.html>`__.
@@ -162,7 +162,7 @@ Step 6: Create the point
 
 Tap the plus sign under **Point** and enter
 
-  - *vector_key*: r
+  - *vector*: r
 
 and tap **Ok** to create point *a* at the end of the vector :math:`\mathbf{r}`. Close the edit menu with the three bars: the diagram now shows the frame, the vector and the point. See `Point <../classic/point.html>`__. Continue at `Step 7 <#step-7-add-the-point-mass>`__.
 
@@ -189,8 +189,8 @@ Step 2 (Joints path): Add a revolute joint
 Tap the **Welcome** tab at the bottom of the screen, then **Import**, and choose the saved *Pendulum* model. This returns the model to its state after `Step 1 <#step-1-create-the-new-model>`__. Open the navigation drawer, open the **Joints** menu and tap the plus sign under **Revolute**. Enter (items not listed keep their defaults)
 
   - *name*: E
-  - *motion_axis*: +Z
-  - *value*: 1
+  - *axis*: +Z
+  - *initial* (under the degree of freedom): 1
 
 and tap **Ok**. This creates a frame rotated about the out-of-plane :math:`\mathbf{k}` axis by the angle :math:`\theta_E`, the same result as Steps 3 and 4 above. The joint creates the generalized coordinate and the frame in a single object. See `Revolute Joint <../joints/revolute.html>`__.
 
@@ -213,7 +213,7 @@ Step 3 (Joints path): Add a rigid translation
 
 Tap the plus sign under **Rigid Translation** and enter
 
-  - *ref_frame_key*: E
+  - *parent*: E
   - *x*: 1
 
 and tap **Ok**. This creates a vector along the :math:`\mathbf{e}_x` axis of length 1 and a new point *a*, the same result as Steps 5 and 6 above. The kinematics that took five steps in the Classic interface took two joints here. See `Rigid Translation <../joints/rigid_translation.html>`__.
@@ -243,7 +243,7 @@ Step 7: Add the point mass
 Open the **Bodies** panel and tap the plus sign under **Particle**. Enter
 
   - *name*: bob
-  - *ref_point_key*: a
+  - *point*: a
   - *mass*: 1
 
 This creates the pendulum bob with mass 1, represented by the symbol :math:`m_{bob}`, attached to point *a*. See `Particle <../bodies/particle.html>`__.

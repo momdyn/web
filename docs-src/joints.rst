@@ -21,6 +21,7 @@ Mechanical joints are typical of modern multibody software, and combine attribut
    joints/spherical
    joints/planar
    joints/free_motion
+   joints/fixed
 
 .. raw:: html
 
@@ -138,6 +139,15 @@ A planar joint creates a point that is translated by two components coordinates 
    :alt: Depiction of a free motion joint
 
 A free motion joint creates a point that is translated by three components coordinates defined in the reference frame, and a frame that is rotated relative to an existing frame using a quaternion to define its orientation. Initial quaternion values are defined using an equivalent Euler angle sequence. The components can be constant valued, or a six degrees of freedom (DOF) form may be generated. If the DOF form is chosen, then optional stiffness, damping, and equilibrium coefficients can be used to include translational and rotational spring-damper physics in the joint.
+
+.. raw:: html
+
+   <hr>
+
+
+`Fixed Joint <joints/fixed.html>`_
+
+A fixed joint creates a point and a frame that are rigidly attached to the parent, at the offset and orientation that you give. It has no degree of freedom.
 
 .. raw:: html
 

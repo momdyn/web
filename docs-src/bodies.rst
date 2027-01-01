@@ -17,6 +17,7 @@ Bodies are used to define the mass and inertial properties of the model. The mos
    bodies/rigid_body_box
    bodies/rigid_body_cone
    bodies/rigid_body_cylinder
+   bodies/rigid_body_mesh
 
 .. raw:: html
 
@@ -69,6 +70,15 @@ A rigid body box is a rectangular prism of uniform density. The box has length d
    :alt: Depiction of a rigid body cylinder
 
 A rigid body cylinder is a circular rod of uniform density. The cylinder has length defined in the X-axis, and radius for the Y- and Z-axes, where (X, Y, Z) are the basis vectors of the body fixed frame.
+
+.. raw:: html
+
+   <hr>
+
+
+`Rigid Body Mesh <bodies/rigid_body_mesh.html>`_
+
+A rigid body mesh has the shape of a 3D model file. Its mass, center of gravity and inertia are calculated from the shape and a uniform density, or entered directly.
 
 .. raw:: html
 
