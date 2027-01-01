@@ -2359,7 +2359,31 @@ async function checkKept() {
   await context.close();
 }
 
-const checks = [checkKept, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** A model in which two components make the same name opens with its list, says so, and works again when one is renamed */
+async function checkClash() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light' });
+  const { page } = await open(context, await serve());
+  await step(page, 'done');
+  const model = { schema: 2, settings: { model_name: 'Clash' }, components: [
+    { type: 'coord', args: { name: 'θ_A' } },
+    { type: 'revolute_joint', args: { name: 'A', dof: [{}] } },
+    { type: 'particle', args: { name: 'Bob', mass: 1, parent: 'A' } },
+  ] };
+  await page.locator('#file').setInputFiles({ name: 'clash.json', mimeType: '', buffer: Buffer.from(JSON.stringify(model)) });
+  await step(page, 'refused');
+  assert.match(await page.locator('#engine-text').textContent(), /would be used twice: by the coordinate "θ_A", and by the revolute joint "A"/);
+  await press(page, 'Edit the model');
+  await press(page, 'Classic');
+  await edit(page, 'θ_A');
+  await page.locator('.form [data-key="name"]').fill('u');
+  await press(page, 'Done');
+  await page.locator('.form').waitFor({ state: 'detached' });
+  // The model is made now: what is said of it is no longer the names (here, that the renamed coordinate moves nothing)
+  await page.waitForFunction(() => !/twice/.test(document.getElementById('engine-text').textContent) && document.getElementById('diagram').getAttribute('aria-label').includes('particle'));
+  await context.close();
+}
+
+const checks = [checkKept, checkClash, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];

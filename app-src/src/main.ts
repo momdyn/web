@@ -21,7 +21,7 @@ import { HelpSheet } from './help/sheet';
 import { showTips } from './help/tips';
 import { plotImages } from './plots/images';
 import type { Object3D } from 'three';
-import { hasOwnMaterials, NONE, shownColor } from './mesh/color';
+import { hasOwnMaterials, NONE, shownColor, UNCHOSEN } from './mesh/color';
 import type { Imported } from './mesh/import';
 import { MeshSection, newMeshTexts } from './mesh/section';
 import { importedFiles, importedShapes, keepMesh } from './mesh/store';
@@ -376,13 +376,14 @@ async function calculate(): Promise<void> {
     if (prepared !== mine) {
       working('Preparing the diagram');
       prepared = solved = null;
-      const { scene } = await engine.ask('open', { definition: live }).catch((error: EngineError) => {
+      const { scene, clashes } = await engine.ask('open', { definition: live }).catch((error: EngineError) => {
         if (!isStale() && error.kind !== 'stopped' && error.kind !== 'gone') takeBack(error.message);
         throw error;
       });
       if (isStale()) return;
       prepared = mine;
       showScene(scene, !isNew || isRecorded);
+      if (clashes.length) notice(clashes.join(' '));
       isNew = false;
       if (isRecorded) player.seek(player.time);
       settle(null);
@@ -803,8 +804,8 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
   const file = kind === MESH && name === null ? chosenMesh : null;
   // The body of a file with materials of its own can have no color of the model's: it then has those of the file, as also when none is said
   const body = kind === MESH && name !== null ? live.components.find(({ type, args }) => type === 'body_mesh' && (args as { name?: string }).name === name) : undefined;
-  const given = body?.args as { color?: string; mesh?: { asset?: string } } | undefined;
-  const hasOwn = hasOwnMaterials(file ? file.asset : given?.mesh?.asset);
+  const given = body?.args as { color?: string; mesh?: { asset?: string; filename?: string } } | undefined;
+  const hasOwn = hasOwnMaterials(file ? file.asset : given?.mesh?.asset ?? given?.mesh?.filename);
   const instead = given ? shownColor(given.color, hasOwn) : null;
   if (instead) fields.forEach((field) => { if (field.key === 'color') field.text = instead; });
   return new ComponentForm(kind, name, {
@@ -814,7 +815,7 @@ function componentForm(kind: string, name: string | null, done: () => void): Com
     sections: (texts) => rules.formSections(kind, texts),
     names: (of) => (rules.pickerNames(definition, of, { keys }) ?? []).filter((other) => other !== name || !['Frame', 'Point', 'all_frames', 'all_points', 'all_parents'].includes(of)),
     speedChoices,
-    colors: () => [...(hasOwn ? [{ name: NONE, hex: 'transparent' }] : []), ...rules.bodyColors()],
+    colors: () => (hasOwn ? [{ name: NONE, hex: 'transparent' }, ...rules.bodyColors().filter((color) => color.name !== UNCHOSEN)] : rules.bodyColors()),
     optionTitle: (key, value) => rules.optionTitle(kind, key, value),
     apply: (values) => change(() => name === null ? editor.createInSession(type, values) : editor.editInSession(type, name, values)),
     checked: checkedChange,
