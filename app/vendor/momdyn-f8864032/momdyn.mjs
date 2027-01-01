@@ -108,6 +108,7 @@ export class Mechanism {
     constants() { return this.#ask('constants').constants; }
     bodyConstants() { return this.#ask('bodyConstants').constants; }
     motion({ simplified = false } = {}) { return JSON.parse(this.#ask('motion', { simplified }).motion); }
+    simplifiedMotion(part, row) { return JSON.parse(this.#ask('simplifiedMotion', { part, row }).entry); }
     speedChoices() { return this.#ask('speedChoices').names; }
     script() { return this.#ask('script').script; }
     simulate(onProgress) {

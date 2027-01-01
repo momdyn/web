@@ -259,6 +259,8 @@ export class Mechanism {
     bodyConstants(): BodyConstant[];
     /** Points and mass centers. No equations are needed. Simplifying is slow, and off by default. */
     motion(options?: { simplified?: boolean }): { points: Motion[]; centers: Motion[] };
+    /** One entry of the simplified `motion`, by its place in the list there. With a call for each, a worker can show each when it is there. */
+    simplifiedMotion(part: 'points' | 'centers', row: number): Motion;
     /** What the form of a speed offers for `equates_to` */
     speedChoices(): string[];
     /** The model as a Python script that needs only sympy, scipy, and matplotlib */

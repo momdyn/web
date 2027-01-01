@@ -382,6 +382,7 @@ async function calculate(): Promise<void> {
       });
       if (isStale()) return;
       prepared = mine;
+      unmade.delete(current);
       showScene(scene, !isNew || isRecorded);
       if (clashes.length) notice(clashes.join(' '));
       isNew = false;
@@ -736,10 +737,18 @@ function keep(): void {
   rows.get(current)?.();
 }
 
+/**
+ * The models that could not be made as they were opened. Where the reason is a name that two components make, a change is kept though another
+ * name still clashes: it takes one rename for each.
+ */
+const CLASH = /would be used twice/;
+const unmade = new WeakSet<Model>();
+
 /** The engine cannot make the model of the last change: the model goes back to the one before, and the reason is said */
 function takeBack(reason: string): void {
   const mine = edits.get(current);
-  if (!mine || mine.made.has(mine.editor.change)) return;
+  if (!mine || mine.made.has(mine.editor.change)) return void unmade.add(current);
+  if (unmade.has(current) && CLASH.test(reason)) return settle(null);
   const outcome = mine.editor.refuse(mine.editor.change, reason);
   if (!outcome) return;
   const why = outcome.reason ?? reason;
