@@ -235,7 +235,7 @@ export class Mechanism {
     check(): void;
     /**
      * Goes on with this definition, with the equations as they are, if only its name, its description, or settings of the simulation and the display are
-     * others. `simulate` and `script` then have the new ones. False if the equations are others: nothing has changed then, and it needs another `Mechanism`.
+     * others, or whether equations are simplified. `simulate` and `script` then have the new ones. False if the equations are others: nothing has changed then, and it needs another `Mechanism`.
      */
     update(definition: Definition): boolean;
     /** Derives the equations of motion, which are kept. The functions that need them do it too. */

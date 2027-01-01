@@ -47,6 +47,6 @@ export function endsEarly(last: number, duration: unknown): string | null {
 
 /** What of a model decides its equations, its motion and its picture. A change of the rest needs no calculation. */
 export function mechanics({ components, settings }: { components: unknown; settings: object }): string {
-  const { model_name: _, model_description: __, playback_speed: ___, ...rest } = settings as Record<string, unknown>;
+  const { model_name: _, model_description: __, playback_speed: ___, simplify_equations: ____, ...rest } = settings as Record<string, unknown>;
   return JSON.stringify([components, Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1))]);
 }

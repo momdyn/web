@@ -1,5 +1,5 @@
-// The equations of motion. They show at once as they were derived, and are then replaced by simplified ones, an entry at a time, so
-// that the worker is free between two of them. The report says when each of the two is asked for.
+// The equations of motion. They show at once as they were derived. Where the settings or the button ask for it, they are then replaced by simplified ones,
+// an entry at a time, so that the worker is free between two of them. The report says when each of the two is asked for.
 import type { Requests } from '../engine/protocol';
 import { inPlace } from '../report/place';
 import { bold, equation, html, table, written } from '../report/writing';
@@ -12,7 +12,10 @@ const PATIENCE = 1500;
 type Ask = <N extends 'equations' | 'simplify'>(name: N, given: Requests[N]['arguments']) => Promise<Requests[N]['result']>;
 
 export class EquationsPanel {
-  private equations: Equations | null = null;
+  private derived: Equations | null = null;
+  private equations: Equations | null = null; // with the entries that were simplified so far
+  private isWanted = false; // by the settings of the model
+  private isAsked = false; // by the button, though the settings do not
   private speeds: Entry[] | null = null;
   private waiting: Place[] = [];
   private total = 0;
@@ -38,6 +41,13 @@ export class EquationsPanel {
     this.button = part('equations-simplify');
     this.empty = part('equations-empty');
     this.button.addEventListener('click', () => {
+      if (!this.isSimplifying) {
+        this.isAsked = true;
+        this.isStopped = false;
+        this.draw();
+        this.describe();
+        return this.resume();
+      }
       this.isStopped = !this.isStopped;
       this.describe();
       if (!this.isStopped) return this.resume();
@@ -53,11 +63,12 @@ export class EquationsPanel {
     }).observe(element);
   }
 
-  /** Another model was opened, or it is calculated again: its equations are not there yet */
-  reset(): void {
+  /** Another model was opened, or it is calculated again: its equations are not there yet. [isWanted]: the settings ask for them simplified. */
+  reset(isWanted = this.isWanted): void {
     this.opened += 1;
-    this.isStopped = this.isRunning = false;
-    this.equations = this.speeds = null;
+    this.isWanted = isWanted;
+    this.isAsked = this.isStopped = this.isRunning = false;
+    this.derived = this.equations = this.speeds = null;
     this.waiting = [];
     this.total = 0;
     this.whole.clear();
@@ -65,6 +76,19 @@ export class EquationsPanel {
     this.draw();
     this.describe();
   }
+
+  /** The setting was switched, and nothing else: the equations are as they were, and what was simplified of them before is kept */
+  want(isWanted: boolean): void {
+    if (isWanted === this.isWanted) return;
+    this.isWanted = isWanted;
+    this.isAsked = this.isStopped = false;
+    this.draw();
+    this.describe();
+    if (isWanted) this.resume();
+  }
+
+  private get isSimplifying(): boolean { return this.isWanted || this.isAsked; }
+  private get shown(): Equations | null { return this.isSimplifying ? this.equations : this.derived; }
 
   /** Says why there are no equations, for when there are none */
   explain(text: string): void { if (!this.equations) this.empty.textContent = text; }
@@ -82,7 +106,8 @@ export class EquationsPanel {
     try {
       const equations = await this.ask('equations', {});
       if (mine !== this.opened) return;
-      this.equations = equations;
+      this.derived = equations;
+      this.equations = structuredClone(equations);
       this.waiting = toSimplify(equations);
       this.total = this.waiting.length;
       this.draw();
@@ -94,12 +119,12 @@ export class EquationsPanel {
 
   /** Simplifies what is left, while [isShown] and until it is stopped */
   async simplify(isShown: () => boolean): Promise<void> {
-    if (!this.equations) return;
+    if (!this.equations || !this.isSimplifying) return;
     const mine = this.opened;
     const isCurrent = () => mine === this.opened;
     this.isRunning = true;
     try {
-      while (this.waiting.length > 0 && isShown() && !this.isStopped) {
+      while (this.waiting.length > 0 && isShown() && this.isSimplifying && !this.isStopped) {
         const place = this.waiting[0]!;
         // One that sympy fails at stays as it was derived, and the next ones are still tried
         const entry = await this.ask('simplify', place).catch((error: { kind?: string }): Entry => {
@@ -110,7 +135,7 @@ export class EquationsPanel {
         if (!isCurrent()) return;
         this.waiting.shift();
         if (!entry) this.refused.add(keyOf(place));
-        put(this.equations, place, entry);
+        put(this.equations!, place, entry);
         this.replace(keyOf(place));
         this.describe();
       }
@@ -127,12 +152,13 @@ export class EquationsPanel {
 
   private describe(): void {
     const isOver = this.waiting.length === 0;
-    this.button.hidden = !this.equations || isOver;
-    this.button.textContent = this.isStopped ? 'Simplify' : 'Stop';
+    const isSaid = this.isSimplifying && this.equations !== null; // (nothing is said of simplifying where it is not asked for)
+    this.button.hidden = !this.equations || (this.isSimplifying ? isOver : this.total === 0);
+    this.button.textContent = !this.isSimplifying || this.isStopped ? 'Simplify' : 'Stop';
     const done = this.total - this.waiting.length;
-    this.status.textContent = !this.equations ? '' : isOver ? 'Simplified' : this.isStopped ? `${done} of ${this.total} simplified` : `Simplifying, ${done} of ${this.total}`;
+    this.status.textContent = !isSaid ? '' : isOver ? 'Simplified' : this.isStopped ? `${done} of ${this.total} simplified` : `Simplifying, ${done} of ${this.total}`;
     // A screen reader is told the beginning and the end, and not each entry
-    const said = !this.equations ? '' : isOver ? 'The equations of motion are simplified.' : this.isStopped ? `Stopped, with ${done} of ${this.total} entries simplified.` : 'The equations of motion are shown, and are being simplified.';
+    const said = !isSaid ? '' : isOver ? 'The equations of motion are simplified.' : this.isStopped ? `Stopped, with ${done} of ${this.total} entries simplified.` : 'The equations of motion are shown, and are being simplified.';
     if (this.said.textContent !== said) this.said.textContent = said;
   }
 
@@ -145,7 +171,7 @@ export class EquationsPanel {
       this.replace(key);
     });
     if (!entry) return result;
-    const note = this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
+    const note = !this.isSimplifying ? null : this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
     if (note) result.push(' ', html('small', 'state', note));
     return result;
   }
@@ -182,10 +208,11 @@ export class EquationsPanel {
 
   /** Draws one entry again, if the rest can stay as it is */
   private replace(key: string): void {
-    if (!this.equations) return;
+    const equations = this.shown;
+    if (!equations) return;
     if (!this.element.clientWidth) return void (this.isStale = true);
     if (this.arrange() !== this.arrangement) return this.draw();
-    const { kindiffdict, mass_matrix, forcing } = this.equations;
+    const { kindiffdict, mass_matrix, forcing } = equations;
     const [row = 0, column = 0] = key.slice(1).split(',').map(Number);
     const entry = key[0] === 'q' ? this.pair(kindiffdict[row]!) : key[0] === 'F' ? forcing[row]![0]! : mass_matrix[row]![column]!;
     inPlace(this.report, () => {
@@ -196,12 +223,12 @@ export class EquationsPanel {
 
   /** What decides how the page is arranged: which are matrices */
   private arrange(): string {
-    const { equations, speeds } = this;
+    const { shown: equations, speeds } = this;
     return equations ? JSON.stringify([this.isMatrix(equations.mass_matrix), this.isMatrix(equations.forcing), lines(equations.mass_matrix).lines.length, speeds !== null]) : '';
   }
 
   private draw(): void {
-    const { equations, speeds, element } = this;
+    const { shown: equations, speeds, element } = this;
     this.empty.hidden = equations !== null;
     if (!equations) {
       this.arrangement = '';
