@@ -108,7 +108,7 @@ def default_of(name, fields):
 def param_rows(title, doc_params, fields, meta):
     for extra in ("color",):   # in the forms, but not in the help text
         if extra in fields and extra not in doc_params:
-            doc_params[extra] = ["str", generic_desc(extra)]
+            doc_params[extra] = ["str", meta.get("color_text") or generic_desc(extra)]
     rows, todo = [], []
     for name, (typ, text) in doc_params.items():
         default = default_of(name, fields)

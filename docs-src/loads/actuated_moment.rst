@@ -31,7 +31,7 @@ Units are shown in SI (m, kg, s, N, rad). MOMDYN does not enforce units, so any 
 Equations
 ---------
 
-Moment on the first frame and on the second frame, with magnitude M about the unit vector u:
+Moment on ``from_frame`` and on ``to_frame``, with magnitude M about the unit vector u:
 
 .. math::
 
@@ -40,7 +40,7 @@ Moment on the first frame and on the second frame, with magnitude M about the un
 Sign conventions & notes
 ------------------------
 
-* The direction is set by the components x, y and z in the ``expressed_in`` frame. TODO: confirm that the components are normalized, so that only ``force`` (or ``moment``) sets the magnitude.
+* The direction is set by the components x, y and z in the ``expressed_in`` frame. The components are normalized, so only ``force`` (or ``moment``) sets the magnitude.
 * Use it between the two frames on either side of a revolute joint to model a motor or an actuator.
 
 Related

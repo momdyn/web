@@ -260,7 +260,7 @@ M["create_general_rigid_body"] = dict(
     units=PLACE,
     equations=[("The inertia tensor about the center of gravity, in the axes of the reference frame:", r"\mathbf{I} = \begin{bmatrix} I_{xx} & I_{xy} & I_{zx} \\ I_{xy} & I_{yy} & I_{yz} \\ I_{zx} & I_{yz} & I_{zz} \end{bmatrix}")],
     notes=[f"The center of gravity is at the place given by `parent`, `point` and `origin`, and the inertia tensor is expressed in the axes of {_AXES}.",
-           "TODO: state the sign convention of the products of inertia (`ixy`, `iyz`, `izx`): whether they are the tensor entries as shown above or the integrals of x·y, y·z and z·x over the mass."],
+           "The products of inertia `ixy`, `iyz` and `izx` are the entries of the inertia tensor shown above, so they appear in the mass matrix with a plus sign. The integrals of x·y, y·z and z·x over the mass have the opposite sign: `ixy` = -∫xy dm."],
     related=[("bodies/rigid_body_box", "Rigid Body Box"), ("bodies/particle", "Particle"), ("joints/free_motion", "Free Motion Joint"),
              ("classic/frame", "Frame")])
 
@@ -269,14 +269,16 @@ M["create_body_mesh"] = dict(
     figure=None, figure_alt="A rigid body mesh: a body with the shape of an imported 3D model",
     desc="A MOMDYN rigid body mesh takes its shape from a 3D model file, with mass and inertia calculated from a uniform density or entered directly.",
     units={"density": "kg/m³", "origin": "m, rad", "mass": "kg"},
+    color_text="Color of the body in the diagram view. A file with materials of its own keeps them unless a color is chosen.",
     equations=[],
-    notes=["`mass_source` chooses between calculating the mass properties from the shape and entering them.",
+    notes=["A file with materials of its own (GLB, USDZ) keeps them unless a `color` is chosen. A file with only a shape (STL, OBJ) is green by default.",
+           "`mass_source` chooses between calculating the mass properties from the shape and entering them.",
            "Check the scale of the file: it is the length in meters of one unit of the file."],
     related=[("bodies/general_rigid_body", "General Rigid Body"), ("bodies/rigid_body_box", "Rigid Body Box"), ("joints/fixed", "Fixed Joint")])
 
 # ----------------------------------------------------------------------------------------------- loads
-_DIR = ("The direction is set by the components x, y and z in the `expressed_in` frame. TODO: confirm that the components are normalized, "
-        "so that only `force` (or `moment`) sets the magnitude.")
+_DIR = ("The direction is set by the components x, y and z in the `expressed_in` frame. The components are normalized, "
+        "so only `force` (or `moment`) sets the magnitude.")
 M["create_external_force"] = dict(
     definition="An external force pushes on a single point, with a magnitude and a direction given in a reference frame.",
     figure=None, figure_alt="A force arrow acting on a point in the diagram view",
@@ -291,7 +293,7 @@ M["create_actuated_force"] = dict(
     figure=None, figure_alt="Equal and opposite force arrows on two points, like a linear actuator",
     desc="A MOMDYN actuated force acts with equal and opposite magnitude on two points, like a linear actuator, with its direction set in a reference frame.",
     units={"x": "—", "y": "—", "z": "—"},
-    equations=[("Force on the start point and on the end point, with magnitude F along the unit vector u:", r"\mathbf{F}_{\text{start}} = F\,\hat{\mathbf{u}}, \qquad \mathbf{F}_{\text{end}} = -F\,\hat{\mathbf{u}}")],
+    equations=[("Force on `from_point` and on `to_point`, with magnitude F along the unit vector u:", r"\mathbf{F}_{\text{start}} = F\,\hat{\mathbf{u}}, \qquad \mathbf{F}_{\text{end}} = -F\,\hat{\mathbf{u}}")],
     notes=[_DIR, "Because the two forces are equal and opposite, an actuated force changes the internal motion of a mechanism but not its net momentum."],
     related=[("loads/external_force", "External Force"), ("loads/translational_spring", "Translational Spring"),
              ("joints/prismatic", "Prismatic Joint"), ("loads/actuated_moment", "Actuated Moment")])
@@ -309,7 +311,7 @@ M["create_actuated_moment"] = dict(
     figure=None, figure_alt="Equal and opposite moment arrows on two frames, like a motor between two links",
     desc="A MOMDYN actuated moment acts with equal and opposite magnitude on two frames, like a motor between two links, about an axis set in a reference frame.",
     units={"x": "—", "y": "—", "z": "—"},
-    equations=[("Moment on the first frame and on the second frame, with magnitude M about the unit vector u:", r"\mathbf{M}_{1} = M\,\hat{\mathbf{u}}, \qquad \mathbf{M}_{2} = -M\,\hat{\mathbf{u}}")],
+    equations=[("Moment on `from_frame` and on `to_frame`, with magnitude M about the unit vector u:", r"\mathbf{M}_{1} = M\,\hat{\mathbf{u}}, \qquad \mathbf{M}_{2} = -M\,\hat{\mathbf{u}}")],
     notes=[_DIR, "Use it between the two frames on either side of a revolute joint to model a motor or an actuator."],
     related=[("loads/external_moment", "External Moment"), ("loads/rotational_spring", "Rotational Spring"), ("joints/revolute", "Revolute Joint"),
              ("classic/frame", "Frame")])
@@ -318,7 +320,7 @@ M["create_translational_spring_damper"] = dict(
     figure=None, figure_alt="A spring drawn between two points in the diagram view",
     desc="A MOMDYN translational spring-damper pulls two points together with a spring force and a damping force along the line between them.",
     units={"stiffness": "N/m", "damping": "N·s/m", "equilibrium": "m"},
-    equations=[("Magnitude of the attractive force along the line from the start point to the end point:", r"F = k\,(x - e) + c\,\dot{x}"),
+    equations=[("Magnitude of the attractive force along the line from `from_point` to `to_point`:", r"F = k\,(x - e) + c\,\dot{x}"),
                ("Here x is the distance between the two points, e is the equilibrium length and ẋ is the rate at which that distance changes.", r"\dot{x} = \dfrac{d}{dt}\,\lVert \mathbf{r}_{\text{end}} - \mathbf{r}_{\text{start}} \rVert")],
     notes=["A positive F pulls the points together, so the spring is relaxed at the equilibrium length e and pulls the points together when stretched beyond it.",
            "MOMDYN creates parameters for the stiffness, damping and equilibrium, named from the two points (for points O and a: k_O/a, c_O/a and e_O/a)."],
@@ -354,7 +356,7 @@ M["create_velocity_sensor"] = dict(
     desc="A MOMDYN velocity sensor records the velocity of a point with components in a chosen frame, adding three time series to the simulation output.",
     units={},
     equations=[("The sensed quantity is the velocity of the point P, resolved in the axes of frame F:", r"\{\mathbf{v}_P\}_F = \begin{bmatrix} v_x \\ v_y \\ v_z \end{bmatrix}")],
-    notes=["TODO: state the frame in which the velocity is differentiated (the inertial frame is assumed here).",
+    notes=["The velocity is relative to the inertial frame. `expressed_in` only chooses the axes of the components, so a point that is fixed in a turning frame still has a velocity when it is expressed in that frame.",
            "A real counterpart is a laser Doppler vibrometer. The simulated sensor has no line-of-sight or isolation limits."],
     related=[("sensors/position_sensor", "Position Sensor"), ("sensors/accelerometer", "Accelerometer"), ("classic/generalized_speed", "Generalized Speed"),
              ("classic/point", "Point")])
@@ -364,7 +366,8 @@ M["create_accelerometer"] = dict(
     desc="A MOMDYN accelerometer records the acceleration of a point with components in a chosen frame, adding three time series to the simulation output.",
     units={},
     equations=[("The sensed quantity is the acceleration of the point P, resolved in the axes of frame F:", r"\{\mathbf{a}_P\}_F = \begin{bmatrix} a_x \\ a_y \\ a_z \end{bmatrix}")],
-    notes=["TODO: confirm whether gravity is excluded, as it is from the kinematic acceleration, or included as the specific force that a physical accelerometer would feel."],
+    notes=["The sensor records the acceleration relative to the inertial frame, without adding gravity; `expressed_in` only chooses the axes of the components.",
+           "A physical accelerometer differs: in free fall the sensor shows -g along the vertical where a real one shows 0, and at rest it shows 0 where a real one shows g."],
     related=[("sensors/velocity_sensor", "Velocity Sensor"), ("sensors/position_sensor", "Position Sensor"), ("classic/point", "Point"),
              ("sensors/rate_gyro", "Rate Gyro")])
 M["create_dcm_sensor"] = dict(
@@ -378,12 +381,12 @@ M["create_dcm_sensor"] = dict(
     related=[("sensors/rate_gyro", "Rate Gyro"), ("classic/frame", "Frame"), ("joints/rigid_rotation", "Rigid Rotation"),
              ("joints/spherical", "Spherical Joint")])
 M["create_rate_gyro"] = dict(
-    definition="A rate gyro records how fast a frame is rotating, as an angular velocity in the axes of a chosen frame.",
+    definition="A rate gyro records how fast a frame is rotating, relative to a chosen frame, as an angular velocity in its own axes.",
     figure=None, figure_alt="A rate gyro: the angular velocity vector of a frame, with components in a reference frame",
     desc="A MOMDYN rate gyro records the angular velocity of a frame with components in a chosen reference frame, adding three time series to the simulation.",
     units={},
-    equations=[("The sensed quantity is the angular velocity of frame B, resolved in the axes of frame F:", r"\{\boldsymbol{\omega}_B\}_F = \begin{bmatrix} \omega_x \\ \omega_y \\ \omega_z \end{bmatrix}")],
-    notes=["TODO: state the frame relative to which the angular velocity is measured (the inertial frame is assumed here).",
+    equations=[("The sensed quantity is the angular velocity of the frame B (`frame`) relative to the frame F (`ref_frame`), resolved in the axes of B:", r"\{\boldsymbol{\omega}_{B/F}\}_B = \begin{bmatrix} \omega_x \\ \omega_y \\ \omega_z \end{bmatrix}")],
+    notes=["The rate is relative to `ref_frame`, and its components are along the axes of the sensed `frame`.",
            "A rate gyro measures angular rate. To record orientation, use a [DCM sensor](dcm_sensor.html)."],
     related=[("sensors/dcm_sensor", "DCM Sensor"), ("sensors/accelerometer", "Accelerometer"), ("joints/revolute", "Revolute Joint"),
              ("classic/frame", "Frame")])

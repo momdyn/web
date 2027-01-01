@@ -21,6 +21,8 @@ The figure below shows the system: the inertial frame with unit vectors :math:`\
    :width: 400
    :alt: Schematic of the pendulum: a mass m on a rod of length l, at angle theta from the horizontal x axis, with gravity g pointing down
 
+The screenshots on this page are from an earlier version of the app, and some of the fields have different names now. The steps use the current names.
+
 .. admonition:: Two ways to build the same model
 
    MOMDYN has two kinematics interfaces, and they build exactly the same pendulum. You only need one of them.
@@ -56,7 +58,7 @@ From the Welcome screen, tap **Create**. A dialog titled "Create - Specify Setti
   - *time_duration*: 5
   - *tol*: 0.00001
 
-Tap the green check in the lower right. A blank diagram opens. Save the model now (menu drawer, then Export, with **Save File** on), because the Joints path returns to this point.
+Tap the green check in the lower right. A blank diagram opens. Save the model now (open the editor, tap Export, then **Share Model**), because the Joints path returns to this point.
 
 Path A: Classic interface
 =========================
@@ -275,12 +277,12 @@ Step 9: Export the model
    :height: 196
    :alt: A plot of the pendulum's angle and angular rate against time
 
-Open the menu drawer and tap **Export**. Switch on the items you want, then export:
+Open the editor from the Diagram and tap **Export**. Send what you want:
 
-  - **Save File** (``model.py``): the model, in the format MOMDYN imports.
-  - **Python File** (``python_model.py``): code you can run and extend on a desktop Python environment.
-  - **Tabular Data** (``simulation.csv``): the time series of the generalized coordinates and speeds that drive the animation.
-  - **Plot Images** (``plots.pdf``): plots of the simulation results.
+  - **Share Model** (``.mbdz``): the model, in the format MOMDYN imports.
+  - **Python Script**: code you can run and extend on a desktop Python environment.
+  - **Simulation Data (CSV)**: the time series of the generalized coordinates and speeds that drive the animation.
+  - **Plots (PDF)**: the plots of the coordinates and speeds.
 
 See `Import/Export <../save.html>`__ for the file formats.
 
@@ -333,15 +335,32 @@ Here :math:`\theta` is measured from the horizontal :math:`\mathbf{n}_x` axis, b
 Exported Python
 ===============
 
-The Python File export contains the equations of motion and a short simulation script. This is an excerpt:
-
-.. TODO (owner): replace the placeholder below with a short excerpt of python_model.py exported from this pendulum.
+The Python Script export contains the equations of motion and the simulation. These lines are from the script of this pendulum, built with the Joints path:
 
 .. pycode::
-   :caption: python_model.py (placeholder excerpt)
+   :caption: Excerpt of the exported script
 
-   # TODO (owner): paste a short excerpt of the exported pendulum code here
-   # (the equations of motion and the simulation call).
+   # Parameters
+   g = symbols("g")  # Gravitational acceleration
+   x_a = symbols('x_a')  # position measured in the e_x axis for the rigid translation a
+   m_bob = symbols('m_{bob}')  # mass of the particle bob
+   parameters = {
+       g: 9.8,
+       x_a: 1.0,
+       m_bob: 1.0,
+   }
+
+   # ...
+
+   # Equations of motion by Kane's method: mass_matrix * d(speeds)/dt = forcing
+   coordinates = list(initial_coordinates.keys())
+   speeds = list(initial_speeds.keys())
+   kane = KanesMethod(inertial, q_ind=coordinates, u_ind=speeds, kd_eqs=kinematic_equations)
+   kane.kanes_equations(bodies, loads or None)
+   rates = kane.kindiffdict()
+   values = {symbol: sympify(value) for symbol, value in parameters.items()}
+   mass_matrix = kane.mass_matrix.xreplace(rates).xreplace(values)  # (as subs, and much faster for a large model)
+   forcing = kane.forcing.xreplace(rates).xreplace(values)
 
 Next steps
 ==========

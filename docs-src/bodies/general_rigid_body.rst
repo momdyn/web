@@ -47,7 +47,7 @@ Sign conventions & notes
 ------------------------
 
 * The center of gravity is at the place given by ``parent``, ``point`` and ``origin``, and the inertia tensor is expressed in the axes of the body-fixed frame, which is the parent's frame turned by the angles of ``origin``.
-* **TODO:** state the sign convention of the products of inertia (``ixy``, ``iyz``, ``izx``): whether they are the tensor entries as shown above or the integrals of x·y, y·z and z·x over the mass.
+* The products of inertia ``ixy``, ``iyz`` and ``izx`` are the entries of the inertia tensor shown above, so they appear in the mass matrix with a plus sign. The integrals of x·y, y·z and z·x over the mass have the opposite sign: ``ixy`` = -∫xy dm.
 
 Related
 -------

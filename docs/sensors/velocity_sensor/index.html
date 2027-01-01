@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/docs/_static/docs.css">
   <link rel="stylesheet" href="/assets/katex/katex.min.css">
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Docs", "item": "https://momdyn.dc-engineer.com/docs/"}, {"@type": "ListItem", "position": 2, "name": "Reference", "item": "https://momdyn.dc-engineer.com/docs/mechanism/"}, {"@type": "ListItem", "position": 3, "name": "Sensors", "item": "https://momdyn.dc-engineer.com/docs/sensors/"}, {"@type": "ListItem", "position": 4, "name": "Velocity Sensor", "item": "https://momdyn.dc-engineer.com/docs/sensors/velocity_sensor/"}]}</script>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Velocity Sensor", "description": "A MOMDYN velocity sensor records the velocity of a point with components in a chosen frame, adding three time series to the simulation output.", "inLanguage": "en", "author": {"@type": "Person", "name": "Eliott Radcliffe", "url": "https://dc-engineer.com"}, "publisher": {"@type": "Organization", "name": "DCDC LLC", "url": "https://momdyn.dc-engineer.com/"}, "dateModified": "2026-11-22", "mainEntityOfPage": "https://momdyn.dc-engineer.com/docs/sensors/velocity_sensor/"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Velocity Sensor", "description": "A MOMDYN velocity sensor records the velocity of a point with components in a chosen frame, adding three time series to the simulation output.", "inLanguage": "en", "author": {"@type": "Person", "name": "Eliott Radcliffe", "url": "https://dc-engineer.com"}, "publisher": {"@type": "Organization", "name": "DCDC LLC", "url": "https://momdyn.dc-engineer.com/"}, "dateModified": "2027-01-01", "mainEntityOfPage": "https://momdyn.dc-engineer.com/docs/sensors/velocity_sensor/"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -82,7 +82,7 @@ M347 1759 V0 H263 V1759 v0 v1759 h84z"/></svg></span></span></span><span class="
 <section id="sign-conventions-notes">
 <h2>Sign conventions &amp; notes<a class="anchor" href="#sign-conventions-notes" aria-label="Link to section: Sign conventions &amp;amp; notes"></a></h2>
 <ul class="simple">
-<li><p><strong>TODO:</strong> state the frame in which the velocity is differentiated (the inertial frame is assumed here).</p></li>
+<li><p>The velocity is relative to the inertial frame. <span class="docutils literal">expressed_in</span> only chooses the axes of the components, so a point that is fixed in a turning frame still has a velocity when it is expressed in that frame.</p></li>
 <li><p>A real counterpart is a laser Doppler vibrometer. The simulated sensor has no line-of-sight or isolation limits.</p></li>
 </ul>
 </section>

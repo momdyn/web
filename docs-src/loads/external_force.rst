@@ -39,7 +39,7 @@ Force on the point, with magnitude F along the unit vector u that points in the 
 Sign conventions & notes
 ------------------------
 
-* The direction is set by the components x, y and z in the ``expressed_in`` frame. TODO: confirm that the components are normalized, so that only ``force`` (or ``moment``) sets the magnitude.
+* The direction is set by the components x, y and z in the ``expressed_in`` frame. The components are normalized, so only ``force`` (or ``moment``) sets the magnitude.
 * Gravity is not an external force you add: it is set in the model settings and acts on every body.
 
 Related

@@ -30,7 +30,7 @@ Units are shown in SI (m, kg, s, N, rad). MOMDYN does not enforce units, so any 
 Equations
 ---------
 
-Magnitude of the attractive force along the line from the start point to the end point:
+Magnitude of the attractive force along the line from ``from_point`` to ``to_point``:
 
 .. math::
 

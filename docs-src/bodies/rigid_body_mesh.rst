@@ -32,11 +32,12 @@ Units are shown in SI (m, kg, s, N, rad). MOMDYN does not enforce units, so any 
    center | dict | 0 | m | The mass center (x, y, z) from the origin of the mesh
    ixx | numeric | 0 | kg·m² | Moment of inertia about the X-axis through the mass center, and likewise iyy and izz
    ixy | numeric | 0 | kg·m² | Product of inertia of the X- and Y-axes, and likewise iyz and izx
-   color | str | Green | — | Color of the body in the diagram view (default Green). It does not affect the physics.
+   color | str | Green | — | Color of the body in the diagram view. A file with materials of its own keeps them unless a color is chosen.
 
 Sign conventions & notes
 ------------------------
 
+* A file with materials of its own (GLB, USDZ) keeps them unless a ``color`` is chosen. A file with only a shape (STL, OBJ) is green by default.
 * ``mass_source`` chooses between calculating the mass properties from the shape and entering them.
 * Check the scale of the file: it is the length in meters of one unit of the file.
 

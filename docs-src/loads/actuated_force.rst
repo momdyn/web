@@ -31,7 +31,7 @@ Units are shown in SI (m, kg, s, N, rad). MOMDYN does not enforce units, so any 
 Equations
 ---------
 
-Force on the start point and on the end point, with magnitude F along the unit vector u:
+Force on ``from_point`` and on ``to_point``, with magnitude F along the unit vector u:
 
 .. math::
 
@@ -40,7 +40,7 @@ Force on the start point and on the end point, with magnitude F along the unit v
 Sign conventions & notes
 ------------------------
 
-* The direction is set by the components x, y and z in the ``expressed_in`` frame. TODO: confirm that the components are normalized, so that only ``force`` (or ``moment``) sets the magnitude.
+* The direction is set by the components x, y and z in the ``expressed_in`` frame. The components are normalized, so only ``force`` (or ``moment``) sets the magnitude.
 * Because the two forces are equal and opposite, an actuated force changes the internal motion of a mechanism but not its net momentum.
 
 Related

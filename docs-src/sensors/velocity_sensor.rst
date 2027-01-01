@@ -35,7 +35,7 @@ The sensed quantity is the velocity of the point P, resolved in the axes of fram
 Sign conventions & notes
 ------------------------
 
-* **TODO:** state the frame in which the velocity is differentiated (the inertial frame is assumed here).
+* The velocity is relative to the inertial frame. ``expressed_in`` only chooses the axes of the components, so a point that is fixed in a turning frame still has a velocity when it is expressed in that frame.
 * A real counterpart is a laser Doppler vibrometer. The simulated sensor has no line-of-sight or isolation limits.
 
 Related

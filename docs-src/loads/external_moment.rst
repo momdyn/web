@@ -39,7 +39,7 @@ Moment on the frame, with magnitude M about the unit vector u that points along 
 Sign conventions & notes
 ------------------------
 
-* The direction is set by the components x, y and z in the ``expressed_in`` frame. TODO: confirm that the components are normalized, so that only ``force`` (or ``moment``) sets the magnitude.
+* The direction is set by the components x, y and z in the ``expressed_in`` frame. The components are normalized, so only ``force`` (or ``moment``) sets the magnitude.
 * A positive moment turns the frame counterclockwise about its axis (right-hand rule).
 
 Related

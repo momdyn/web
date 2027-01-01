@@ -35,7 +35,8 @@ The sensed quantity is the acceleration of the point P, resolved in the axes of 
 Sign conventions & notes
 ------------------------
 
-* **TODO:** confirm whether gravity is excluded, as it is from the kinematic acceleration, or included as the specific force that a physical accelerometer would feel.
+* The sensor records the acceleration relative to the inertial frame, without adding gravity; ``expressed_in`` only chooses the axes of the components.
+* A physical accelerometer differs: in free fall the sensor shows -g along the vertical where a real one shows 0, and at rest it shows 0 where a real one shows g.
 
 Related
 -------

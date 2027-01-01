@@ -8,7 +8,7 @@
 Rate Gyro
 =========
 
-A rate gyro records how fast a frame is rotating, as an angular velocity in the axes of a chosen frame.
+A rate gyro records how fast a frame is rotating, relative to a chosen frame, as an angular velocity in its own axes.
 
 .. diagram:: A rate gyro: the angular velocity vector of a frame, with components in a reference frame
 
@@ -26,16 +26,16 @@ Units are shown in SI (m, kg, s, N, rad). MOMDYN does not enforce units, so any 
 Equations
 ---------
 
-The sensed quantity is the angular velocity of frame B, resolved in the axes of frame F:
+The sensed quantity is the angular velocity of the frame B (``frame``) relative to the frame F (``ref_frame``), resolved in the axes of B:
 
 .. math::
 
-   \{\boldsymbol{\omega}_B\}_F = \begin{bmatrix} \omega_x \\ \omega_y \\ \omega_z \end{bmatrix}
+   \{\boldsymbol{\omega}_{B/F}\}_B = \begin{bmatrix} \omega_x \\ \omega_y \\ \omega_z \end{bmatrix}
 
 Sign conventions & notes
 ------------------------
 
-* **TODO:** state the frame relative to which the angular velocity is measured (the inertial frame is assumed here).
+* The rate is relative to ``ref_frame``, and its components are along the axes of the sensed ``frame``.
 * A rate gyro measures angular rate. To record orientation, use a `DCM sensor <dcm_sensor.html>`__.
 
 Related
