@@ -18,27 +18,27 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/general_rigid_body/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/particle/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/rigid_body_box/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/rigid_body_cone/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/rigid_body_cylinder/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/bodies/rigid_body_mesh/</loc>
@@ -50,27 +50,27 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/classic/frame/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/classic/generalized_coordinate/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/classic/generalized_speed/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/classic/parameter/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/classic/point/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/classic/vector/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/create_dialog/</loc>
@@ -94,11 +94,11 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/cylindrical/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/fixed/</loc>
@@ -106,35 +106,35 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/free_motion/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/planar/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/prismatic/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/revolute/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/rigid_rotation/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/rigid_translation/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/spherical/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/joints/universal/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/</loc>
@@ -142,27 +142,27 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/actuated_force/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/actuated_moment/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/external_force/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/external_moment/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/rotational_spring/</loc>
-    <lastmod>2026-12-30</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/loads/translational_spring/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/mechanism/</loc>
@@ -210,23 +210,23 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/sensors/accelerometer/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/sensors/dcm_sensor/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/sensors/position_sensor/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/sensors/rate_gyro/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/sensors/velocity_sensor/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/tutorials/</loc>
@@ -234,10 +234,10 @@
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/tutorials/oscillator/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
   <url>
     <loc>https://momdyn.dc-engineer.com/docs/tutorials/pendulum/</loc>
-    <lastmod>2026-11-22</lastmod>
+    <lastmod>2027-01-01</lastmod>
   </url>
 </urlset>
