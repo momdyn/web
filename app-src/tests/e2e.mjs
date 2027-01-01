@@ -175,6 +175,7 @@ async function check(name, options) {
   assert.match(await page.locator('#engine').getAttribute('title'), /^The equations and \d+ time steps, in \d+\.\d s$/);
   assert.equal(await page.locator('#time').textContent(), paused);
   await show(page, 'Report');
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   await page.evaluate(() => { document.getElementById('report').scrollTop = 200; });
   await page.waitForTimeout(100);
@@ -569,6 +570,7 @@ async function checkPlots() {
   const before = await page.locator('#diagram').screenshot();
   await show(page, 'Report');
   await page.locator('.plot-area').first().scrollIntoViewIfNeeded();
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   await page.evaluate(() => { const report = document.getElementById('report'); report.scrollTop = report.scrollHeight; });
   assert.deepEqual(await page.locator('.plot h3').allTextContents(), ['Generalized Coordinates', 'Generalized Speeds']);
@@ -718,6 +720,7 @@ async function checkTouch() {
   await step(page, 'done');
   assert.equal(await page.locator('#plots').isVisible(), false);
   await page.getByRole('tab', { name: 'Report' }).tap();
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   const home = await page.evaluate(() => { document.querySelector('.plot-area').scrollIntoView(); document.getElementById('report').scrollTop -= 60; return document.getElementById('report').scrollTop; });
   const box = await page.locator('.plot-area').first().boundingBox();
@@ -766,6 +769,12 @@ async function checkEquations() {
   // The model can be played before its entries are simplified, though its settings ask for that
   assert.equal(await page.locator('#play').isEnabled(), true);
   assert.notEqual(await status(), 'Simplified');
+  // This one does not ask for simplified equations: they are shown as they were derived, until the button is pressed
+  await page.getByRole('button', { name: 'Simplify', exact: true }).waitFor();
+  await page.waitForTimeout(1500);
+  assert.equal(await status(), '');
+  assert.equal(await page.locator('.state').count(), 0);
+  await page.getByRole('button', { name: 'Simplify', exact: true }).click();
 
   // The quick ones, and then the simplified ones
   const reaches = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
@@ -817,9 +826,11 @@ async function checkEquations() {
 
   // Another model that is opened in the middle of it is not held up, and nothing of the one before comes into it
   await choose(page, /Double Pendulum/);
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
   await choose(page, /Tumbling Box/);
   assert.equal(await text(), '');
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent.startsWith('Simplifying'));
   assert.match(await text(), /IyyBox|Iyy\.Box/);
   assert.doesNotMatch(await text(), /Upper/);
@@ -849,12 +860,13 @@ async function checkRefused() {
   await step(page, 'done');
   await show(page, 'Report');
   await choose(page, /Tumbling Box/);
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   assert.deepEqual(await page.locator('.state').allTextContents(), ['could not be simplified']);
   assert.match(await page.locator('[data-key="F0"]').textContent(), /could not be simplified$/);
   assert.match(await page.locator('[data-key="F1"]').textContent(), /^\(−Ixx\.Box/);
   // The axes of a frame have a subscript, and the name of a body stays whole
-  await page.locator('#file').setInputFiles(jsonFile('spin.json', { schema: 2, settings: { model_name: 'Spin', time_duration: 0.5 }, components: [
+  await page.locator('#file').setInputFiles(jsonFile('spin.json', { schema: 2, settings: { model_name: 'Spin', time_duration: 0.5, simplify_equations: true }, components: [
     { type: 'spherical_joint', args: { name: 'S', dof: [{ rate: 1 }, { rate: 2 }, { rate: 3 }] } },
     { type: 'general_rigid_body', args: { name: 'spin_frame', parent: 'S', mass: 1, ixx: 1, iyy: 2, izz: 3 } },
     { type: 'revolute_joint', args: { name: 'the_pin', parent: 'S' } }, { type: 'body_box', args: { name: 'my_box', parent: 'the_pin', density: 1, length: 1, width: 1, height: 2 } }] }));
@@ -875,6 +887,7 @@ async function checkLong() {
   await step(page, 'done');
   await page.getByRole('tab', { name: 'Report' }).tap();
   const is = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
+  await simplify(page);
   await is('Simplifying, 1 of 5');
   await page.getByRole('button', { name: 'Stop', exact: true }).tap();
   await is('1 of 5 simplified');
@@ -990,7 +1003,8 @@ async function checkSections() {
   await page.waitForFunction(() => document.getElementById('points-content').children.length > 0, null, { timeout: 25000 });
   // The symbols and the quick equations are there by now, and nothing is simplified before the frames are there
   assert.ok(await page.locator('#symbols .words').count() > 10);
-  assert.ok(await page.locator('#equations .state').count() === 5);
+  assert.ok(await page.locator('#equations .entry').count() >= 5);
+  assert.equal(await page.locator('#equations-status').textContent(), '');
   assert.equal(await page.locator('#frames .block').count(), 0);
   const settled = () => page.waitForFunction(() => { const { scrollTop } = document.getElementById('report'); const same = window.before === scrollTop; window.before = scrollTop; return same; }, null, { polling: 150 });
   const go = async (name) => {
@@ -1011,6 +1025,7 @@ async function checkSections() {
   // The frames come above it
   await page.waitForFunction(() => document.getElementById('frames-content').children.length > 0, null, { timeout: 25000 });
   assert.ok(Math.abs(await top('equations')) < 60, `what is read moved by ${await top('equations')}`);
+  await simplify(page);
   await page.waitForFunction(() => document.getElementById('equations-status').textContent === 'Simplified', null, { timeout: 25000 });
   assert.equal(workers.length, 1);
   for (const [id, name] of [['frames', 'Frames'], ['points', 'Points'], ['bodies', 'Bodies'], ['loads', 'Loads'], ['plots', 'Plots'], ['symbols', 'Symbols']]) {
@@ -1076,6 +1091,8 @@ async function checkSections() {
   await context.close();
 }
 
+/** Asks for the equations to be simplified, as for a model whose settings do not */
+const simplify = (page) => page.getByRole('button', { name: 'Simplify', exact: true }).click();
 const press = (page, name, exact = true) => page.getByRole('button', { name, exact }).click();
 const row = (page, name) => page.locator('.component').filter({ hasText: name }).innerText();
 const refused = (page) => page.locator('.refusal').textContent();

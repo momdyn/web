@@ -194,6 +194,11 @@ const tabs = new Tabs($('destinations'), (id) => {
   void fillReport();
 });
 
+/** Whether the settings ask for simplified equations. (A file of an early version of the app says it in words.) */
+function asksForSimplified({ settings }: Definition): boolean {
+  return /^(true|1|yes)$/i.test(String((settings as { simplify_equations?: unknown }).simplify_equations));
+}
+
 /**
  * Does what is left of the report while it is shown, one thing after the other: the symbols and the equations as they were derived first,
  * which are quick, then the other sections, and last the simplifying, which can take minutes.
@@ -251,7 +256,7 @@ function open(model: Model): void {
   report.scrollTop = place = 0;
   buttons.forEach((button, of) => { if (of === model) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); });
   player.load(null);
-  equations.reset();
+  equations.reset(asksForSimplified(model.definition));
   parts.reset(model.definition);
   editorPanel.refresh(true);
   describeHistory();
@@ -380,7 +385,7 @@ function playable(simulation: Plotted, goesOn = false): void {
 async function calculate(): Promise<void> {
   const mine = generation;
   running = { generation: mine, since: performance.now() };
-  equations.reset();
+  equations.reset(asksForSimplified(live));
   parts.reset(live);
   const isRecorded = showsRecording;
   const isStale = () => mine !== generation;
@@ -703,7 +708,7 @@ function follow({ definition }: Change): void {
   isHeld = editor.isEditing;
   isHalted = goesOn = showsRecording = hasEquations = false;
   unload();
-  equations.reset();
+  equations.reset(asksForSimplified(live));
   parts.reset(live);
   if (!isHeld) keep();
   describeHistory();

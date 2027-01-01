@@ -17,6 +17,7 @@ export class EquationsPanel {
   private waiting: Place[] = [];
   private total = 0;
   private isStopped = false;
+  private isUnasked = false; // the settings ask for no simplifying, and the button was not pressed
   private isRunning = false; // an entry is being simplified
   private opened = 0; // counts the models: what comes for an earlier one is dropped
   private readonly whole = new Set<string>(); // the places whose long entries were asked for in full
@@ -39,7 +40,10 @@ export class EquationsPanel {
     this.empty = part('equations-empty');
     this.button.addEventListener('click', () => {
       this.isStopped = !this.isStopped;
+      const wasUnasked = this.isUnasked;
+      this.isUnasked = false;
       this.describe();
+      if (wasUnasked) this.draw(); // (which now says what is not simplified yet)
       if (!this.isStopped) return this.resume();
       // The entry that is being simplified may come soon. If not, only ending the worker stops it.
       const [entry, of] = [this.waiting[0], this.opened];
@@ -53,10 +57,11 @@ export class EquationsPanel {
     }).observe(element);
   }
 
-  /** Another model was opened, or it is calculated again: its equations are not there yet */
-  reset(): void {
+  /** Another model was opened, or it is calculated again: its equations are not there yet. [isWanted]: they are simplified without being asked. */
+  reset(isWanted = true): void {
     this.opened += 1;
-    this.isStopped = this.isRunning = false;
+    this.isRunning = false;
+    this.isStopped = this.isUnasked = !isWanted;
     this.equations = this.speeds = null;
     this.waiting = [];
     this.total = 0;
@@ -130,9 +135,9 @@ export class EquationsPanel {
     this.button.hidden = !this.equations || isOver;
     this.button.textContent = this.isStopped ? 'Simplify' : 'Stop';
     const done = this.total - this.waiting.length;
-    this.status.textContent = !this.equations ? '' : isOver ? 'Simplified' : this.isStopped ? `${done} of ${this.total} simplified` : `Simplifying, ${done} of ${this.total}`;
+    this.status.textContent = !this.equations ? '' : isOver ? 'Simplified' : this.isUnasked ? '' : this.isStopped ? `${done} of ${this.total} simplified` : `Simplifying, ${done} of ${this.total}`;
     // A screen reader is told the beginning and the end, and not each entry
-    const said = !this.equations ? '' : isOver ? 'The equations of motion are simplified.' : this.isStopped ? `Stopped, with ${done} of ${this.total} entries simplified.` : 'The equations of motion are shown, and are being simplified.';
+    const said = !this.equations ? '' : isOver ? 'The equations of motion are simplified.' : this.isUnasked ? 'The equations of motion are shown as they were derived.' : this.isStopped ? `Stopped, with ${done} of ${this.total} entries simplified.` : 'The equations of motion are shown, and are being simplified.';
     if (this.said.textContent !== said) this.said.textContent = said;
   }
 
@@ -145,7 +150,7 @@ export class EquationsPanel {
       this.replace(key);
     });
     if (!entry) return result;
-    const note = this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
+    const note = !this.isUnasked && this.waiting.some((place) => keyOf(place) === key) ? 'not simplified yet' : this.refused.has(key) ? 'could not be simplified' : null;
     if (note) result.push(' ', html('small', 'state', note));
     return result;
   }
