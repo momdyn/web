@@ -238,6 +238,8 @@ function open(model: Model): void {
   const { recording } = model;
   current = model;
   live = model.definition;
+  opens += 1;
+  lost.clear();
   isHeld = hasEquations = false;
   isNew = true;
   showsRecording = recording !== undefined;
@@ -288,6 +290,8 @@ let finished = -1;
 let prepared: number | null = null;
 /** The opening whose equations the worker has too */
 let solved: number | null = null;
+/** The opening whose equations the worker had already, from the model before */
+let kept: number | null = null;
 /** Whether the equations of the model that is open could be derived */
 let hasEquations = false;
 /** Whether a form is open that has changed the model: only the diagram follows it then, until the form is closed */
@@ -313,6 +317,7 @@ function showScene(scene: SceneDescription, keepsView = false): void {
   const { settings } = live;
   canvas.setAttribute('aria-label', inWords(scene.objects));
   const meshes = new Map([...importedShapes, ...(current.meshes ?? [])]);
+  viewer?.know(knownLooks());
   viewer?.show(scene, settings.approximate_size ?? 1, settings.gravity_direction, meshes, keepsView, live.components);
   const showing = ++showings;
   // A body without a plain copy of its shape may still be drawn from its GLB file: the boxes are named when that is known
@@ -326,29 +331,37 @@ function showScene(scene: SceneDescription, keepsView = false): void {
 }
 let showings = 0;
 
-/** The shapes of GLB files, by their names, with their materials; one without any is marked as plain. Null for a file that cannot be read. */
-const looks = new Map<string, Object3D | null>();
+/** The shapes of GLB files, by their names, with their materials; one without any is marked as plain */
+const looks = new Map<string, Object3D>();
+/** Those that the model that is open refers to and cannot be had, until another one is opened or a file is chosen */
+const lost = new Set<string>();
+let opens = 0;
+const knownLooks = () => new Map<string, Object3D | null>([...looks, ...[...lost].map((name) => [name, null] as const)]);
 function readLooks(scene: SceneDescription): Promise<void> | null {
-  const names = new Set(scene.objects.flatMap((item) => (item.kind === 'mesh' && item.asset?.endsWith('.glb') && !looks.has(item.asset) ? [item.asset] : [])));
+  const names = new Set(scene.objects.flatMap((item) => (item.kind === 'mesh' && item.asset?.endsWith('.glb') && !looks.has(item.asset) && !lost.has(item.asset) ? [item.asset] : [])));
   return names.size ? fetchLooks(names) : null;
 }
 async function fetchLooks(names: Set<string>): Promise<void> {
   const { archive } = current;
+  const of = opens;
   for (const name of names) {
     try {
       // The file that was imported here, or the one in the file that the model was opened from
       const bytes = importedFiles.get(name) ?? (archive ? await new Zip(archive, LIMITS.unpacked).read(`assets/${name}`, LIMITS.mesh) : null);
-      if (!bytes || `${await sha256(bytes)}.glb` !== name) continue;
+      if (!bytes || `${await sha256(bytes)}.glb` !== name) {
+        if (of === opens) lost.add(name);
+        continue;
+      }
       const { sceneOf } = await import('./mesh/glb'); // (the loader is fetched when there is such a file)
       const { scene: shape, materials } = await sceneOf(bytes, true);
       shape.userData.isPlain = !materials; // (it has the color of the body, and is drawn only where there is no plain copy)
       looks.set(name, shape);
     } catch (error) {
       console.warn(error);
-      looks.set(name, null);
+      if (of === opens) lost.add(name);
     }
   }
-  viewer?.dress(new Map([...looks].flatMap(([name, shape]) => (shape ? [[name, shape] as const] : []))));
+  viewer?.dress(knownLooks());
 }
 
 function playable(simulation: Plotted, goesOn = false): void {
@@ -376,12 +389,13 @@ async function calculate(): Promise<void> {
     if (prepared !== mine) {
       working('Preparing the diagram');
       prepared = solved = null;
-      const { scene, clashes } = await engine.ask('open', { definition: live }).catch((error: EngineError) => {
+      const { scene, clashes, isKept } = await engine.ask('open', { definition: live }).catch((error: EngineError) => {
         if (!isStale() && error.kind !== 'stopped' && error.kind !== 'gone') takeBack(error.message);
         throw error;
       });
       if (isStale()) return;
       prepared = mine;
+      if (isKept) kept = mine;
       unmade.delete(current);
       showScene(scene, !isNew || isRecorded);
       if (clashes.length) notice(clashes.join(' '));
@@ -392,7 +406,7 @@ async function calculate(): Promise<void> {
     // A new model has nothing to calculate yet: what to do first is said, and nothing is wrong
     if (!live.components.length) return pill('empty', 'Add a joint and a body to start');
     if (isHeld) return pill('held', 'Waiting until the form is closed');
-    working('Generating the equations of motion');
+    if (kept !== mine) working('Generating the equations of motion');
     const began = performance.now();
     await engine.ask('solve', {});
     if (isStale()) return;
@@ -455,7 +469,8 @@ async function askBetween<N extends RequestName>(name: N, given: Requests[N]['ar
   running = mine;
   try {
     if (prepared !== of) {
-      await engine.ask('open', { definition: live }).catch(goOn);
+      const opening = await engine.ask('open', { definition: live }).catch(goOn);
+      if (opening?.isKept) kept = of;
       prepared = of;
     }
     if (hasEquations && solved !== of) {
@@ -890,6 +905,7 @@ meshChooser.addEventListener('change', async () => {
     const imported = await importMesh(file.name, new Uint8Array(await file.arrayBuffer()));
     if (of !== generation && !editorPanel.hasForm) return; // (another model was opened meanwhile)
     keepMesh(imported);
+    lost.clear();
     use(imported);
   } catch (error) {
     console.warn(error);

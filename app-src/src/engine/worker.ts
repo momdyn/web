@@ -60,6 +60,7 @@ const started = start();
 started.catch((error: unknown) => state(error instanceof WebAssembly.CompileError || error instanceof WebAssembly.LinkError ? { step: 'unsupported' } : { step: 'failed', message: error instanceof Error ? error.message : String(error) }));
 
 let model: Mechanism | null = null;
+let isSolved = false; // whether the equations of `model` were derived
 let refusal: unknown = new Error('No model is open');
 const opened = () => {
   if (!model) throw refusal;
@@ -70,7 +71,9 @@ type Answers = { [N in RequestName]: (given: Requests[N]['arguments'], momdyn: t
 const answers: Answers = {
   open({ definition }, momdyn) {
     // Another duration, tolerance, or name leaves the equations as they are, and the model goes on with them
-    if (!model?.update(definition)) {
+    const isUpdated = model?.update(definition) ?? false;
+    if (!isUpdated) {
+      isSolved = false;
       model?.close();
       model = null;
       try {
@@ -80,8 +83,8 @@ const answers: Answers = {
         throw error;
       }
     }
-    model.check();
-    return { scene: model.scene() as Requests['open']['result']['scene'], clashes: model.clashes };
+    model!.check();
+    return { scene: model!.scene() as Requests['open']['result']['scene'], clashes: model!.clashes, isKept: isUpdated && isSolved };
   },
   speedChoices: () => opened().speedChoices(),
   script({ definition }, momdyn) {
@@ -94,6 +97,7 @@ const answers: Answers = {
   },
   solve() {
     opened().solve();
+    isSolved = true;
     return null;
   },
   simulate(_, __, id) {

@@ -33,7 +33,7 @@ export class Viewer {
   private reach: Vector3[] = []; // the corners of what the model takes up, at times of its motion
 
   private options: ViewOptions = loadOptions();
-  private looks = new Map<string, Object3D>(); // the shapes of mesh files with their own materials, by their names
+  private looks = new Map<string, Object3D | null>(); // of GLB files, by their names: null for one that cannot be had, and none while it is read
   private chosen = new Map<string, string>(); // the color that was chosen for a mesh body, by its name. Without one, a file has its own.
   private environment: Texture | null = null; // what metal mirrors
   private selected: string[] = [];
@@ -167,7 +167,6 @@ export class Viewer {
     this.sides.clear();
     this.written.replaceChildren(...this.labels.map(({ element }) => element));
     this.dress(this.looks);
-    this.applyOptions();
     this.model.quaternion.copy(new Quaternion().setFromUnitVectors(upward(gravity), new Vector3(0, 1, 0)));
     this.reach = [];
     const before = this.model.scale.x;
@@ -190,31 +189,43 @@ export class Viewer {
     this.redraw();
   }
 
-  /** Gives the bodies of mesh files the shapes and materials of their GLB files, when those have been read */
-  dress(looks: Map<string, Object3D>): void {
+  /** What is known of the GLB files, for the model that is shown next */
+  know(looks: Map<string, Object3D | null>): void { this.looks = looks; }
+
+  /**
+   * Gives the bodies of GLB files the shapes and materials of their files. One whose file is still being read is not shown: its plain shape
+   * only says how large it is. Where the file cannot be had, the plain shape is shown, in gray unless a color was chosen.
+   */
+  dress(looks: Map<string, Object3D | null>): void {
     this.looks = looks;
-    let isChanged = false;
     for (const { item, object } of this.parts) {
-      const look = item.kind === 'mesh' ? looks.get(item.asset ?? '') : undefined;
-      const isPlain = Boolean(look?.userData.isPlain);
-      if (!look || object.userData.isShaped || (isPlain && !this.boxed.has(item.key))) continue;
+      if (item.kind !== 'mesh' || !item.asset?.endsWith('.glb')) continue;
+      const look = looks.get(item.asset);
+      object.userData.isPending = look === undefined;
+      if (look === undefined || object.userData.isShaped) continue;
+      const color = this.chosen.get(nameOfKey(item.key));
+      if (look === null) {
+        undraw(object);
+        object.userData.color = color ?? 'Gray';
+        object.traverse((each) => { if (each instanceof Mesh && each.material instanceof MeshStandardMaterial) each.material.color.set(colorOf(object.userData.color as string)); });
+        continue;
+      }
+      const isPlain = Boolean(look.userData.isPlain);
+      if (isPlain && !this.boxed.has(item.key)) continue;
       undraw(object);
       const plain = object.children[0];
       if (plain instanceof Mesh) { plain.geometry.dispose(); (plain.material as Material).dispose(); }
       const copy = look.clone();
-      const color = this.chosen.get(nameOfKey(item.key));
       const paint = () => new MeshStandardMaterial({ color: colorOf(item.color), roughness: 0.4, metalness: 0, side: DoubleSide });
       copy.traverse((each) => { if (each instanceof Mesh) each.material = isPlain ? paint() : this.mirroring(each.material as Material, color); });
       copy.scale.multiplyScalar(typeof item.scale === 'number' && item.scale > 0 ? item.scale : 1);
       object.clear();
       object.add(new Group().add(copy));
-      object.userData.isShaped = isChanged = true;
+      object.userData.isShaped = true;
       object.userData.isDressed = !isPlain;
     }
-    if (isChanged) {
-      this.applyOptions();
-      this.highlight(this.selected);
-    }
+    this.applyOptions();
+    this.highlight(this.selected);
   }
 
   /** A copy of a material of a file, which has a room to mirror: without one, metal is dull or black. A [color] that was chosen takes the place of its own. */
@@ -238,7 +249,7 @@ export class Viewer {
     const size = new Vector2(this.canvas.clientWidth || 1, this.canvas.clientHeight || 1);
     for (const { item, object } of this.parts) {
       const isBody = ['particle', 'box', 'cylinder', 'cone', 'general', 'mesh'].includes(item.kind);
-      drawAs(object, this.options.drawing, isBody, { paper, ink: new Color(this.ink), size, isSelected: this.selected.includes(item.key), ...(isBody && !object.userData.isDressed && { color: new Color(colorOf(item.color)) }) });
+      drawAs(object, this.options.drawing, isBody, { paper, ink: new Color(this.ink), size, isSelected: this.selected.includes(item.key), ...(isBody && !object.userData.isDressed && { color: new Color(colorOf((object.userData.color as string | undefined) ?? item.color)) }) });
     }
   }
 
@@ -267,7 +278,7 @@ export class Viewer {
   }
 
   private applyOptions(): void {
-    for (const { item, object } of this.parts) object.visible = isDrawn(item, this.options);
+    for (const { item, object } of this.parts) object.visible = isDrawn(item, this.options) && !object.userData.isPending;
     this.draws();
     this.showArcs();
   }
@@ -412,6 +423,7 @@ export class Viewer {
     this.renderer.render(this.scene, this.camera);
     this.write();
     this.canvas.dataset.shown = String(this.parts.filter(({ object }) => object.visible).length);
+    this.canvas.dataset.pending = String(this.parts.filter(({ object }) => object.userData.isPending).length);
     this.canvas.dataset.dressed = String(this.parts.filter(({ object }) => object.userData.isDressed).length); // (bodies with the materials of their files)
     this.canvas.dataset.fov = String(this.camera.fov);
     this.canvas.dataset.objects = String(this.parts.length); // (says what is in the picture, for the tests)

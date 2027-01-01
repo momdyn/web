@@ -17,7 +17,7 @@ export type EngineState =
 /** What can be asked of the worker: the arguments, and what comes back. It keeps one model open. */
 export interface Requests {
   /** Opens a model in place of the one before, and gives its diagram. If only settings differ from that one, its equations are kept. */
-  open: { arguments: { definition: object | string }; result: { scene: SceneDescription; /** names that two components make, which the model goes on with */ clashes: string[] } };
+  open: { arguments: { definition: object | string }; result: { scene: SceneDescription; /** names that two components make, which the model goes on with */ clashes: string[]; /** whether the equations that were derived before are those of this model */ isKept: boolean } };
   /** A model as a Python script, whichever is open */
   script: { arguments: { definition: object | string }; result: string };
   /** What a speed can be equal to */

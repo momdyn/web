@@ -763,6 +763,9 @@ async function checkEquations() {
   await show(page, 'Report');
   await page.getByText('The equations come when they are derived.').waitFor();
   await step(page, 'done');
+  // The model can be played before its entries are simplified, though its settings ask for that
+  assert.equal(await page.locator('#play').isEnabled(), true);
+  assert.notEqual(await status(), 'Simplified');
 
   // The quick ones, and then the simplified ones
   const reaches = (words) => page.waitForFunction((w) => document.getElementById('equations-status').textContent === w, words, { timeout: 25000 });
@@ -2149,9 +2152,16 @@ async function checkDownloads() {
   await press(page, 'Settings');
   await page.getByLabel('Duration (s)').fill('4');
   await page.getByLabel('Simplify the equations').uncheck();
+  await page.evaluate(() => {
+    window.said = [];
+    const text = document.getElementById('engine-text');
+    new MutationObserver(() => window.said.push(text.textContent)).observe(text, { childList: true, characterData: true, subtree: true });
+  });
   await press(page, 'Done');
   await page.waitForFunction((n) => performance.getEntriesByName('simulated').length > n, before);
   assert.match(await page.locator('#time').textContent(), /^0\.00 \/ 4\.00/);
+  // (another duration needs no new equations, and they are not said to be made)
+  assert.deepEqual(await page.evaluate(() => window.said.filter((text) => text.startsWith('Generating'))), []);
 
   // One that ends before its time says so, and an empty field is the default
   await press(page, 'Settings');
@@ -2395,7 +2405,48 @@ async function checkClash() {
   await context.close();
 }
 
-const checks = [checkKept, checkClash, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
+/** A body of a GLB file is not shown while the file is read, and is gray where the file is not there */
+async function checkPending() {
+  const context = await browser.newContext({ ...desktop, colorScheme: 'light', serviceWorkers: 'block' });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await context.route('**/assets/glb-*.js', async (route) => { await held; await route.continue(); });
+  const { page, problems } = await open(context, await serve());
+  await step(page, 'done');
+  const bytes = ring();
+  const model = wedgeModel();
+  const { mesh } = model.components[1].args;
+  mesh.asset = `${sha256(bytes)}.glb`;
+  delete mesh.plain_asset;
+  model.components[1].args.color = 'Green';
+  const of = (pending, dressed) => page.waitForFunction(([p, d]) => { const { dataset } = document.getElementById('diagram'); return dataset.pending === p && dataset.dressed === d; }, [String(pending), String(dressed)]);
+  const give = async (name, files) => {
+    await page.locator('#file').setInputFiles({ name: `${name}.mbdz`, mimeType: '', buffer: mbdz(model, files) });
+    await page.waitForFunction(() => document.getElementById('diagram').getAttribute('aria-label').includes('1 mesh body'));
+  };
+  const picture = async (name) => {
+    await step(page, 'done');
+    await page.waitForTimeout(800);
+    if (shots) await page.screenshot({ path: join(shots, `glb-${name}.png`) });
+  };
+  await give('held', { [`assets/${mesh.asset}`]: bytes });
+  await of(1, 0);
+  await picture('held');
+  assert.equal(await page.locator('#notice').isVisible(), false);
+  release();
+  await of(0, 1);
+  await picture('read');
+  model.settings.model_name = 'Missing';
+  mesh.asset = `${'1'.repeat(64)}.glb`;
+  await give('missing', {});
+  await of(0, 0);
+  await picture('missing');
+  await page.locator('#notice-text').getByText('for Part.').waitFor();
+  assert.deepEqual(problems, []);
+  await context.close();
+}
+
+const checks = [checkKept, checkPending, checkClash, checkStatus, checkStyles, checkCustomLoad, checkMesh, checkPick, checkResults, checkView, checkHelp, checkSidebar, checkCreate, checkTyped, checkRows, checkEditor, checkForms, checkDownloads, checkSections, checkEquations, checkLong, checkRefused, checkPlots, checkTouch, checkSizes, checkFailure, checkSlow, checkStuck, checkOld, checkCompile, checkFiles, checkStop, ...(process.env.ONLY ? [checkExamples, checkReport] : [])].filter((check) => !process.env.ONLY || process.env.ONLY.split(',').includes(check.name));
 if (!process.env.ONLY) for (const check of [checkExamples, checkReport]) await check(); // alone: one for its times, the other as it calculates in this process, which serves the page
 // Three at a time: each has a browser page that draws in 3D and runs Python
 const results = [];
