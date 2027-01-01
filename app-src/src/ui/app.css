@@ -258,7 +258,15 @@ div.equation.whole-matrix { align-items: center; }
 .card .components li { position: relative; overflow: hidden; }
 .card .components li::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto 16px; border-top: 1px solid var(--md-sys-color-outline-variant); }
 .component, .new { display: block; box-sizing: border-box; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; font: inherit; text-align: start; color: inherit; overflow-wrap: anywhere; }
-.card .components li { touch-action: pan-y; }
+.card .components li, #opened li { touch-action: pan-y; }
+#opened li { position: relative; overflow: hidden; }
+#kept { margin: 0; padding: 8px 16px 0; }
+.card.tip { height: 320px; overflow-y: auto; padding: 12px 16px; box-sizing: border-box; background: var(--md-sys-color-secondary-container); }
+.tip h3 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 400; color: var(--md-sys-color-secondary); }
+.tip p { margin: 0 0 8px; }
+.tip-steps { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 4px; }
+.tip-status { margin: 0; font-size: .875rem; }
+.tip-steps [aria-disabled=true] { opacity: .38; cursor: default; }
 .component { background: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (hover: hover) { .component:hover { background: color-mix(in srgb, currentColor 8%, transparent); } }
 .component strong { display: block; font-weight: 400; }
@@ -303,9 +311,11 @@ div.equation.whole-matrix { align-items: center; }
 .guide-intro { margin: 0 16px; font-size: 1rem; font-weight: 500; }
 .guide-text { padding: 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
 .guide-text h3 { margin: 16px 0 8px !important; }
-#delete::part(dialog) { max-width: min(400px, calc(100vw - 32px)); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
-#delete h2 { margin: 0 0 12px; font-size: 1.5rem; font-weight: 400; line-height: 2rem; overflow-wrap: anywhere; }
+#delete::part(dialog), #rename::part(dialog) { max-width: min(400px, calc(100vw - 32px)); border-radius: 28px; background: var(--md-sys-color-surface-container-high); }
+#delete h2, #rename h2 { margin: 0 0 12px; font-size: 1.5rem; font-weight: 400; line-height: 2rem; overflow-wrap: anywhere; }
 #delete p { margin: 0; color: var(--md-sys-color-on-surface-variant); }
+#rename label { display: grid; gap: 4px; color: var(--md-sys-color-on-surface-variant); }
+#rename input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 8px 16px; border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-corner-small); font: inherit; color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface); }
 .dialog-buttons { display: flex; justify-content: end; gap: 8px; margin-top: 24px; }
 
 /* The form of a component */
